@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CineRush.Web/CineRush.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+</Solution>
