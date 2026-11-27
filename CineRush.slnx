@@ -1,6 +1,12 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/CineRush.Application/CineRush.Application.csproj" />
+    <Project Path="src/CineRush.Domain/CineRush.Domain.csproj" />
+    <Project Path="src/CineRush.Infrastructure/CineRush.Infrastructure.csproj" />
     <Project Path="src/CineRush.Web/CineRush.Web.csproj" />
   </Folder>
-  <Folder Name="/tests/" />
+  <Folder Name="/tests/">
+    <Project Path="tests/CineRush.IntegrationTests/CineRush.IntegrationTests.csproj" />
+    <Project Path="tests/CineRush.UnitTests/CineRush.UnitTests.csproj" />
+  </Folder>
 </Solution>

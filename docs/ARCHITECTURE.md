@@ -1,0 +1,74 @@
+# CineRush — Kiến trúc hệ thống
+
+## Tổng quan
+
+CineRush được thiết kế theo mô hình **Modular Monolith với Clean Architecture** trên **ASP.NET Core (.NET 10 LTS)**, tối ưu cho hạ tầng miễn phí (Render Free Web Service + Supabase/Aiven PostgreSQL + Aiven Valkey/Render Key Value + CloudAMQP + Cloudinary + Resend/Brevo).
+
+```mermaid
+flowchart TB
+    subgraph Clients["Clients"]
+        Browser["Browser (Razor MVC + Bootstrap 5 + TypeScript)"]
+        Scanner["Staff Browser (html5-qrcode)"]
+        K6["k6 Load Test / Swagger API"]
+    end
+
+    subgraph RenderApp["CineRush.Web - Render Free Docker (ASP.NET Core .NET 10)"]
+        direction TB
+        MW["Middleware: CorrelationId, Serilog, RateLimiter, Idempotency, Compression, OutputCache"]
+        MVC["MVC Controllers & Razor Views"]
+        API["Versioned REST API (/api/v1) + Swagger"]
+        Hub["SignalR Hubs (SeatHub, NotificationHub)"]
+        BG["In-Process BackgroundServices: RabbitMQ Consumer + SeatHoldSweeper"]
+        Obs["/health/live, /health/ready, /metrics (OTel/Prometheus)"]
+    end
+
+    subgraph Layers["Clean Architecture"]
+        App["CineRush.Application (Use Cases, DTOs, Validators, Interfaces)"]
+        Dom["CineRush.Domain (Entities, Domain Rules, Enums)"]
+        Infra["CineRush.Infrastructure (EF Core, Redis, RabbitMQ, Cloudinary, Email, Payment)"]
+    end
+
+    subgraph FreeCloud["Free-Tier External Services"]
+        PG[("PostgreSQL (Supabase / Aiven)\n+ FTS & pg_trgm")]
+        Redis[("Valkey / Redis (Aiven / Render)\nCache, Seat Lock, SignalR Backplane")]
+        RMQ[["RabbitMQ (CloudAMQP)\nFallback: Channel in-process"]]
+        Cloud["Cloudinary\nMovie Posters & QR Images"]
+        Email["Resend / Brevo\n(HTTP Email API)"]
+        Grafana["Grafana Cloud / Local Prom+Grafana"]
+    end
+
+    subgraph LocalOnly["Local Docker Compose Only (Benchmark)"]
+        ES[("Elasticsearch / OpenSearch")]
+    end
+
+    Browser --> MW
+    Scanner --> MW
+    K6 --> MW
+    MW --> MVC & API & Hub
+    MVC & API & Hub & BG --> App
+    App --> Dom
+    Infra --> App
+    Infra --> Dom
+    RenderApp -. DI Composition Root .-> Infra
+
+    Infra --> PG & Redis & RMQ & Cloud & Email
+    Infra -. Local Benchmark .-> ES
+    Obs --> Grafana
+```
+
+## Quy tắc phụ thuộc (Dependency Rule)
+
+| Project | Phụ thuộc | Vai trò |
+| :--- | :--- | :--- |
+| `CineRush.Domain` | Không phụ thuộc project nào | Entities, Enums, Domain Rules, DomainException |
+| `CineRush.Application` | `CineRush.Domain` | Use cases, DTOs, Validators, Ports/Interfaces |
+| `CineRush.Infrastructure` | `CineRush.Application`, `CineRush.Domain` | EF Core (Npgsql), Identity, Redis/Valkey, RabbitMQ, Cloudinary, Email HTTP API, Mock Payment |
+| `CineRush.Web` | `CineRush.Application`, `CineRush.Infrastructure` | MVC Views, REST API, SignalR Hubs, Middleware, DI Composition Root |
+
+## Quyết định hạ tầng Free-Tier
+
+1. **Lưu trữ ảnh (Cloudinary):** Thay vì lưu lên filesystem cục bộ của Render (bị xóa mỗi lần restart/deploy), ảnh poster phim và ảnh mã QR vé được upload qua `IImageStorageService` triển khai bằng **Cloudinary** (free tier hỗ trợ CDN + transform ảnh tự động).
+2. **Chịu Cold Start (Render Free):**
+   - Thời hạn giữ ghế (`hold_expires_at`) được lưu bền vững trong PostgreSQL, kiểm tra lười khi đọc (`IsEffectivelyAvailable`) kết hợp `SeatHoldSweeper` chạy định kỳ.
+   - Mất dữ liệu cache trên Redis/Valkey không làm mất trạng thái đặt vé hay sai dữ liệu thanh toán.
+3. **In-Process Consumer (`BackgroundService`):** Chạy consumer RabbitMQ trong cùng web process vì Render Free không có background worker miễn phí, có fallback dùng `System.Threading.Channels` khi dev offline.

@@ -1,0 +1,152 @@
+using CineRush.Domain.Entities;
+using CineRush.Infrastructure.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace CineRush.Infrastructure.Persistence.Configurations;
+
+public sealed class VoucherConfiguration : IEntityTypeConfiguration<Voucher>
+{
+    public void Configure(EntityTypeBuilder<Voucher> builder)
+    {
+        builder.ToTable("vouchers");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Code).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.DiscountType).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(x => x.DiscountValue).HasPrecision(12, 2);
+        builder.Property(x => x.MinOrderAmount).HasPrecision(12, 2);
+        builder.Property(x => x.MaxDiscountAmount).HasPrecision(12, 2);
+
+        builder.HasIndex(x => x.Code).IsUnique();
+    }
+}
+
+public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
+{
+    public void Configure(EntityTypeBuilder<Booking> builder)
+    {
+        builder.ToTable("bookings");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.BookingCode).HasMaxLength(32).IsRequired();
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(x => x.SubtotalAmount).HasPrecision(12, 2);
+        builder.Property(x => x.DiscountAmount).HasPrecision(12, 2);
+        builder.Property(x => x.TotalAmount).HasPrecision(12, 2);
+
+        builder.HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.Showtime)
+            .WithMany(s => s.Bookings)
+            .HasForeignKey(x => x.ShowtimeId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.Voucher)
+            .WithMany(v => v.Bookings)
+            .HasForeignKey(x => x.VoucherId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasIndex(x => x.BookingCode).IsUnique();
+    }
+}
+
+public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
+{
+    public void Configure(EntityTypeBuilder<Payment> builder)
+    {
+        builder.ToTable("payments");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Provider).HasMaxLength(50).IsRequired();
+        builder.Property(x => x.ProviderTxId).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(x => x.Amount).HasPrecision(12, 2);
+
+        builder.HasOne(x => x.Booking)
+            .WithMany(b => b.Payments)
+            .HasForeignKey(x => x.BookingId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(x => x.ProviderTxId).IsUnique();
+    }
+}
+
+public sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
+{
+    public void Configure(EntityTypeBuilder<Ticket> builder)
+    {
+        builder.ToTable("tickets");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.TicketCode).HasMaxLength(40).IsRequired();
+        builder.Property(x => x.QrPayloadHash).HasMaxLength(128).IsRequired();
+        builder.Property(x => x.QrImageUrl).HasMaxLength(500);
+        builder.Property(x => x.QrImagePublicId).HasMaxLength(255);
+        builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
+
+        builder.HasOne(x => x.Booking)
+            .WithMany(b => b.Tickets)
+            .HasForeignKey(x => x.BookingId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.ShowtimeSeat)
+            .WithMany()
+            .HasForeignKey(x => x.ShowtimeSeatId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(x => x.CheckedInByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasIndex(x => x.TicketCode).IsUnique();
+        builder.HasIndex(x => x.QrPayloadHash).IsUnique();
+    }
+}
+
+public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<RefreshToken>
+{
+    public void Configure(EntityTypeBuilder<RefreshToken> builder)
+    {
+        builder.ToTable("refresh_tokens");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
+        builder.Property(x => x.ReplacedByTokenHash).HasMaxLength(128);
+
+        builder.HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(x => x.TokenHash).IsUnique();
+    }
+}
+
+public sealed class IdempotencyRecordConfiguration : IEntityTypeConfiguration<IdempotencyRecord>
+{
+    public void Configure(EntityTypeBuilder<IdempotencyRecord> builder)
+    {
+        builder.ToTable("idempotency_records");
+        builder.HasKey(x => x.Key);
+
+        builder.Property(x => x.Key).HasMaxLength(128);
+        builder.Property(x => x.RequestHash).HasMaxLength(128).IsRequired();
+        builder.Property(x => x.ResponseBody).HasColumnType("text").IsRequired();
+    }
+}
+
+public sealed class ProcessedMessageConfiguration : IEntityTypeConfiguration<ProcessedMessage>
+{
+    public void Configure(EntityTypeBuilder<ProcessedMessage> builder)
+    {
+        builder.ToTable("processed_messages");
+        builder.HasKey(x => x.MessageId);
+
+        builder.Property(x => x.ConsumerName).HasMaxLength(150).IsRequired();
+    }
+}

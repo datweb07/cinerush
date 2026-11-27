@@ -1,36 +1,93 @@
-namespace CineRush.Web
+using System.Text.Json;
+using CineRush.Application;
+using CineRush.Infrastructure;
+using CineRush.Infrastructure.Persistence;
+using CineRush.Infrastructure.Persistence.Seed;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
+
+namespace CineRush.Web;
+
+public class Program
 {
-    public class Program
+    public static async Task Main(string[] args)
     {
-        public static void Main(string[] args)
+        var builder = WebApplication.CreateBuilder(args);
+
+        builder.Services.AddControllersWithViews();
+        builder.Services.AddApplication();
+        builder.Services.AddInfrastructure(builder.Configuration);
+
+        var app = builder.Build();
+
+        if (!app.Environment.IsDevelopment())
         {
-            var builder = WebApplication.CreateBuilder(args);
+            app.UseExceptionHandler("/Home/Error");
+            app.UseHsts();
+        }
 
-            // Add services to the container.
-            builder.Services.AddControllersWithViews();
+        if (app.Configuration.GetValue<bool>("Database:AutoMigrateAndSeed"))
+        {
+            await ApplyMigrationsAndSeedAsync(app);
+        }
 
-            var app = builder.Build();
+        app.UseHttpsRedirection();
+        app.UseRouting();
 
-            // Configure the HTTP request pipeline.
-            if (!app.Environment.IsDevelopment())
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        app.MapHealthChecks("/health/live", new HealthCheckOptions
+        {
+            Predicate = _ => false
+        });
+
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions
+        {
+            Predicate = check => check.Tags.Contains("ready"),
+            ResponseWriter = async (context, report) =>
             {
-                app.UseExceptionHandler("/Home/Error");
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-                app.UseHsts();
+                context.Response.ContentType = "application/json";
+                var payload = new
+                {
+                    status = report.Status.ToString(),
+                    totalDurationMs = Math.Round(report.TotalDuration.TotalMilliseconds, 2),
+                    checks = report.Entries.Select(e => new
+                    {
+                        name = e.Key,
+                        status = e.Value.Status.ToString(),
+                        durationMs = Math.Round(e.Value.Duration.TotalMilliseconds, 2),
+                        error = e.Value.Exception?.Message
+                    })
+                };
+                await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
             }
+        });
 
-            app.UseHttpsRedirection();
-            app.UseRouting();
+        app.MapStaticAssets();
+        app.MapControllerRoute(
+            name: "default",
+            pattern: "{controller=Home}/{action=Index}/{id?}")
+            .WithStaticAssets();
 
-            app.UseAuthorization();
+        await app.RunAsync();
+    }
 
-            app.MapStaticAssets();
-            app.MapControllerRoute(
-                name: "default",
-                pattern: "{controller=Home}/{action=Index}/{id?}")
-                .WithStaticAssets();
+    private static async Task ApplyMigrationsAndSeedAsync(WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CineRushDbContext>();
+            await db.Database.MigrateAsync();
 
-            app.Run();
+            var seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
+            await seeder.SeedAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Database migration/seeding failed on startup. Ensure PostgreSQL is running (docker compose up -d postgres).");
         }
     }
 }

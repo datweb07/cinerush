@@ -1,0 +1,264 @@
+using CineRush.Domain.Entities;
+using CineRush.Domain.Enums;
+using CineRush.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace CineRush.Infrastructure.Persistence.Seed;
+
+public sealed class DatabaseSeeder
+{
+    private readonly CineRushDbContext _db;
+    private readonly RoleManager<IdentityRole<Guid>> _roleManager;
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly ILogger<DatabaseSeeder> _logger;
+
+    public DatabaseSeeder(
+        CineRushDbContext db,
+        RoleManager<IdentityRole<Guid>> roleManager,
+        UserManager<ApplicationUser> userManager,
+        ILogger<DatabaseSeeder> logger)
+    {
+        _db = db;
+        _roleManager = roleManager;
+        _userManager = userManager;
+        _logger = logger;
+    }
+
+    public async Task SeedAsync(CancellationToken cancellationToken = default)
+    {
+        await SeedRolesAsync();
+        await SeedUsersAsync();
+        await SeedCatalogAndShowtimesAsync(cancellationToken);
+        await SeedVouchersAsync(cancellationToken);
+    }
+
+    private async Task SeedRolesAsync()
+    {
+        foreach (var roleName in AppRoles.All)
+        {
+            if (!await _roleManager.RoleExistsAsync(roleName))
+            {
+                await _roleManager.CreateAsync(new IdentityRole<Guid>(roleName));
+            }
+        }
+    }
+
+    private async Task SeedUsersAsync()
+    {
+        await EnsureUserAsync("admin@cinerush.local", "CineRush Admin", "Admin@123456", AppRoles.Admin);
+        await EnsureUserAsync("staff@cinerush.local", "CineRush Ticket Staff", "Staff@123456", AppRoles.Staff);
+        await EnsureUserAsync("customer@cinerush.local", "Nguyen Van Demo", "Customer@123456", AppRoles.Customer);
+    }
+
+    private async Task EnsureUserAsync(string email, string fullName, string password, string role)
+    {
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user is not null)
+            return;
+
+        user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = email,
+            Email = email,
+            EmailConfirmed = true,
+            FullName = fullName,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        var result = await _userManager.CreateAsync(user, password);
+        if (result.Succeeded)
+        {
+            await _userManager.AddToRoleAsync(user, role);
+            _logger.LogInformation("Seeded default {Role} user: {Email}", role, email);
+        }
+        else
+        {
+            _logger.LogWarning("Failed to seed user {Email}: {Errors}", email, string.Join(", ", result.Errors.Select(e => e.Description)));
+        }
+    }
+
+    private async Task SeedCatalogAndShowtimesAsync(CancellationToken cancellationToken)
+    {
+        if (await _db.Movies.AnyAsync(cancellationToken))
+            return;
+
+        var genres = new[]
+        {
+            new Genre("Action", "action"),
+            new Genre("Sci-Fi", "sci-fi"),
+            new Genre("Drama", "drama"),
+            new Genre("Thriller", "thriller"),
+            new Genre("Animation", "animation"),
+            new Genre("Comedy", "comedy")
+        };
+        await _db.Genres.AddRangeAsync(genres, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var movies = new[]
+        {
+            new Movie(
+                "Interstellar Horizon",
+                "interstellar-horizon",
+                "A deep-space crew races across a collapsing wormhole to secure humanity's last habitable colony.",
+                "Christopher Vance",
+                "Elena Morales, Kenji Sato, Liam O'Connor",
+                148,
+                today.AddDays(-14),
+                MovieStatus.NowShowing,
+                "T13"),
+            new Movie(
+                "Saigon Midnight Drift",
+                "saigon-midnight-drift",
+                "An undercover mechanic infiltrates an underground street-racing syndicate across Ho Chi Minh City.",
+                "Minh Khoa Tran",
+                "Quoc Anh, Thanh Truc, Hoang Nam",
+                118,
+                today.AddDays(-7),
+                MovieStatus.NowShowing,
+                "T16"),
+            new Movie(
+                "Echoes of the Glass City",
+                "echoes-of-the-glass-city",
+                "A forensic sound engineer uncovers a hidden message buried inside a city-wide broadcast.",
+                "Hana Park",
+                "Min-ji Seo, Daniel Brooks",
+                126,
+                today.AddDays(-3),
+                MovieStatus.NowShowing,
+                "T16"),
+            new Movie(
+                "Cloud Whiskers: Sky Express",
+                "cloud-whiskers-sky-express",
+                "A curious apprentice conductor boards a floating train to return a lost star before sunrise.",
+                "Aoi Takahashi",
+                "Yuki Arai, Noah Reed",
+                98,
+                today.AddDays(-10),
+                MovieStatus.NowShowing,
+                "P"),
+            new Movie(
+                "Quantum Heist 2099",
+                "quantum-heist-2099",
+                "Four hackers synchronize a heist across three parallel timelines inside an orbital vault.",
+                "David Lindqvist",
+                "Maya Lin, Carlos Mendez, Chloe Hart",
+                134,
+                today.AddDays(21),
+                MovieStatus.ComingSoon,
+                "T13")
+        };
+
+        await _db.Movies.AddRangeAsync(movies, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var movieGenres = new[]
+        {
+            new MovieGenre(movies[0].Id, genres[1].Id),
+            new MovieGenre(movies[0].Id, genres[2].Id),
+            new MovieGenre(movies[1].Id, genres[0].Id),
+            new MovieGenre(movies[1].Id, genres[3].Id),
+            new MovieGenre(movies[2].Id, genres[3].Id),
+            new MovieGenre(movies[2].Id, genres[2].Id),
+            new MovieGenre(movies[3].Id, genres[4].Id),
+            new MovieGenre(movies[3].Id, genres[5].Id),
+            new MovieGenre(movies[4].Id, genres[0].Id),
+            new MovieGenre(movies[4].Id, genres[1].Id)
+        };
+        await _db.MovieGenres.AddRangeAsync(movieGenres, cancellationToken);
+
+        var cinema1 = new Cinema("CineRush District 1", "Ho Chi Minh City", "123 Nguyen Hue, District 1");
+        var cinema2 = new Cinema("CineRush Thu Duc", "Ho Chi Minh City", "240 Vo Van Ngan, Thu Duc City");
+        await _db.Cinemas.AddRangeAsync([cinema1, cinema2], cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var auditoriums = new[]
+        {
+            new Auditorium(cinema1.Id, "Hall 1 - IMAX", 6, 8),
+            new Auditorium(cinema1.Id, "Hall 2 - Standard", 6, 8),
+            new Auditorium(cinema2.Id, "Hall 1 - Dolby", 6, 8)
+        };
+        await _db.Auditoriums.AddRangeAsync(auditoriums, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var seatsByAuditorium = new Dictionary<Guid, List<Seat>>();
+        var rowLabels = new[] { "A", "B", "C", "D", "E", "F" };
+
+        foreach (var auditorium in auditoriums)
+        {
+            var seats = new List<Seat>();
+            for (var r = 0; r < auditorium.TotalRows; r++)
+            {
+                var seatType = r switch
+                {
+                    <= 2 => SeatType.Standard,
+                    <= 4 => SeatType.Vip,
+                    _ => SeatType.Couple
+                };
+
+                for (var c = 1; c <= auditorium.TotalCols; c++)
+                {
+                    seats.Add(new Seat(auditorium.Id, rowLabels[r], c, seatType));
+                }
+            }
+
+            seatsByAuditorium[auditorium.Id] = seats;
+            await _db.Seats.AddRangeAsync(seats, cancellationToken);
+        }
+        await _db.SaveChangesAsync(cancellationToken);
+
+        // Seed showtimes for the next 3 days (NowShowing movies only)
+        var baseUtcDay = new DateTimeOffset(DateTime.UtcNow.Date, TimeSpan.Zero);
+        var slots = new[] { 9, 13, 17, 20 };
+        var showtimes = new List<Showtime>();
+        var showtimeSeats = new List<ShowtimeSeat>();
+
+        for (var dayOffset = 0; dayOffset < 3; dayOffset++)
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                var movie = movies[i];
+                var auditorium = auditoriums[i % auditoriums.Length];
+                var startsAt = baseUtcDay.AddDays(dayOffset).AddHours(slots[i]);
+                var endsAt = startsAt.AddMinutes(movie.DurationMinutes + 15);
+                var basePrice = auditorium.Name.Contains("IMAX", StringComparison.OrdinalIgnoreCase) ? 120_000m : 85_000m;
+
+                var showtime = new Showtime(movie.Id, auditorium.Id, startsAt, endsAt, basePrice);
+                showtimes.Add(showtime);
+
+                foreach (var seat in seatsByAuditorium[auditorium.Id])
+                {
+                    showtimeSeats.Add(new ShowtimeSeat(showtime.Id, seat.Id, showtime.CalculateSeatPrice(seat.SeatType)));
+                }
+            }
+        }
+
+        await _db.Showtimes.AddRangeAsync(showtimes, cancellationToken);
+        await _db.ShowtimeSeats.AddRangeAsync(showtimeSeats, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation(
+            "Seeded {Movies} movies, {Cinemas} cinemas, {Auditoriums} auditoriums, {Showtimes} showtimes, and {Seats} showtime seats.",
+            movies.Length, 2, auditoriums.Length, showtimes.Count, showtimeSeats.Count);
+    }
+
+    private async Task SeedVouchersAsync(CancellationToken cancellationToken)
+    {
+        if (await _db.Vouchers.AnyAsync(cancellationToken))
+            return;
+
+        var now = DateTimeOffset.UtcNow;
+        var vouchers = new[]
+        {
+            new Voucher("WELCOME20", DiscountType.Percentage, 20m, 100_000m, 50_000m, 500, now.AddDays(-1), now.AddMonths(3)),
+            new Voucher("FLAT30K", DiscountType.FixedAmount, 30_000m, 150_000m, null, 200, now.AddDays(-1), now.AddMonths(3))
+        };
+
+        await _db.Vouchers.AddRangeAsync(vouchers, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("Seeded {Count} sample vouchers.", vouchers.Length);
+    }
+}
