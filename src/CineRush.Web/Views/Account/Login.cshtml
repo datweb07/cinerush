@@ -1,0 +1,64 @@
+@model LoginViewModel
+@inject IHostEnvironment HostEnvironment
+@{
+    ViewData["Title"] = "Sign In";
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h2 class="h4 fw-bold mb-1">Sign in to CineRush</h2>
+                <p class="text-muted small mb-4">Book seats in realtime with instant QR e-tickets.</p>
+
+                <form asp-action="Login" method="post">
+                    <input type="hidden" asp-for="ReturnUrl" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label"></label>
+                        <input asp-for="Email" class="form-control" autocomplete="username" placeholder="you@example.com" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label"></label>
+                        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <input asp-for="RememberMe" class="form-check-input" />
+                        <label asp-for="RememberMe" class="form-check-label"></label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Sign In</button>
+                </form>
+
+                <hr class="my-4" />
+                <p class="text-center small mb-0">
+                    New to CineRush?
+                    <a asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl">Create an account</a>
+                </p>
+            </div>
+        </div>
+
+        @if (HostEnvironment.IsDevelopment())
+        {
+            <div class="card mt-3 border-info bg-light">
+                <div class="card-body py-2 px-3 small">
+                    <div class="fw-semibold text-info-emphasis mb-1">Development Demo Accounts</div>
+                    <ul class="mb-0 ps-3">
+                        <li><strong>Admin:</strong> <code>admin@cinerush.local</code> / <code>Admin@123456</code></li>
+                        <li><strong>Staff:</strong> <code>staff@cinerush.local</code> / <code>Staff@123456</code></li>
+                        <li><strong>Customer:</strong> <code>customer@cinerush.local</code> / <code>Customer@123456</code></li>
+                    </ul>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

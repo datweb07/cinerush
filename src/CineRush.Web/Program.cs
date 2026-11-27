@@ -1,10 +1,16 @@
+using System.Text;
 using System.Text.Json;
+using Asp.Versioning;
+using Asp.Versioning.ApiExplorer;
 using CineRush.Application;
 using CineRush.Infrastructure;
 using CineRush.Infrastructure.Persistence;
 using CineRush.Infrastructure.Persistence.Seed;
+using CineRush.Web.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace CineRush.Web;
 
@@ -14,21 +20,74 @@ public class Program
     {
         var builder = WebApplication.CreateBuilder(args);
 
+        if (!builder.Environment.IsDevelopment())
+        {
+            var jwtKey = builder.Configuration["Jwt:SecretKey"];
+            if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
+            {
+                throw new InvalidOperationException("Jwt:SecretKey must be provided via environment variable (Jwt__SecretKey) with at least 32 bytes in non-development environments.");
+            }
+        }
+
         builder.Services.AddControllersWithViews();
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(builder.Configuration);
 
+        builder.Services.AddProblemDetails(options =>
+        {
+            options.CustomizeProblemDetails = ctx =>
+            {
+                ctx.ProblemDetails.Extensions["traceId"] = ctx.HttpContext.TraceIdentifier;
+            };
+        });
+        builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+        builder.Services
+            .AddApiVersioning(options =>
+            {
+                options.DefaultApiVersion = new ApiVersion(1, 0);
+                options.AssumeDefaultVersionWhenUnspecified = true;
+                options.ReportApiVersions = true;
+                options.ApiVersionReader = new UrlSegmentApiVersionReader();
+            })
+            .AddMvc()
+            .AddApiExplorer(options =>
+            {
+                options.GroupNameFormat = "'v'VVV";
+                options.SubstituteApiVersionInUrl = true;
+            });
+
+        builder.Services.AddTransient<IConfigureOptions<SwaggerGenOptions>, ConfigureSwaggerOptions>();
+        builder.Services.AddSwaggerGen();
+
         var app = builder.Build();
+
+        app.UseExceptionHandler("/Home/Error");
 
         if (!app.Environment.IsDevelopment())
         {
-            app.UseExceptionHandler("/Home/Error");
             app.UseHsts();
         }
 
         if (app.Configuration.GetValue<bool>("Database:AutoMigrateAndSeed"))
         {
             await ApplyMigrationsAndSeedAsync(app);
+        }
+
+        var enableSwagger = app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled");
+        if (enableSwagger)
+        {
+            app.UseSwagger();
+            app.UseSwaggerUI(options =>
+            {
+                var provider = app.Services.GetRequiredService<IApiVersionDescriptionProvider>();
+                foreach (var description in provider.ApiVersionDescriptions)
+                {
+                    options.SwaggerEndpoint(
+                        $"/swagger/{description.GroupName}/swagger.json",
+                        $"CineRush API {description.GroupName.ToUpperInvariant()}");
+                }
+            });
         }
 
         app.UseHttpsRedirection();

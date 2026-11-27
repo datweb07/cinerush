@@ -1,10 +1,6 @@
 namespace CineRush.Infrastructure.Identity;
 
-public static class AppRoles
+public static class AuthSchemes
 {
-    public const string Admin = "Admin";
-    public const string Staff = "Staff";
-    public const string Customer = "Customer";
-
-    public static readonly string[] All = [Admin, Staff, Customer];
+    public const string Smart = "CineRush.SmartAuth";
 }

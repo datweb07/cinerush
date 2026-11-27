@@ -1,12 +1,20 @@
+using System.Text;
+using System.Text.Json;
+using CineRush.Application.Auth.Interfaces;
 using CineRush.Application.Common.Interfaces;
+using CineRush.Domain.Constants;
 using CineRush.Infrastructure.Identity;
 using CineRush.Infrastructure.Persistence;
 using CineRush.Infrastructure.Persistence.Seed;
 using CineRush.Infrastructure.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 
 namespace CineRush.Infrastructure;
 
@@ -40,16 +48,186 @@ public static class DependencyInjection
                 options.Password.RequireUppercase = true;
                 options.Password.RequireNonAlphanumeric = true;
                 options.Password.RequiredLength = 8;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
+                options.Lockout.AllowedForNewUsers = true;
             })
             .AddEntityFrameworkStores<CineRushDbContext>()
+            .AddClaimsPrincipalFactory<ApplicationUserClaimsPrincipalFactory>()
             .AddDefaultTokenProviders();
 
+        services.ConfigureApplicationCookie(options =>
+        {
+            options.Cookie.Name = "CineRush.Auth";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.SameSite = SameSiteMode.Lax;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            options.ExpireTimeSpan = TimeSpan.FromHours(12);
+            options.SlidingExpiration = true;
+            options.LoginPath = "/Account/Login";
+            options.AccessDeniedPath = "/Account/AccessDenied";
+
+            // Return RFC 7807 ProblemDetails JSON for /api/* instead of HTML redirects
+            options.Events.OnRedirectToLogin = async context =>
+            {
+                if (context.Request.Path.StartsWithSegments("/api"))
+                {
+                    await WriteProblemAsync(
+                        context.HttpContext,
+                        StatusCodes.Status401Unauthorized,
+                        "Unauthorized",
+                        "Authentication is required to access this resource.",
+                        "AUTH_UNAUTHORIZED");
+                    return;
+                }
+
+                context.Response.Redirect(context.RedirectUri);
+            };
+
+            options.Events.OnRedirectToAccessDenied = async context =>
+            {
+                if (context.Request.Path.StartsWithSegments("/api"))
+                {
+                    await WriteProblemAsync(
+                        context.HttpContext,
+                        StatusCodes.Status403Forbidden,
+                        "Forbidden",
+                        "You do not have permission to access this resource.",
+                        "AUTH_FORBIDDEN");
+                    return;
+                }
+
+                context.Response.Redirect(context.RedirectUri);
+            };
+        });
+
+        var jwtSection = configuration.GetSection(JwtSettings.SectionName);
+        services.Configure<JwtSettings>(jwtSection);
+        var jwtSettings = jwtSection.Get<JwtSettings>() ?? new JwtSettings();
+
+        services
+            .AddAuthentication(options =>
+            {
+                options.DefaultScheme = AuthSchemes.Smart;
+                options.DefaultAuthenticateScheme = AuthSchemes.Smart;
+                options.DefaultChallengeScheme = AuthSchemes.Smart;
+            })
+            .AddPolicyScheme(AuthSchemes.Smart, "JWT Bearer or Identity Cookie", options =>
+            {
+                options.ForwardDefaultSelector = context =>
+                {
+                    var authHeader = context.Request.Headers.Authorization.FirstOrDefault();
+                    if (!string.IsNullOrEmpty(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return JwtBearerDefaults.AuthenticationScheme;
+                    }
+
+                    // SignalR WebSocket/SSE clients send JWT via query string '?access_token=...'
+                    if (context.Request.Path.StartsWithSegments("/hubs") &&
+                        context.Request.Query.ContainsKey("access_token"))
+                    {
+                        return JwtBearerDefaults.AuthenticationScheme;
+                    }
+
+                    return IdentityConstants.ApplicationScheme;
+                };
+            })
+            .AddJwtBearer(options =>
+            {
+                options.SaveToken = false;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = jwtSettings.Issuer,
+                    ValidateAudience = true,
+                    ValidAudience = jwtSettings.Audience,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
+                        string.IsNullOrWhiteSpace(jwtSettings.SecretKey)
+                            ? "DEVELOPMENT_FALLBACK_ONLY_DO_NOT_USE_IN_PRODUCTION_32B"
+                            : jwtSettings.SecretKey)),
+                    ClockSkew = TimeSpan.FromSeconds(30)
+                };
+
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                        {
+                            context.Token = accessToken;
+                        }
+                        return Task.CompletedTask;
+                    },
+                    OnChallenge = async context =>
+                    {
+                        context.HandleResponse();
+                        await WriteProblemAsync(
+                            context.HttpContext,
+                            StatusCodes.Status401Unauthorized,
+                            "Unauthorized",
+                            string.IsNullOrWhiteSpace(context.ErrorDescription)
+                                ? "Invalid or expired bearer token."
+                                : context.ErrorDescription,
+                            "AUTH_INVALID_TOKEN");
+                    },
+                    OnForbidden = async context =>
+                    {
+                        await WriteProblemAsync(
+                            context.HttpContext,
+                            StatusCodes.Status403Forbidden,
+                            "Forbidden",
+                            "You do not have permission to access this resource.",
+                            "AUTH_FORBIDDEN");
+                    }
+                };
+            });
+
+        services.AddAuthorization(options =>
+        {
+            options.AddPolicy(AuthPolicies.RequireAdmin, policy => policy.RequireRole(AppRoles.Admin));
+            options.AddPolicy(AuthPolicies.RequireStaffOrAdmin, policy => policy.RequireRole(AppRoles.Admin, AppRoles.Staff));
+            options.AddPolicy(AuthPolicies.RequireAuthenticated, policy => policy.RequireAuthenticatedUser());
+        });
+
+        services.AddHttpContextAccessor();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<DatabaseSeeder>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<CineRushDbContext>("postgres", tags: ["ready"]);
 
         return services;
+    }
+
+    private static async Task WriteProblemAsync(
+        HttpContext context,
+        int statusCode,
+        string title,
+        string detail,
+        string errorCode)
+    {
+        if (context.Response.HasStarted)
+            return;
+
+        context.Response.StatusCode = statusCode;
+        context.Response.ContentType = "application/problem+json";
+
+        var problem = new ProblemDetails
+        {
+            Status = statusCode,
+            Title = title,
+            Detail = detail,
+            Instance = context.Request.Path
+        };
+        problem.Extensions["errorCode"] = errorCode;
+        problem.Extensions["traceId"] = context.TraceIdentifier;
+
+        await context.Response.WriteAsync(JsonSerializer.Serialize(problem));
     }
 }
