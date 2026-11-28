@@ -11,6 +11,7 @@ using CineRush.Infrastructure.Persistence.Seed;
 using CineRush.Web.Hubs;
 using CineRush.Web.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -24,6 +25,14 @@ public class Program
     public static async Task Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+
+        // Support dynamic PORT env var injected by Render / Cloud Run / Container Apps
+        var envPort = Environment.GetEnvironmentVariable("PORT");
+        if (!string.IsNullOrWhiteSpace(envPort) &&
+            string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
+        {
+            builder.WebHost.UseUrls($"http://+:{envPort}");
+        }
 
         if (!builder.Environment.IsDevelopment())
         {
@@ -57,6 +66,13 @@ public class Program
                 options.Configuration.AbortOnConnectFail = false;
             });
         }
+
+        builder.Services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownNetworks.Clear();
+            options.KnownProxies.Clear();
+        });
 
         builder.Services.AddResponseCompression(options =>
         {
@@ -104,6 +120,7 @@ public class Program
 
         var app = builder.Build();
 
+        app.UseForwardedHeaders();
         app.UseExceptionHandler("/Home/Error");
 
         if (!app.Environment.IsDevelopment())
@@ -133,7 +150,11 @@ public class Program
         }
 
         app.UseResponseCompression();
-        app.UseHttpsRedirection();
+        var useHttpsRedirection = app.Configuration.GetValue("HttpsRedirection:Enabled", defaultValue: string.IsNullOrWhiteSpace(envPort));
+        if (useHttpsRedirection)
+        {
+            app.UseHttpsRedirection();
+        }
         app.UseRouting();
 
         app.UseAuthentication();

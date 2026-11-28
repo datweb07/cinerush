@@ -1,0 +1,67 @@
+# Render Blueprint for CineRush (Free Tier Web Service)
+# Note: Free PostgreSQL on Render expires after 30 days -> use Supabase or Aiven free PostgreSQL instead.
+# Always verify current free-tier limits on render.com, supabase.com, aiven.io, cloudamqp.com, cloudinary.com, resend.com.
+
+services:
+  - type: web
+    name: cinerush-web
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    autoDeploy: true
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: HttpsRedirection__Enabled
+        value: "false"
+      - key: Database__AutoMigrateAndSeed
+        value: "true"
+      - key: Swagger__Enabled
+        value: "true"
+      - key: Booking__DefaultLockStrategy
+        value: OptimisticConcurrency
+      - key: Booking__HoldDurationMinutes
+        value: "8"
+      - key: Booking__SweeperIntervalSeconds
+        value: "15"
+      - key: Jwt__Issuer
+        value: CineRush
+      - key: Jwt__Audience
+        value: CineRush.Clients
+      - key: Jwt__AccessTokenExpirationMinutes
+        value: "15"
+      - key: Jwt__RefreshTokenExpirationDays
+        value: "7"
+      # --- Secrets: set in Render Dashboard (never commit secrets!) ---
+      # PostgreSQL (Supabase Transaction Pooler port 6543 or Aiven Free):
+      # Host=...;Port=6543;Database=postgres;Username=...;Password=...;SSL Mode=Require;Trust Server Certificate=true;Max Auto Prepare=0;No Reset On Close=true;Maximum Pool Size=10
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      # Redis / Valkey (Aiven Valkey Free or Render Key Value Free)
+      - key: ConnectionStrings__Redis
+        sync: false
+      # RabbitMQ (CloudAMQP Little Lemur Free, or leave empty for in-process Channel fallback)
+      - key: RabbitMQ__ConnectionString
+        sync: false
+      # Min 32-byte random secret key for HS256 JWT signing
+      - key: Jwt__SecretKey
+        sync: false
+      # Secret for Mock Payment Webhook HMAC-SHA256 verification
+      - key: Booking__MockWebhookSecret
+        sync: false
+      # Cloudinary Free (Poster & QR image CDN storage)
+      - key: Cloudinary__CloudName
+        sync: false
+      - key: Cloudinary__ApiKey
+        sync: false
+      - key: Cloudinary__ApiSecret
+        sync: false
+      # HTTP Email API (Resend or Brevo; Render blocks outbound SMTP 25/465/587)
+      - key: Email__Provider
+        value: Resend
+      - key: Email__ApiKey
+        sync: false
+      - key: Email__FromAddress
+        value: onboarding@resend.dev
