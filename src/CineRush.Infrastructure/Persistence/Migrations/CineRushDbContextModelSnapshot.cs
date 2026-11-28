@@ -813,8 +813,7 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                         .HasColumnName("qr_image_public_id");
 
                     b.Property<string>("QrImageUrl")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
+                        .HasColumnType("text")
                         .HasColumnName("qr_image_url");
 
                     b.Property<string>("QrPayloadHash")

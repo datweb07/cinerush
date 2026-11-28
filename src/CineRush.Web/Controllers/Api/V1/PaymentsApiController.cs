@@ -43,7 +43,14 @@ public sealed class PaymentsApiController : ControllerBase
         if (!_currentUser.UserId.HasValue)
             return Unauthorized();
 
-        var result = await _bookingService.CompleteMockPaymentAsync(request, _currentUser.UserId.Value, cancellationToken);
+        var syncMode = string.Equals(
+            Request.Headers["X-PostCheckout-Mode"].FirstOrDefault(),
+            "sync",
+            StringComparison.OrdinalIgnoreCase);
+
+        Response.Headers["X-PostCheckout-Mode"] = syncMode ? "sync" : "async";
+        var result = await _bookingService.CompleteMockPaymentAsync(
+            request, _currentUser.UserId.Value, processSynchronously: syncMode, cancellationToken);
         return Ok(result);
     }
 
@@ -59,7 +66,7 @@ public sealed class PaymentsApiController : ControllerBase
         CancellationToken cancellationToken)
     {
         var signature = Request.Headers["X-Mock-Signature"].FirstOrDefault() ?? string.Empty;
-        var result = await _bookingService.HandleMockPaymentWebhookAsync(request, signature, cancellationToken);
+        var result = await _bookingService.HandleMockPaymentWebhookAsync(request, signature, processSynchronously: false, cancellationToken);
         return Ok(result);
     }
 }

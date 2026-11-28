@@ -89,7 +89,7 @@ public sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
 
         builder.Property(x => x.TicketCode).HasMaxLength(40).IsRequired();
         builder.Property(x => x.QrPayloadHash).HasMaxLength(128).IsRequired();
-        builder.Property(x => x.QrImageUrl).HasMaxLength(500);
+        builder.Property(x => x.QrImageUrl).HasColumnType("text");
         builder.Property(x => x.QrImagePublicId).HasMaxLength(255);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
 

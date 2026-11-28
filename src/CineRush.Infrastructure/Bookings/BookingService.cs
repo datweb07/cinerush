@@ -23,6 +23,7 @@ public sealed class BookingService : IBookingService
     private readonly IReadOnlyDictionary<SeatLockStrategy, ISeatHoldStrategy> _strategies;
     private readonly IPaymentSignatureService _signatureService;
     private readonly IBookingConfirmedPublisher _confirmedPublisher;
+    private readonly IBookingPostConfirmationProcessor _postConfirmationProcessor;
     private readonly IRealtimeSeatNotifier _realtimeNotifier;
     private readonly IValidator<HoldSeatsRequest> _holdValidator;
     private readonly IValidator<ReleaseSeatsRequest> _releaseValidator;
@@ -36,6 +37,7 @@ public sealed class BookingService : IBookingService
         IEnumerable<ISeatHoldStrategy> strategies,
         IPaymentSignatureService signatureService,
         IBookingConfirmedPublisher confirmedPublisher,
+        IBookingPostConfirmationProcessor postConfirmationProcessor,
         IRealtimeSeatNotifier realtimeNotifier,
         IValidator<HoldSeatsRequest> holdValidator,
         IValidator<ReleaseSeatsRequest> releaseValidator,
@@ -48,6 +50,7 @@ public sealed class BookingService : IBookingService
         _strategies = strategies.ToDictionary(s => s.Strategy);
         _signatureService = signatureService;
         _confirmedPublisher = confirmedPublisher;
+        _postConfirmationProcessor = postConfirmationProcessor;
         _realtimeNotifier = realtimeNotifier;
         _holdValidator = holdValidator;
         _releaseValidator = releaseValidator;
@@ -269,6 +272,7 @@ public sealed class BookingService : IBookingService
     public async Task<BookingDetailDto> CompleteMockPaymentAsync(
         CompleteMockPaymentRequest request,
         Guid userId,
+        bool processSynchronously = false,
         CancellationToken cancellationToken = default)
     {
         var booking = await _db.Bookings
@@ -294,12 +298,14 @@ public sealed class BookingService : IBookingService
         return await HandleMockPaymentWebhookAsync(
             new MockPaymentWebhookRequest(latestPayment.ProviderTxId, statusString, latestPayment.Amount, now),
             signature,
+            processSynchronously,
             cancellationToken);
     }
 
     public async Task<BookingDetailDto> HandleMockPaymentWebhookAsync(
         MockPaymentWebhookRequest request,
         string signatureHeader,
+        bool processSynchronously = false,
         CancellationToken cancellationToken = default)
     {
         if (!_signatureService.VerifySignature(request.ProviderTxId, request.Status, request.Amount, request.Timestamp, signatureHeader))
@@ -385,7 +391,18 @@ public sealed class BookingService : IBookingService
                     _clock.UtcNow),
                 cancellationToken);
 
-            await _confirmedPublisher.PublishBookingConfirmedAsync(bookingId, bookingUserId, cancellationToken);
+            if (processSynchronously)
+            {
+                // Synchronous inline path (Benchmark #3 BEFORE baseline)
+                await _postConfirmationProcessor.ProcessAsync(
+                    new BookingConfirmedMessage(Guid.NewGuid(), bookingId, bookingUserId, _clock.UtcNow),
+                    cancellationToken);
+            }
+            else
+            {
+                // Async queue path (Default AFTER path — RabbitMQ or in-process Channel fallback)
+                await _confirmedPublisher.PublishBookingConfirmedAsync(bookingId, bookingUserId, cancellationToken);
+            }
         }
 
         return await LoadBookingDetailAsync(bookingId, cancellationToken);

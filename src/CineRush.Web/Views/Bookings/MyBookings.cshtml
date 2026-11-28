@@ -65,12 +65,34 @@ else
 
                     @if (booking.Tickets.Any())
                     {
-                        <div class="bg-light rounded p-2 mb-2 small">
-                            <strong>Tickets:</strong>
-                            @foreach (var t in booking.Tickets)
-                            {
-                                <span class="badge bg-dark me-1">@t.SeatCode: @t.TicketCode (@t.Status)</span>
-                            }
+                        <div class="bg-light rounded p-3 mb-3">
+                            <div class="small fw-semibold mb-2">E-Tickets (QR Generated Asynchronously)</div>
+                            <div class="row g-2">
+                                @foreach (var t in booking.Tickets)
+                                {
+                                    <div class="col-sm-6 col-md-4">
+                                        <div class="border rounded bg-white p-2 d-flex align-items-center gap-2">
+                                            @if (!string.IsNullOrWhiteSpace(t.QrImageUrl))
+                                            {
+                                                <img src="@t.QrImageUrl" alt="QR @t.TicketCode" style="width: 72px; height: 72px;" class="border rounded" />
+                                            }
+                                            else
+                                            {
+                                                <div class="bg-secondary-subtle text-muted small d-flex align-items-center justify-content-center rounded" style="width: 72px; height: 72px;">
+                                                    Pending...
+                                                </div>
+                                            }
+                                            <div class="small">
+                                                <div class="fw-bold">Seat @t.SeatCode</div>
+                                                <div><code>@t.TicketCode</code></div>
+                                                <span class="badge @(t.Status == TicketStatus.CheckedIn ? "bg-success" : t.Status == TicketStatus.Cancelled ? "bg-secondary" : "bg-primary")">
+                                                    @t.Status
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
                         </div>
                     }
 

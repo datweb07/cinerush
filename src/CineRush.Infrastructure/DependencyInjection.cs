@@ -8,11 +8,14 @@ using CineRush.Domain.Constants;
 using CineRush.Infrastructure.Bookings;
 using CineRush.Infrastructure.Bookings.Strategies;
 using CineRush.Infrastructure.Caching;
+using CineRush.Infrastructure.Email;
 using CineRush.Infrastructure.Identity;
+using CineRush.Infrastructure.Messaging;
 using CineRush.Infrastructure.Movies;
 using CineRush.Infrastructure.Persistence;
 using CineRush.Infrastructure.Persistence.Seed;
 using CineRush.Infrastructure.Services;
+using CineRush.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -201,6 +204,14 @@ public static class DependencyInjection
         });
 
         services.Configure<BookingOptions>(configuration.GetSection(BookingOptions.SectionName));
+        services.Configure<CloudinaryOptions>(configuration.GetSection(CloudinaryOptions.SectionName));
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        services.Configure<RabbitMqOptions>(configuration.GetSection(RabbitMqOptions.SectionName));
+
+        services.AddHttpClient("EmailHttpApi", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
 
         var redisConnectionString = configuration.GetConnectionString("Redis");
         if (!string.IsNullOrWhiteSpace(redisConnectionString))
@@ -224,10 +235,21 @@ public static class DependencyInjection
         services.AddSingleton<ICacheMetricsTracker, CacheMetricsTracker>();
         services.AddSingleton<ICacheService, RedisCacheAsideService>();
 
+        services.AddSingleton<IQrCodeGenerator, PngQrCodeGenerator>();
+        services.AddSingleton<IImageStorageService, CloudinaryImageStorageService>();
+        services.AddScoped<IEmailService, HttpEmailService>();
+
+        services.AddSingleton<IQueueMetricsTracker, QueueMetricsTracker>();
+        services.AddSingleton<InProcessBookingChannel>();
+        services.AddSingleton<RabbitMqBookingConfirmedPublisher>();
+        services.AddSingleton<IBookingConfirmedPublisher>(sp => sp.GetRequiredService<RabbitMqBookingConfirmedPublisher>());
+        services.AddSingleton<IRabbitMqMessagePublisher>(sp => sp.GetRequiredService<RabbitMqBookingConfirmedPublisher>());
+        services.AddScoped<IBookingPostConfirmationProcessor, BookingPostConfirmationProcessor>();
+        services.AddHostedService<BookingConfirmedConsumerHostedService>();
+
         services.AddScoped<IMovieCatalogService, MovieCatalogService>();
         services.AddSingleton<IPaymentSignatureService, HmacPaymentSignatureService>();
         services.TryAddScoped<IRealtimeSeatNotifier, NullRealtimeSeatNotifier>();
-        services.AddScoped<IBookingConfirmedPublisher, LoggingBookingConfirmedPublisher>();
         services.AddScoped<ISeatHoldStrategy, OptimisticSeatHoldStrategy>();
         services.AddScoped<ISeatHoldStrategy, PessimisticSeatHoldStrategy>();
         services.AddScoped<ISeatHoldStrategy, UniqueConstraintSeatHoldStrategy>();

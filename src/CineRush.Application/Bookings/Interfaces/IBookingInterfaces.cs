@@ -41,11 +41,13 @@ public interface IBookingService
     Task<BookingDetailDto> CompleteMockPaymentAsync(
         CompleteMockPaymentRequest request,
         Guid userId,
+        bool processSynchronously = false,
         CancellationToken cancellationToken = default);
 
     Task<BookingDetailDto> HandleMockPaymentWebhookAsync(
         MockPaymentWebhookRequest request,
         string signatureHeader,
+        bool processSynchronously = false,
         CancellationToken cancellationToken = default);
 
     Task<BookingDetailDto> CancelBookingAsync(

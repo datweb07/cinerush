@@ -16,25 +16,30 @@ public sealed class SystemApiController : ControllerBase
 {
     private readonly ICacheService _cache;
     private readonly ISignalRConnectionTracker _signalR;
+    private readonly IQueueMetricsTracker _queueMetrics;
 
-    public SystemApiController(ICacheService cache, ISignalRConnectionTracker signalR)
+    public SystemApiController(
+        ICacheService cache,
+        ISignalRConnectionTracker signalR,
+        IQueueMetricsTracker queueMetrics)
     {
         _cache = cache;
         _signalR = signalR;
+        _queueMetrics = queueMetrics;
     }
 
     /// <summary>
-    /// Internal runtime metrics snapshot (cache hit rate, stampede coalescing, active SignalR connections).
+    /// Internal runtime metrics snapshot (cache hit rate, RabbitMQ queue/DLQ depth, active SignalR connections).
     /// </summary>
     [HttpGet("metrics-summary")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public IActionResult GetMetricsSummary()
     {
-        var cacheStats = _cache.GetStats();
         return Ok(new
         {
             timestampUtc = DateTimeOffset.UtcNow,
-            cache = cacheStats,
+            cache = _cache.GetStats(),
+            queue = _queueMetrics.GetSnapshot(),
             signalR = new
             {
                 seatHubConnections = _signalR.ActiveSeatHubConnections,
