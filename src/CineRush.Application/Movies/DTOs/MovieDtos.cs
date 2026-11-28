@@ -50,3 +50,15 @@ public sealed record PagedResult<T>(
 {
     public int TotalPages => PageSize <= 0 ? 0 : (int)Math.Ceiling((double)TotalCount / PageSize);
 }
+
+public sealed record CursorPagedResult<T>(
+    IReadOnlyCollection<T> Items,
+    int PageSize,
+    string? NextCursor,
+    bool HasMore);
+
+public enum MovieSearchMode
+{
+    FtsTrgm = 0,
+    NaiveLike = 1
+}

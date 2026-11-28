@@ -34,6 +34,8 @@ public class CineRushDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     {
         base.OnModelCreating(builder);
 
+        builder.HasPostgresExtension("pg_trgm");
+
         builder.Entity<ApplicationUser>(b =>
         {
             b.ToTable("users");

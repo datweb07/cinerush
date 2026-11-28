@@ -25,14 +25,15 @@ public sealed class MoviesController : Controller
         ViewData["Search"] = search;
         ViewData["Genre"] = genre;
 
-        var result = await _catalogService.GetMoviesAsync(status, search, genre, page, 12, cancellationToken);
+        var result = await _catalogService.GetMoviesAsync(
+            status, search, genre, page, 12, cancellationToken: cancellationToken);
         return View(result);
     }
 
     [HttpGet]
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken = default)
     {
-        var movie = await _catalogService.GetMovieDetailAsync(id, cancellationToken);
+        var movie = await _catalogService.GetMovieDetailAsync(id, cancellationToken: cancellationToken);
         return View(movie);
     }
 }

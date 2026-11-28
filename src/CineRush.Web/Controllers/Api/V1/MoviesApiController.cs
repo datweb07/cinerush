@@ -5,6 +5,7 @@ using CineRush.Domain.Enums;
 using CineRush.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace CineRush.Web.Controllers.Api.V1;
@@ -23,30 +24,74 @@ public sealed class MoviesApiController : ControllerBase
         _catalogService = catalogService;
     }
 
+    /// <summary>
+    /// Lists movies with Offset pagination, Redis Cache-Aside, Output Cache, and selectable search mode (FtsTrgm vs NaiveLike).
+    /// Pass header 'X-Cache-Bypass: true' or '?bypassCache=true' for before/after benchmarks.
+    /// </summary>
     [HttpGet]
     [AllowAnonymous]
+    [OutputCache(PolicyName = OutputCachePolicyNames.MoviesCatalog)]
     [ProducesResponseType(typeof(PagedResult<MovieSummaryDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<MovieSummaryDto>>> GetMovies(
         [FromQuery] MovieStatus? status,
         [FromQuery] string? search,
         [FromQuery] string? genre,
+        [FromQuery] MovieSearchMode mode = MovieSearchMode.FtsTrgm,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12,
+        [FromQuery] bool bypassCache = false,
         CancellationToken cancellationToken = default)
     {
-        var result = await _catalogService.GetMoviesAsync(status, search, genre, page, pageSize, cancellationToken);
+        var bypass = bypassCache || IsBypassHeaderSet();
+        Response.Headers["X-Cache-Mode"] = bypass ? "bypass" : "cache-aside";
+
+        var result = await _catalogService.GetMoviesAsync(
+            status, search, genre, page, pageSize, mode, bypass, cancellationToken);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Lists movies with Keyset (Cursor) pagination for O(log N) performance on deep pages.
+    /// </summary>
+    [HttpGet("cursor")]
+    [AllowAnonymous]
+    [OutputCache(PolicyName = OutputCachePolicyNames.MoviesCatalog)]
+    [ProducesResponseType(typeof(CursorPagedResult<MovieSummaryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CursorPagedResult<MovieSummaryDto>>> GetMoviesByCursor(
+        [FromQuery] MovieStatus? status,
+        [FromQuery] string? search,
+        [FromQuery] string? genre,
+        [FromQuery] MovieSearchMode mode = MovieSearchMode.FtsTrgm,
+        [FromQuery] string? cursor = null,
+        [FromQuery] int pageSize = 12,
+        [FromQuery] bool bypassCache = false,
+        CancellationToken cancellationToken = default)
+    {
+        var bypass = bypassCache || IsBypassHeaderSet();
+        Response.Headers["X-Cache-Mode"] = bypass ? "bypass" : "cache-aside";
+
+        var result = await _catalogService.GetMoviesByCursorAsync(
+            status, search, genre, cursor, pageSize, mode, bypass, cancellationToken);
         return Ok(result);
     }
 
     [HttpGet("{movieId:guid}")]
     [AllowAnonymous]
+    [OutputCache(PolicyName = OutputCachePolicyNames.MovieDetail)]
     [ProducesResponseType(typeof(MovieDetailDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<MovieDetailDto>> GetMovieDetail(
         Guid movieId,
+        [FromQuery] bool bypassCache = false,
         CancellationToken cancellationToken = default)
     {
-        var detail = await _catalogService.GetMovieDetailAsync(movieId, cancellationToken);
+        var bypass = bypassCache || IsBypassHeaderSet();
+        Response.Headers["X-Cache-Mode"] = bypass ? "bypass" : "cache-aside";
+
+        var detail = await _catalogService.GetMovieDetailAsync(movieId, bypass, cancellationToken);
         return Ok(detail);
     }
+
+    private bool IsBypassHeaderSet() =>
+        string.Equals(Request.Headers["X-Cache-Bypass"].FirstOrDefault(), "true", StringComparison.OrdinalIgnoreCase);
 }

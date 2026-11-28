@@ -75,6 +75,9 @@ public sealed class ShowtimeConfiguration : IEntityTypeConfiguration<Showtime>
             .WithMany(a => a.Showtimes)
             .HasForeignKey(x => x.AuditoriumId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => new { x.MovieId, x.Status, x.EndsAt, x.StartsAt })
+            .HasDatabaseName("ix_showtimes_movie_status_ends_starts");
     }
 }
 
@@ -116,5 +119,7 @@ public sealed class ShowtimeSeatConfiguration : IEntityTypeConfiguration<Showtim
 
         // Core double-booking safeguard: one seat row per showtime
         builder.HasIndex(x => new { x.ShowtimeId, x.SeatId }).IsUnique();
+        builder.HasIndex(x => new { x.ShowtimeId, x.Status, x.HoldExpiresAt })
+            .HasDatabaseName("ix_showtime_seats_showtime_status_expires");
     }
 }

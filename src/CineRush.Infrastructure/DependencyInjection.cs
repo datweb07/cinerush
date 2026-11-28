@@ -7,6 +7,7 @@ using CineRush.Application.Movies.Interfaces;
 using CineRush.Domain.Constants;
 using CineRush.Infrastructure.Bookings;
 using CineRush.Infrastructure.Bookings.Strategies;
+using CineRush.Infrastructure.Caching;
 using CineRush.Infrastructure.Identity;
 using CineRush.Infrastructure.Movies;
 using CineRush.Infrastructure.Persistence;
@@ -219,6 +220,9 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
+
+        services.AddSingleton<ICacheMetricsTracker, CacheMetricsTracker>();
+        services.AddSingleton<ICacheService, RedisCacheAsideService>();
 
         services.AddScoped<IMovieCatalogService, MovieCatalogService>();
         services.AddSingleton<IPaymentSignatureService, HmacPaymentSignatureService>();

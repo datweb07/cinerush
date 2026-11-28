@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Asp.Versioning;
@@ -10,6 +11,7 @@ using CineRush.Infrastructure.Persistence.Seed;
 using CineRush.Web.Hubs;
 using CineRush.Web.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
@@ -55,6 +57,23 @@ public class Program
                 options.Configuration.AbortOnConnectFail = false;
             });
         }
+
+        builder.Services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.Providers.Add<BrotliCompressionProvider>();
+            options.Providers.Add<GzipCompressionProvider>();
+            options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(
+                ["application/json", "application/problem+json", "image/svg+xml"]);
+        });
+        builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+        builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+
+        builder.Services.AddOutputCache(options =>
+        {
+            options.AddPolicy(OutputCachePolicyNames.MoviesCatalog, new BypassableOutputCachePolicy(TimeSpan.FromSeconds(30), "movies"));
+            options.AddPolicy(OutputCachePolicyNames.MovieDetail, new BypassableOutputCachePolicy(TimeSpan.FromSeconds(30), "movies"));
+        });
 
         builder.Services.AddProblemDetails(options =>
         {
@@ -113,12 +132,14 @@ public class Program
             });
         }
 
+        app.UseResponseCompression();
         app.UseHttpsRedirection();
         app.UseRouting();
 
         app.UseAuthentication();
         app.UseRateLimiter();
         app.UseAuthorization();
+        app.UseOutputCache();
 
         app.MapHealthChecks("/health/live", new HealthCheckOptions
         {

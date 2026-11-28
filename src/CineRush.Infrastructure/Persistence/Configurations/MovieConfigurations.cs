@@ -2,6 +2,7 @@ using CineRush.Domain.Entities;
 using CineRush.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using NpgsqlTypes;
 
 namespace CineRush.Infrastructure.Persistence.Configurations;
 
@@ -22,7 +23,25 @@ public sealed class MovieConfiguration : IEntityTypeConfiguration<Movie>
         builder.Property(x => x.PosterPublicId).HasMaxLength(255);
         builder.Property(x => x.RatingLabel).HasMaxLength(16).IsRequired();
 
+        // PostgreSQL Full-Text Search generated column + GIN index (shadow property keeps Domain EF/Npgsql-free)
+        builder.Property<NpgsqlTsVector>("SearchVector")
+            .HasColumnName("search_vector")
+            .HasColumnType("tsvector")
+            .HasComputedColumnSql(
+                "to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(director, '') || ' ' || coalesce(cast_list, ''))",
+                stored: true);
+
         builder.HasIndex(x => x.Slug).IsUnique();
+        builder.HasIndex("SearchVector")
+            .HasDatabaseName("ix_movies_search_vector_gin")
+            .HasMethod("gin");
+        builder.HasIndex(x => x.Title)
+            .HasDatabaseName("ix_movies_title_trgm")
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops");
+        builder.HasIndex(x => new { x.Status, x.ReleaseDate, x.Id })
+            .HasDatabaseName("ix_movies_status_release_date_id")
+            .IsDescending(false, true, true);
     }
 }
 

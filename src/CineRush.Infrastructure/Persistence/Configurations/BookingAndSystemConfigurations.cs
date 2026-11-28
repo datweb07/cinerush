@@ -51,6 +51,11 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(x => x.BookingCode).IsUnique();
+        builder.HasIndex(x => new { x.UserId, x.CreatedAt })
+            .HasDatabaseName("ix_bookings_user_created_at")
+            .IsDescending(false, true);
+        builder.HasIndex(x => new { x.Status, x.ExpiresAt })
+            .HasDatabaseName("ix_bookings_status_expires_at");
     }
 }
 

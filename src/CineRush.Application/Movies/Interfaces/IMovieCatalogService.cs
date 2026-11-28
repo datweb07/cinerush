@@ -11,7 +11,22 @@ public interface IMovieCatalogService
         string? genreSlug,
         int page = 1,
         int pageSize = 12,
+        MovieSearchMode searchMode = MovieSearchMode.FtsTrgm,
+        bool bypassCache = false,
         CancellationToken cancellationToken = default);
 
-    Task<MovieDetailDto> GetMovieDetailAsync(Guid movieId, CancellationToken cancellationToken = default);
+    Task<CursorPagedResult<MovieSummaryDto>> GetMoviesByCursorAsync(
+        MovieStatus? status,
+        string? search,
+        string? genreSlug,
+        string? cursor = null,
+        int pageSize = 12,
+        MovieSearchMode searchMode = MovieSearchMode.FtsTrgm,
+        bool bypassCache = false,
+        CancellationToken cancellationToken = default);
+
+    Task<MovieDetailDto> GetMovieDetailAsync(
+        Guid movieId,
+        bool bypassCache = false,
+        CancellationToken cancellationToken = default);
 }

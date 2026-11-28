@@ -17,7 +17,8 @@ public class HomeController : Controller
 
     public async Task<IActionResult> Index(CancellationToken cancellationToken = default)
     {
-        var nowShowing = await _catalogService.GetMoviesAsync(MovieStatus.NowShowing, null, null, 1, 8, cancellationToken);
+        var nowShowing = await _catalogService.GetMoviesAsync(
+            MovieStatus.NowShowing, null, null, 1, 8, cancellationToken: cancellationToken);
         return View(nowShowing);
     }
 

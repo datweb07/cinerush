@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+using NpgsqlTypes;
 
 #nullable disable
 
@@ -20,6 +21,7 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                 .HasAnnotation("ProductVersion", "10.0.0")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("CineRush.Domain.Entities.ActiveSeatHold", b =>
@@ -168,11 +170,15 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.HasIndex("ShowtimeId")
                         .HasDatabaseName("ix_bookings_showtime_id");
 
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_bookings_user_id");
-
                     b.HasIndex("VoucherId")
                         .HasDatabaseName("ix_bookings_voucher_id");
+
+                    b.HasIndex("Status", "ExpiresAt")
+                        .HasDatabaseName("ix_bookings_status_expires_at");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_bookings_user_created_at");
 
                     b.ToTable("bookings", (string)null);
                 });
@@ -341,6 +347,12 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("release_date");
 
+                    b.Property<NpgsqlTsVector>("SearchVector")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("search_vector")
+                        .HasComputedColumnSql("to_tsvector('simple', coalesce(title, '') || ' ' || coalesce(director, '') || ' ' || coalesce(cast_list, ''))", true);
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(220)
@@ -371,9 +383,24 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_movies");
 
+                    b.HasIndex("SearchVector")
+                        .HasDatabaseName("ix_movies_search_vector_gin");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "gin");
+
                     b.HasIndex("Slug")
                         .IsUnique()
                         .HasDatabaseName("ix_movies_slug");
+
+                    b.HasIndex("Title")
+                        .HasDatabaseName("ix_movies_title_trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Title"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Title"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("Status", "ReleaseDate", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_movies_status_release_date_id");
 
                     b.ToTable("movies", (string)null);
                 });
@@ -677,8 +704,8 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.HasIndex("AuditoriumId")
                         .HasDatabaseName("ix_showtimes_auditorium_id");
 
-                    b.HasIndex("MovieId")
-                        .HasDatabaseName("ix_showtimes_movie_id");
+                    b.HasIndex("MovieId", "Status", "EndsAt", "StartsAt")
+                        .HasDatabaseName("ix_showtimes_movie_status_ends_starts");
 
                     b.ToTable("showtimes", (string)null);
                 });
@@ -750,6 +777,9 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.HasIndex("ShowtimeId", "SeatId")
                         .IsUnique()
                         .HasDatabaseName("ix_showtime_seats_showtime_id_seat_id");
+
+                    b.HasIndex("ShowtimeId", "Status", "HoldExpiresAt")
+                        .HasDatabaseName("ix_showtime_seats_showtime_status_expires");
 
                     b.ToTable("showtime_seats", (string)null);
                 });
