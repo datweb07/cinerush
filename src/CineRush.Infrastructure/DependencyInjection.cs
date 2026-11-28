@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 using StackExchange.Redis;
 
@@ -221,12 +222,15 @@ public static class DependencyInjection
 
         services.AddScoped<IMovieCatalogService, MovieCatalogService>();
         services.AddSingleton<IPaymentSignatureService, HmacPaymentSignatureService>();
+        services.TryAddScoped<IRealtimeSeatNotifier, NullRealtimeSeatNotifier>();
         services.AddScoped<IBookingConfirmedPublisher, LoggingBookingConfirmedPublisher>();
         services.AddScoped<ISeatHoldStrategy, OptimisticSeatHoldStrategy>();
         services.AddScoped<ISeatHoldStrategy, PessimisticSeatHoldStrategy>();
         services.AddScoped<ISeatHoldStrategy, UniqueConstraintSeatHoldStrategy>();
         services.AddScoped<ISeatHoldStrategy, RedisLockSeatHoldStrategy>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<ISeatHoldSweeper, SeatHoldSweeper>();
+        services.AddHostedService<SeatHoldSweeperHostedService>();
 
         services.AddScoped<DatabaseSeeder>();
 

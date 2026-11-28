@@ -1,18 +1,33 @@
+@using System.Security.Claims
 @using CineRush.Application.Bookings.DTOs
 @using CineRush.Domain.Enums
 @model ShowtimeSeatMapDto
 @{
     ViewData["Title"] = $"Select Seats - {Model.MovieTitle}";
     var rows = Model.Seats.GroupBy(s => s.RowLabel).OrderBy(g => g.Key);
+    var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+    var earliestMyHoldExpiry = Model.Seats
+        .Where(s => s.IsHeldByCurrentUser && s.HoldExpiresAt.HasValue)
+        .Select(s => s.HoldExpiresAt!.Value)
+        .OrderBy(t => t)
+        .FirstOrDefault();
+    var initialHoldExpiresIso = earliestMyHoldExpiry == default ? string.Empty : earliestMyHoldExpiry.ToString("O");
 }
 
-<div class="row g-4">
+<div id="seatSelectionApp"
+     data-showtime-id="@Model.ShowtimeId"
+     data-current-user-id="@currentUserId"
+     data-initial-hold-expires="@initialHoldExpiresIso"
+     class="row g-4">
     <div class="col-lg-8">
         <div class="card border-0 shadow-sm">
             <div class="card-body p-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <div>
-                        <h1 class="h5 fw-bold mb-0">@Model.MovieTitle</h1>
+                        <div class="d-flex align-items-center gap-2">
+                            <h1 class="h5 fw-bold mb-0">@Model.MovieTitle</h1>
+                            <span id="realtimeStatusBadge" class="badge bg-secondary">Connecting...</span>
+                        </div>
                         <div class="small text-muted">
                             @Model.CinemaName &bull; @Model.AuditoriumName &bull; @Model.StartsAt.ToLocalTime().ToString("ddd dd/MM/yyyy HH:mm")
                         </div>
@@ -55,6 +70,7 @@
                                         style="width: 44px; height: 38px;"
                                         data-seat-id="@seat.ShowtimeSeatId"
                                         data-seat-code="@seat.SeatCode"
+                                        data-seat-type="@seat.SeatType"
                                         data-price="@seat.Price"
                                         data-status="@seat.EffectiveStatus"
                                         data-held-by-me="@seat.IsHeldByCurrentUser.ToString().ToLowerInvariant()"
@@ -135,188 +151,5 @@
 </div>
 
 @section Scripts {
-    <script>
-        (() => {
-            const showtimeId = '@Model.ShowtimeId';
-            const selectedIds = new Set();
-            const heldIds = new Set();
-            let holdExpiresAt = null;
-            let countdownTimer = null;
-            let currentBookingId = null;
-            let checkoutIdempotencyKey = null;
-
-            const seatButtons = document.querySelectorAll('.seat-btn');
-            const alertBox = document.getElementById('seatAlert');
-            const selectedText = document.getElementById('selectedSeatsText');
-            const subtotalText = document.getElementById('subtotalText');
-            const btnHold = document.getElementById('btnHoldSeats');
-            const btnRelease = document.getElementById('btnReleaseSeats');
-            const checkoutSection = document.getElementById('checkoutSection');
-            const paymentSection = document.getElementById('paymentSection');
-            const countdownBox = document.getElementById('countdownBox');
-            const countdownText = document.getElementById('countdownText');
-
-            // Initialize seats already held by the current user on page load
-            seatButtons.forEach(btn => {
-                if (btn.dataset.heldByMe === 'true') {
-                    heldIds.add(btn.dataset.seatId);
-                    selectedIds.add(btn.dataset.seatId);
-                }
-            });
-
-            function showAlert(type, message) {
-                alertBox.className = `alert alert-${type} py-2 small`;
-                alertBox.textContent = message;
-            }
-
-            function hideAlert() {
-                alertBox.className = 'alert d-none py-2 small';
-            }
-
-            function updateSummary() {
-                const chosen = Array.from(seatButtons).filter(b => selectedIds.has(b.dataset.seatId));
-                selectedText.textContent = chosen.length ? chosen.map(b => b.dataset.seatCode).join(', ') : 'None';
-                const total = chosen.reduce((sum, b) => sum + Number(b.dataset.price), 0);
-                subtotalText.textContent = `${total.toLocaleString()} VND`;
-                btnHold.disabled = selectedIds.size === 0;
-                const hasHeld = heldIds.size > 0;
-                btnRelease.classList.toggle('d-none', !hasHeld);
-                checkoutSection.classList.toggle('d-none', !hasHeld);
-            }
-
-            function startCountdown(expiresIso) {
-                holdExpiresAt = new Date(expiresIso).getTime();
-                countdownBox.classList.remove('d-none');
-                if (countdownTimer) clearInterval(countdownTimer);
-                countdownTimer = setInterval(() => {
-                    const diffSec = Math.max(0, Math.floor((holdExpiresAt - Date.now()) / 1000));
-                    const mm = String(Math.floor(diffSec / 60)).padStart(2, '0');
-                    const ss = String(diffSec % 60).padStart(2, '0');
-                    countdownText.textContent = `${mm}:${ss}`;
-                    if (diffSec === 0) {
-                        clearInterval(countdownTimer);
-                        showAlert('warning', 'Your 8-minute seat hold expired. Refreshing seat map...');
-                        setTimeout(() => window.location.reload(), 1200);
-                    }
-                }, 500);
-            }
-
-            seatButtons.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    if (btn.classList.contains('disabled')) return;
-                    hideAlert();
-                    const id = btn.dataset.seatId;
-                    if (selectedIds.has(id)) {
-                        selectedIds.delete(id);
-                        btn.classList.remove('btn-warning', 'text-dark');
-                        btn.classList.add('btn-outline-success');
-                    } else {
-                        if (selectedIds.size >= 8) {
-                            showAlert('warning', 'You can select at most 8 seats per booking.');
-                            return;
-                        }
-                        selectedIds.add(id);
-                        btn.classList.remove('btn-outline-success', 'btn-outline-primary', 'btn-outline-danger');
-                        btn.classList.add('btn-warning', 'text-dark');
-                    }
-                    updateSummary();
-                });
-            });
-
-            btnHold.addEventListener('click', async () => {
-                hideAlert();
-                const strategy = document.getElementById('lockStrategySelect').value;
-                const res = await fetch(`/api/v1/showtimes/${showtimeId}/holds`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-Lock-Strategy': strategy
-                    },
-                    body: JSON.stringify({ showtimeSeatIds: Array.from(selectedIds) })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    showAlert('danger', `${data.errorCode || res.status}: ${data.detail || data.title}`);
-                    return;
-                }
-                heldIds.clear();
-                data.showtimeSeatIds.forEach(id => heldIds.add(id));
-                checkoutIdempotencyKey = crypto.randomUUID();
-                startCountdown(data.holdExpiresAt);
-                showAlert('success', `Held ${data.showtimeSeatIds.length} seat(s) using ${data.strategyUsed}.`);
-                updateSummary();
-            });
-
-            btnRelease.addEventListener('click', async () => {
-                if (heldIds.size === 0) return;
-                const res = await fetch(`/api/v1/showtimes/${showtimeId}/holds`, {
-                    method: 'DELETE',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ showtimeSeatIds: Array.from(heldIds) })
-                });
-                if (res.ok) {
-                    window.location.reload();
-                }
-            });
-
-            document.getElementById('btnCreateBooking').addEventListener('click', async () => {
-                hideAlert();
-                if (!checkoutIdempotencyKey) checkoutIdempotencyKey = crypto.randomUUID();
-                const voucherCode = document.getElementById('voucherInput').value.trim() || null;
-
-                const res = await fetch('/api/v1/bookings', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Idempotency-Key': checkoutIdempotencyKey
-                    },
-                    body: JSON.stringify({
-                        showtimeId,
-                        showtimeSeatIds: Array.from(heldIds),
-                        voucherCode
-                    })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    showAlert('danger', `${data.errorCode || res.status}: ${data.detail || data.title}`);
-                    return;
-                }
-                currentBookingId = data.id;
-                document.getElementById('bookingCodeText').textContent = data.bookingCode;
-                document.getElementById('finalTotalText').textContent = `${Number(data.totalAmount).toLocaleString()} VND (Discount: ${Number(data.discountAmount).toLocaleString()} VND)`;
-                paymentSection.classList.remove('d-none');
-                const replayed = res.headers.get('X-Idempotency-Replayed') === 'true' ? ' (replayed safely via Idempotency-Key)' : '';
-                showAlert('info', `Pending booking ${data.bookingCode} created${replayed}. Complete payment to confirm.`);
-            });
-
-            async function submitPayment(succeed) {
-                if (!currentBookingId) return;
-                hideAlert();
-                const res = await fetch('/api/v1/payments/mock/complete', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Idempotency-Key': `pay-${currentBookingId}-${succeed}`
-                    },
-                    body: JSON.stringify({ bookingId: currentBookingId, succeed })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    showAlert('danger', `${data.errorCode || res.status}: ${data.detail || data.title}`);
-                    return;
-                }
-                if (succeed) {
-                    showAlert('success', `Booking ${data.bookingCode} confirmed! Redirecting to My Bookings...`);
-                    setTimeout(() => window.location.href = '/Bookings/MyBookings', 1000);
-                } else {
-                    showAlert('warning', 'Simulated payment failed. Your hold is still active—you can retry payment.');
-                }
-            }
-
-            document.getElementById('btnPaySuccess').addEventListener('click', () => submitPayment(true));
-            document.getElementById('btnPayFail').addEventListener('click', () => submitPayment(false));
-
-            updateSummary();
-        })();
-    </script>
+    <script src="~/js/dist/pages/seatSelection.js" asp-append-version="true"></script>
 }

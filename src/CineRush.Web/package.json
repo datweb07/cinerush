@@ -1,0 +1,18 @@
+{
+  "name": "cinerush-web-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TypeScript interactive modules for CineRush (SignalR seat map, notifications, QR scanner)",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild wwwroot/ts/pages/seatSelection.ts wwwroot/ts/services/notificationClient.ts --bundle --format=iife --sourcemap --minify --outdir=wwwroot/js/dist",
+    "watch": "esbuild wwwroot/ts/pages/seatSelection.ts wwwroot/ts/services/notificationClient.ts --bundle --format=iife --sourcemap --outdir=wwwroot/js/dist --watch"
+  },
+  "dependencies": {
+    "@microsoft/signalr": "^8.0.7"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2"
+  }
+}

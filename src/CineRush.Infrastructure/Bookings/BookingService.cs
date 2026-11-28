@@ -23,6 +23,7 @@ public sealed class BookingService : IBookingService
     private readonly IReadOnlyDictionary<SeatLockStrategy, ISeatHoldStrategy> _strategies;
     private readonly IPaymentSignatureService _signatureService;
     private readonly IBookingConfirmedPublisher _confirmedPublisher;
+    private readonly IRealtimeSeatNotifier _realtimeNotifier;
     private readonly IValidator<HoldSeatsRequest> _holdValidator;
     private readonly IValidator<ReleaseSeatsRequest> _releaseValidator;
     private readonly IValidator<CreateBookingRequest> _createBookingValidator;
@@ -35,6 +36,7 @@ public sealed class BookingService : IBookingService
         IEnumerable<ISeatHoldStrategy> strategies,
         IPaymentSignatureService signatureService,
         IBookingConfirmedPublisher confirmedPublisher,
+        IRealtimeSeatNotifier realtimeNotifier,
         IValidator<HoldSeatsRequest> holdValidator,
         IValidator<ReleaseSeatsRequest> releaseValidator,
         IValidator<CreateBookingRequest> createBookingValidator,
@@ -46,6 +48,7 @@ public sealed class BookingService : IBookingService
         _strategies = strategies.ToDictionary(s => s.Strategy);
         _signatureService = signatureService;
         _confirmedPublisher = confirmedPublisher;
+        _realtimeNotifier = realtimeNotifier;
         _holdValidator = holdValidator;
         _releaseValidator = releaseValidator;
         _createBookingValidator = createBookingValidator;
@@ -132,7 +135,15 @@ public sealed class BookingService : IBookingService
         if (!_strategies.TryGetValue(selectedStrategy, out var strategy))
             throw new DomainException("LOCK_STRATEGY_UNSUPPORTED", $"Lock strategy '{selectedStrategy}' is not registered.");
 
-        return await strategy.HoldSeatsAsync(showtimeId, orderedSeatIds, userId, cancellationToken);
+        var result = await strategy.HoldSeatsAsync(showtimeId, orderedSeatIds, userId, cancellationToken);
+
+        await NotifySeatsSafeAsync(
+            showtimeId,
+            result.ShowtimeSeatIds.Select(id =>
+                new SeatStateChangedEvent(id, ShowtimeSeatStatus.Held, userId, result.HoldExpiresAt, "Held")).ToArray(),
+            cancellationToken);
+
+        return result;
     }
 
     public async Task ReleaseSeatsAsync(
@@ -160,6 +171,14 @@ public sealed class BookingService : IBookingService
             .ExecuteDeleteAsync(cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (seats.Count > 0)
+        {
+            await NotifySeatsSafeAsync(
+                showtimeId,
+                seats.Select(s => new SeatStateChangedEvent(s.Id, ShowtimeSeatStatus.Available, null, null, "Released")).ToArray(),
+                cancellationToken);
+        }
     }
 
     public async Task<BookingDetailDto> CreateBookingAsync(
@@ -289,7 +308,7 @@ public sealed class BookingService : IBookingService
         }
 
         var executionStrategy = _db.Database.CreateExecutionStrategy();
-        var (bookingId, bookingUserId, confirmedNow) = await executionStrategy.ExecuteAsync(async () =>
+        var (bookingId, bookingUserId, showtimeId, bookingCode, soldSeatIds, confirmedNow) = await executionStrategy.ExecuteAsync(async () =>
         {
             await using var tx = await _db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
             var now = _clock.UtcNow;
@@ -310,7 +329,7 @@ public sealed class BookingService : IBookingService
             if (payment.Status == PaymentStatus.Succeeded && booking.Status == BookingStatus.Confirmed)
             {
                 await tx.CommitAsync(cancellationToken);
-                return (booking.Id, booking.UserId, false);
+                return (booking.Id, booking.UserId, booking.ShowtimeId, booking.BookingCode, Array.Empty<Guid>(), false);
             }
 
             if (string.Equals(request.Status, "SUCCEEDED", StringComparison.OrdinalIgnoreCase))
@@ -340,17 +359,32 @@ public sealed class BookingService : IBookingService
 
                 await _db.SaveChangesAsync(cancellationToken);
                 await tx.CommitAsync(cancellationToken);
-                return (booking.Id, booking.UserId, true);
+                return (booking.Id, booking.UserId, booking.ShowtimeId, booking.BookingCode, seatIds, true);
             }
 
             payment.MarkFailed(now);
             await _db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
-            return (booking.Id, booking.UserId, false);
+            return (booking.Id, booking.UserId, booking.ShowtimeId, booking.BookingCode, Array.Empty<Guid>(), false);
         });
 
         if (confirmedNow)
         {
+            await NotifySeatsSafeAsync(
+                showtimeId,
+                soldSeatIds.Select(id => new SeatStateChangedEvent(id, ShowtimeSeatStatus.Sold, null, null, "Sold")).ToArray(),
+                cancellationToken);
+
+            await NotifyUserSafeAsync(
+                bookingUserId,
+                new BookingRealtimeNotification(
+                    bookingId,
+                    bookingCode,
+                    "BookingConfirmed",
+                    $"Payment confirmed! Booking {bookingCode} is ready.",
+                    _clock.UtcNow),
+                cancellationToken);
+
             await _confirmedPublisher.PublishBookingConfirmedAsync(bookingId, bookingUserId, cancellationToken);
         }
 
@@ -366,7 +400,7 @@ public sealed class BookingService : IBookingService
         var executionStrategy = _db.Database.CreateExecutionStrategy();
         var minimumNotice = TimeSpan.FromHours(_options.CancellationNoticeHours);
 
-        await executionStrategy.ExecuteAsync(async () =>
+        var (showtimeId, releasedSeatIds) = await executionStrategy.ExecuteAsync(async () =>
         {
             await using var tx = await _db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
             var now = _clock.UtcNow;
@@ -411,7 +445,16 @@ public sealed class BookingService : IBookingService
 
             await _db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
+            return (booking.ShowtimeId, seatIds);
         });
+
+        if (releasedSeatIds.Length > 0)
+        {
+            await NotifySeatsSafeAsync(
+                showtimeId,
+                releasedSeatIds.Select(id => new SeatStateChangedEvent(id, ShowtimeSeatStatus.Available, null, null, "BookingCancelled")).ToArray(),
+                cancellationToken);
+        }
 
         return await LoadBookingDetailAsync(bookingId, cancellationToken);
     }
@@ -516,6 +559,36 @@ public sealed class BookingService : IBookingService
             seatCodes,
             latestPayment,
             tickets);
+    }
+
+    private async Task NotifySeatsSafeAsync(
+        Guid showtimeId,
+        IReadOnlyCollection<SeatStateChangedEvent> changes,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _realtimeNotifier.NotifySeatsChangedAsync(showtimeId, changes, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Realtime seat broadcast failed for ShowtimeId={ShowtimeId}", showtimeId);
+        }
+    }
+
+    private async Task NotifyUserSafeAsync(
+        Guid userId,
+        BookingRealtimeNotification notification,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _realtimeNotifier.NotifyUserBookingAsync(userId, notification, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Realtime user notification failed for UserId={UserId}", userId);
+        }
     }
 
     private static string GenerateCode(string prefix)

@@ -1,0 +1,52 @@
+# Local multi-instance scale-out stack for Benchmark #6 (SignalR + Redis/Valkey Backplane)
+# Usage (after Dockerfile is finalized in Phase 8):
+#   docker compose -f docker-compose.yml -f docker-compose.scale.yml up -d --build
+services:
+  web-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cinerush-web-1
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=cinerush;Username=cinerush;Password=cinerush_dev_password
+      ConnectionStrings__Redis: valkey:6379
+      Database__AutoMigrateAndSeed: "true"
+      Jwt__SecretKey: CineRush_Local_Dev_Only_Jwt_Secret_Key_2026_Min32Bytes!
+      RateLimiting__Enabled: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+  web-2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cinerush-web-2
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=cinerush;Username=cinerush;Password=cinerush_dev_password
+      ConnectionStrings__Redis: valkey:6379
+      Database__AutoMigrateAndSeed: "false"
+      Jwt__SecretKey: CineRush_Local_Dev_Only_Jwt_Secret_Key_2026_Min32Bytes!
+      RateLimiting__Enabled: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: cinerush-nginx-lb
+    ports:
+      - "8088:80"
+    volumes:
+      - ./deploy/nginx-scale.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web-1
+      - web-2

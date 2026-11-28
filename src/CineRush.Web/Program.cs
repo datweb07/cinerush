@@ -3,13 +3,16 @@ using System.Text.Json;
 using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
 using CineRush.Application;
+using CineRush.Application.Bookings.Interfaces;
 using CineRush.Infrastructure;
 using CineRush.Infrastructure.Persistence;
 using CineRush.Infrastructure.Persistence.Seed;
+using CineRush.Web.Hubs;
 using CineRush.Web.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using StackExchange.Redis;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace CineRush.Web;
@@ -33,6 +36,25 @@ public class Program
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(builder.Configuration);
         builder.Services.AddCineRushRateLimiting(builder.Configuration);
+
+        builder.Services.AddSingleton<ISignalRConnectionTracker, SignalRConnectionTracker>();
+        builder.Services.AddScoped<IRealtimeSeatNotifier, SignalRSeatNotifier>();
+
+        var signalRBuilder = builder.Services.AddSignalR(options =>
+        {
+            options.EnableDetailedErrors = builder.Environment.IsDevelopment();
+            options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+        });
+
+        var redisConnectionString = builder.Configuration.GetConnectionString("Redis");
+        if (!string.IsNullOrWhiteSpace(redisConnectionString))
+        {
+            signalRBuilder.AddStackExchangeRedis(redisConnectionString, options =>
+            {
+                options.Configuration.ChannelPrefix = RedisChannel.Literal("CineRush");
+                options.Configuration.AbortOnConnectFail = false;
+            });
+        }
 
         builder.Services.AddProblemDetails(options =>
         {
@@ -124,6 +146,9 @@ public class Program
                 await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
             }
         });
+
+        app.MapHub<SeatHub>("/hubs/seats");
+        app.MapHub<NotificationHub>("/hubs/notifications");
 
         app.MapStaticAssets();
         app.MapControllerRoute(
