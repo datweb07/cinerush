@@ -1,0 +1,72 @@
+@using CineRush.Application.Admin
+@model IReadOnlyCollection<CinemaWithAuditoriumsDto>
+@{
+    ViewData["Title"] = "Cinemas & Auditoriums";
+}
+
+<partial name="_AdminNav" />
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold small">Add Cinema</div>
+            <div class="card-body">
+                <form asp-action="CreateCinema" method="post" class="row g-2">
+                    <div class="col-6"><input name="name" class="form-control form-control-sm" placeholder="Cinema Name" required /></div>
+                    <div class="col-6"><input name="city" class="form-control form-control-sm" placeholder="City" required /></div>
+                    <div class="col-9"><input name="address" class="form-control form-control-sm" placeholder="Address" required /></div>
+                    <div class="col-3 d-grid"><button type="submit" class="btn btn-primary btn-sm">Add</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold small">Add Auditorium (Auto-Generates Seat Grid)</div>
+            <div class="card-body">
+                <form asp-action="CreateAuditorium" method="post" class="row g-2">
+                    <div class="col-6">
+                        <select name="cinemaId" class="form-select form-select-sm" required>
+                            @foreach (var c in Model)
+                            {
+                                <option value="@c.Id">@c.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-6"><input name="name" class="form-control form-control-sm" placeholder="Hall 3 - 4DX" required /></div>
+                    <div class="col-3"><input name="totalRows" type="number" value="6" min="1" max="20" class="form-control form-control-sm" title="Rows" /></div>
+                    <div class="col-3"><input name="totalCols" type="number" value="8" min="1" max="24" class="form-control form-control-sm" title="Cols" /></div>
+                    <div class="col-3"><input name="vipFromRow" type="number" value="4" min="1" class="form-control form-control-sm" title="VIP From Row" /></div>
+                    <div class="col-3 d-grid"><button type="submit" class="btn btn-success btn-sm">Create</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@foreach (var cinema in Model)
+{
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white fw-semibold">
+            @cinema.Name <span class="text-muted fw-normal small">&bull; @cinema.City &bull; @cinema.Address</span>
+        </div>
+        <div class="card-body">
+            @if (!cinema.Auditoriums.Any())
+            {
+                <span class="text-muted small">No auditoriums yet.</span>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var a in cinema.Auditoriums)
+                    {
+                        <a asp-action="SeatDesigner" asp-route-auditoriumId="@a.Id" class="btn btn-outline-dark btn-sm">
+                            <strong>@a.Name</strong> (@a.TotalRows&times;@a.TotalCols, @a.ActiveSeatCount active) — Design Seats
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}

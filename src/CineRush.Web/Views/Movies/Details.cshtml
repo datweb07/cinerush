@@ -1,8 +1,10 @@
 @using CineRush.Application.Movies.DTOs
+@using CineRush.Application.Reviews
 @model MovieDetailDto
 @{
     ViewData["Title"] = Model.Title;
     var showtimesByCinema = Model.UpcomingShowtimes.GroupBy(s => new { s.CinemaName, s.City });
+    var reviewsSummary = ViewBag.Reviews as MovieReviewsSummaryDto;
 }
 
 <nav aria-label="breadcrumb" class="mb-3">
@@ -79,3 +81,74 @@ else
         </div>
     }
 }
+
+<section class="mt-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 fw-bold mb-0">
+            Audience Reviews
+            @if (reviewsSummary is { TotalReviews: > 0 })
+            {
+                <span class="badge bg-warning text-dark ms-2">&#9733; @reviewsSummary.AverageRating.ToString("0.0") / 5 (@reviewsSummary.TotalReviews)</span>
+            }
+        </h2>
+    </div>
+
+    @if (TempData["SuccessMessage"] is string reviewOk)
+    {
+        <div class="alert alert-success py-2 small">@reviewOk</div>
+    }
+    @if (TempData["ErrorMessage"] is string reviewErr)
+    {
+        <div class="alert alert-danger py-2 small">@reviewErr</div>
+    }
+
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <form asp-action="SubmitReview" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+                    <div class="col-sm-3 col-md-2">
+                        <label class="form-label small mb-1">Rating</label>
+                        <select name="rating" class="form-select form-select-sm">
+                            <option value="5">5 &#9733; Excellent</option>
+                            <option value="4">4 &#9733; Great</option>
+                            <option value="3">3 &#9733; Good</option>
+                            <option value="2">2 &#9733; Fair</option>
+                            <option value="1">1 &#9733; Poor</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-7 col-md-8">
+                        <label class="form-label small mb-1">Your Review</label>
+                        <input type="text" name="comment" class="form-control form-control-sm" placeholder="Share your thoughts on this movie..." maxlength="2000" />
+                    </div>
+                    <div class="col-sm-2 d-grid">
+                        <button type="submit" class="btn btn-primary btn-sm">Post Review</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+
+    @if (reviewsSummary is null || !reviewsSummary.Reviews.Any())
+    {
+        <p class="text-muted small">No reviews yet. Be the first to rate this movie!</p>
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-2">
+            @foreach (var review in reviewsSummary.Reviews)
+            {
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body py-2 px-3">
+                        <div class="d-flex justify-content-between small">
+                            <strong>@review.UserName</strong>
+                            <span class="text-warning fw-bold">@(new string('★', review.Rating))@(new string('☆', 5 - review.Rating))</span>
+                        </div>
+                        <p class="small mb-1 mt-1">@review.Comment</p>
+                        <div class="text-muted" style="font-size: 0.75rem;">@review.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>

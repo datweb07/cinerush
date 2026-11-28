@@ -46,13 +46,16 @@
                         @if (User.IsInRole(AppRoles.Staff) || User.IsInRole(AppRoles.Admin))
                         {
                             <li class="nav-item">
-                                <span class="nav-link text-warning-emphasis">Staff Ready</span>
+                                <a class="nav-link text-warning" asp-controller="Staff" asp-action="CheckIn">QR Check-In</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-info" asp-controller="Staff" asp-action="SystemPerformance">System/Perf</a>
                             </li>
                         }
                         @if (User.IsInRole(AppRoles.Admin))
                         {
                             <li class="nav-item">
-                                <span class="nav-link text-info">Admin Ready</span>
+                                <a class="nav-link text-danger fw-semibold" asp-controller="Admin" asp-action="Index">Admin Portal</a>
                             </li>
                         }
                     </ul>

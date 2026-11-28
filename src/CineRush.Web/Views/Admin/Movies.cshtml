@@ -1,0 +1,117 @@
+@using CineRush.Application.Admin
+@using CineRush.Domain.Enums
+@model IReadOnlyCollection<AdminMovieListItemDto>
+@{
+    ViewData["Title"] = "Manage Movies";
+    var genres = ViewBag.Genres as IReadOnlyCollection<GenreDto> ?? Array.Empty<GenreDto>();
+}
+
+<partial name="_AdminNav" />
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white fw-semibold small">Add New Movie (with Optional Cloudinary Poster Upload)</div>
+    <div class="card-body">
+        <form asp-action="CreateMovie" method="post" enctype="multipart/form-data" class="row g-2">
+            <div class="col-md-4">
+                <input name="title" class="form-control form-control-sm" placeholder="Movie Title" required />
+            </div>
+            <div class="col-md-3">
+                <input name="slug" class="form-control form-control-sm" placeholder="slug-example" required />
+            </div>
+            <div class="col-md-3">
+                <input name="director" class="form-control form-control-sm" placeholder="Director" required />
+            </div>
+            <div class="col-md-2">
+                <input name="durationMinutes" type="number" value="120" min="10" max="400" class="form-control form-control-sm" placeholder="Minutes" required />
+            </div>
+            <div class="col-md-4">
+                <input name="castList" class="form-control form-control-sm" placeholder="Cast (comma separated)" />
+            </div>
+            <div class="col-md-2">
+                <input name="releaseDate" type="date" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-2">
+                <select name="status" class="form-select form-select-sm">
+                    <option value="@MovieStatus.NowShowing">NowShowing</option>
+                    <option value="@MovieStatus.ComingSoon">ComingSoon</option>
+                    <option value="@MovieStatus.Archived">Archived</option>
+                </select>
+            </div>
+            <div class="col-md-1">
+                <input name="ratingLabel" value="T13" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-3">
+                <input name="posterFile" type="file" accept="image/*" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-6">
+                <input name="synopsis" class="form-control form-control-sm" placeholder="Synopsis..." />
+            </div>
+            <div class="col-md-4">
+                <select name="genreIds" multiple class="form-select form-select-sm" size="2">
+                    @foreach (var g in genres)
+                    {
+                        <option value="@g.Id">@g.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-grid">
+                <button type="submit" class="btn btn-primary btn-sm">Add Movie</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Poster</th>
+                    <th>Title / Slug</th>
+                    <th>Director</th>
+                    <th>Duration</th>
+                    <th>Status</th>
+                    <th>Upload Poster</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Model)
+                {
+                    <tr>
+                        <td style="width: 60px;">
+                            @if (!string.IsNullOrWhiteSpace(m.PosterUrl))
+                            {
+                                <img src="@m.PosterUrl" alt="@m.Title" style="width: 44px; height: 60px; object-fit: cover;" class="rounded" />
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">None</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="fw-semibold">@m.Title</div>
+                            <div class="text-muted"><code>@m.Slug</code> &bull; @string.Join(", ", m.Genres)</div>
+                        </td>
+                        <td>@m.Director</td>
+                        <td>@m.DurationMinutes min</td>
+                        <td><span class="badge bg-info text-dark">@m.Status</span></td>
+                        <td>
+                            <form asp-action="UploadPoster" method="post" enctype="multipart/form-data" class="d-flex gap-1">
+                                <input type="hidden" name="movieId" value="@m.Id" />
+                                <input type="file" name="posterFile" accept="image/*" class="form-control form-control-sm" style="max-width: 170px;" required />
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Upload</button>
+                            </form>
+                        </td>
+                        <td class="text-end">
+                            <form asp-action="DeleteMovie" method="post" onsubmit="return confirm('Delete movie?');">
+                                <input type="hidden" name="movieId" value="@m.Id" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

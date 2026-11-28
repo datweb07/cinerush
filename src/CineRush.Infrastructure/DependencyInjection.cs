@@ -1,10 +1,14 @@
 using System.Text;
 using System.Text.Json;
+using CineRush.Application.Admin;
 using CineRush.Application.Auth.Interfaces;
 using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Common.Interfaces;
 using CineRush.Application.Movies.Interfaces;
+using CineRush.Application.Reviews;
+using CineRush.Application.Staff;
 using CineRush.Domain.Constants;
+using CineRush.Infrastructure.Admin;
 using CineRush.Infrastructure.Bookings;
 using CineRush.Infrastructure.Bookings.Strategies;
 using CineRush.Infrastructure.Caching;
@@ -14,7 +18,9 @@ using CineRush.Infrastructure.Messaging;
 using CineRush.Infrastructure.Movies;
 using CineRush.Infrastructure.Persistence;
 using CineRush.Infrastructure.Persistence.Seed;
+using CineRush.Infrastructure.Reviews;
 using CineRush.Infrastructure.Services;
+using CineRush.Infrastructure.Staff;
 using CineRush.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
@@ -255,6 +261,9 @@ public static class DependencyInjection
         services.AddScoped<ISeatHoldStrategy, UniqueConstraintSeatHoldStrategy>();
         services.AddScoped<ISeatHoldStrategy, RedisLockSeatHoldStrategy>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<ITicketCheckInService, TicketCheckInService>();
+        services.AddScoped<IAdminManagementService, AdminManagementService>();
         services.AddScoped<ISeatHoldSweeper, SeatHoldSweeper>();
         services.AddHostedService<SeatHoldSweeperHostedService>();
 

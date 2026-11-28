@@ -1,0 +1,100 @@
+@using System.Text.Json
+@using CineRush.Application.Admin
+@model AdminDashboardDto
+@{
+    ViewData["Title"] = "Admin Dashboard";
+    var revenueJson = JsonSerializer.Serialize(Model.RevenueByDay);
+    var occupancyJson = JsonSerializer.Serialize(Model.ShowtimeOccupancy);
+}
+
+<partial name="_AdminNav" />
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="small text-muted">Total Revenue</div>
+                <div class="h4 fw-bold text-primary mb-0">@Model.TotalRevenue.ToString("N0") VND</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="small text-muted">Confirmed Bookings</div>
+                <div class="h4 fw-bold text-success mb-0">@Model.ConfirmedBookings</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="small text-muted">Tickets Sold</div>
+                <div class="h4 fw-bold mb-0">@Model.TotalTicketsSold</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="small text-muted">Avg Occupancy Rate</div>
+                <div class="h4 fw-bold text-warning mb-0">@Model.AverageOccupancyPercent%</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold small">Daily Revenue (Last 14 Days)</div>
+            <div class="card-body">
+                <canvas id="revenueChart" height="160"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white fw-semibold small">Showtime Occupancy Rate (%)</div>
+            <div class="card-body">
+                <canvas id="occupancyChart" height="160"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        (() => {
+            const revData = @Html.Raw(revenueJson);
+            const occData = @Html.Raw(occupancyJson);
+
+            new Chart(document.getElementById('revenueChart'), {
+                type: 'bar',
+                data: {
+                    labels: revData.map(x => x.DateLabel),
+                    datasets: [{
+                        label: 'Revenue (VND)',
+                        data: revData.map(x => x.Revenue),
+                        backgroundColor: 'rgba(13, 110, 253, 0.7)'
+                    }]
+                },
+                options: { responsive: true, scales: { y: { beginAtZero: true } } }
+            });
+
+            new Chart(document.getElementById('occupancyChart'), {
+                type: 'bar',
+                data: {
+                    labels: occData.map(x => x.Label),
+                    datasets: [{
+                        label: 'Occupancy (%)',
+                        data: occData.map(x => x.OccupancyPercent),
+                        backgroundColor: 'rgba(25, 135, 84, 0.7)'
+                    }]
+                },
+                options: { responsive: true, scales: { y: { beginAtZero: true, max: 100 } } }
+            });
+        })();
+    </script>
+}

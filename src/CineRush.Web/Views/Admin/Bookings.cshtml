@@ -1,0 +1,51 @@
+@using CineRush.Application.Bookings.DTOs
+@using CineRush.Domain.Enums
+@model IReadOnlyCollection<BookingDetailDto>
+@{
+    ViewData["Title"] = "Manage Orders & Refunds";
+}
+
+<partial name="_AdminNav" />
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Booking Code</th>
+                    <th>Movie / Showtime</th>
+                    <th>Seats</th>
+                    <th>Total</th>
+                    <th>Booking Status</th>
+                    <th>Payment</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var b in Model)
+                {
+                    <tr>
+                        <td><code>@b.BookingCode</code></td>
+                        <td>
+                            <div class="fw-semibold">@b.MovieTitle</div>
+                            <div class="text-muted">@b.CinemaName &bull; @b.ShowtimeStartsAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div>
+                        </td>
+                        <td>@string.Join(", ", b.SeatCodes)</td>
+                        <td class="fw-semibold">@b.TotalAmount.ToString("N0") VND</td>
+                        <td><span class="badge @(b.Status == BookingStatus.Confirmed ? "bg-success" : "bg-secondary")">@b.Status</span></td>
+                        <td>@(b.LatestPayment?.Status.ToString() ?? "-")</td>
+                        <td class="text-end">
+                            @if (b.Status is BookingStatus.Confirmed or BookingStatus.Pending)
+                            {
+                                <form asp-action="RefundBooking" method="post" onsubmit="return confirm('Issue mock refund and release seats?');">
+                                    <input type="hidden" name="bookingId" value="@b.Id" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Refund (Mock)</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
