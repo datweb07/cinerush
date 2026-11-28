@@ -15,6 +15,10 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using Serilog;
 using StackExchange.Redis;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
@@ -25,6 +29,16 @@ public class Program
     public static async Task Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+
+        builder.Host.UseSerilog((context, services, loggerConfig) =>
+        {
+            loggerConfig
+                .ReadFrom.Configuration(context.Configuration)
+                .ReadFrom.Services(services)
+                .Enrich.FromLogContext()
+                .Enrich.WithProperty("Application", "CineRush")
+                .WriteTo.Console(outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] [{CorrelationId}] {SourceContext}: {Message:lj}{NewLine}{Exception}");
+        });
 
         // Support dynamic PORT env var injected by Render / Cloud Run / Container Apps
         var envPort = Environment.GetEnvironmentVariable("PORT");
@@ -50,6 +64,42 @@ public class Program
 
         builder.Services.AddSingleton<ISignalRConnectionTracker, SignalRConnectionTracker>();
         builder.Services.AddScoped<IRealtimeSeatNotifier, SignalRSeatNotifier>();
+        builder.Services.AddSingleton<CineRushMetrics>();
+        builder.Services.AddHttpClient("ElasticsearchLocal", client => client.Timeout = TimeSpan.FromSeconds(15));
+
+        var otlpEndpoint = builder.Configuration["Observability:OtlpEndpoint"];
+        var otelBuilder = builder.Services.AddOpenTelemetry()
+            .ConfigureResource(r => r.AddService(serviceName: "CineRush.Web", serviceVersion: "1.0.0"))
+            .WithTracing(tracing =>
+            {
+                tracing
+                    .AddAspNetCoreInstrumentation(opt =>
+                    {
+                        opt.Filter = ctx =>
+                            !ctx.Request.Path.StartsWithSegments("/health") &&
+                            !ctx.Request.Path.StartsWithSegments("/metrics");
+                    })
+                    .AddHttpClientInstrumentation();
+
+                if (!string.IsNullOrWhiteSpace(otlpEndpoint))
+                {
+                    tracing.AddOtlpExporter(o => o.Endpoint = new Uri(otlpEndpoint));
+                }
+            })
+            .WithMetrics(metrics =>
+            {
+                metrics
+                    .AddAspNetCoreInstrumentation()
+                    .AddHttpClientInstrumentation()
+                    .AddRuntimeInstrumentation()
+                    .AddMeter(CineRushMetrics.MeterName)
+                    .AddPrometheusExporter();
+
+                if (!string.IsNullOrWhiteSpace(otlpEndpoint))
+                {
+                    metrics.AddOtlpExporter(o => o.Endpoint = new Uri(otlpEndpoint));
+                }
+            });
 
         var signalRBuilder = builder.Services.AddSignalR(options =>
         {
@@ -120,7 +170,12 @@ public class Program
 
         var app = builder.Build();
 
+        // Force registration of custom OpenTelemetry observable gauges at startup
+        _ = app.Services.GetRequiredService<CineRushMetrics>();
+
         app.UseForwardedHeaders();
+        app.UseMiddleware<CorrelationIdMiddleware>();
+        app.UseSerilogRequestLogging();
         app.UseExceptionHandler("/Home/Error");
 
         if (!app.Environment.IsDevelopment())
@@ -188,6 +243,8 @@ public class Program
                 await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
             }
         });
+
+        app.MapPrometheusScrapingEndpoint("/metrics");
 
         app.MapHub<SeatHub>("/hubs/seats");
         app.MapHub<NotificationHub>("/hubs/notifications");

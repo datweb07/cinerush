@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: 'CineRush Dashboards'
+    orgId: 1
+    folder: 'CineRush'
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

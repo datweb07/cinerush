@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: 'cinerush-web-local'
+    metrics_path: '/metrics'
+    static_configs:
+      # Scrapes CineRush.Web running locally via 'dotnet run' on port 5000/5225 or Docker on 10000
+      - targets: ['host.docker.internal:5000', 'host.docker.internal:10000']
+        labels:
+          app: 'cinerush'

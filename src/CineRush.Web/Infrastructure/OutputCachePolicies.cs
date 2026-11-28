@@ -51,7 +51,10 @@ public sealed class BypassableOutputCachePolicy : IOutputCachePolicy
 
     public ValueTask ServeFromCacheAsync(OutputCacheContext context, CancellationToken cancellation)
     {
-        context.HttpContext.Response.Headers["X-Output-Cache"] = "HIT";
+        if (!context.HttpContext.Response.HasStarted)
+        {
+            context.HttpContext.Response.Headers["X-Output-Cache"] = "HIT";
+        }
         return ValueTask.CompletedTask;
     }
 
@@ -62,7 +65,7 @@ public sealed class BypassableOutputCachePolicy : IOutputCachePolicy
         {
             context.AllowCacheStorage = false;
         }
-        else
+        else if (!response.HasStarted)
         {
             response.Headers["X-Output-Cache"] = "MISS";
         }
