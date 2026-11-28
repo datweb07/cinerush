@@ -1,0 +1,9 @@
+using './main.bicep'
+
+// Copy to main.bicepparam (DO NOT commit real secrets!) or pass secrets via CLI parameters.
+param location = 'southeastasia'
+param uniqueSuffix = 'demo26'
+param pgAdminUser = 'cinerushadmin'
+param pgAdminPassword = 'REPLACE_WITH_STRONG_PG_PASSWORD_123!'
+param jwtSecretKey = 'REPLACE_WITH_AT_LEAST_32_BYTES_JWT_SECRET_KEY!'
+param mockWebhookSecret = 'REPLACE_WITH_MOCK_WEBHOOK_SECRET_2026!'
