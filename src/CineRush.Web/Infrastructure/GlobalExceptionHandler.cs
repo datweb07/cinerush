@@ -23,9 +23,15 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         Exception exception,
         CancellationToken cancellationToken)
     {
+        // ExceptionHandlerMiddleware rewrites Request.Path to "/Home/Error" before calling IExceptionHandler;
+        // always inspect IExceptionHandlerPathFeature for the original request path.
+        var originalPath = httpContext.Features.Get<IExceptionHandlerPathFeature>()?.Path
+            ?? httpContext.Request.Path.Value
+            ?? string.Empty;
+
         // Let MVC's HTML error page handle non-API browser navigation requests
         var isApiRequest =
-            httpContext.Request.Path.StartsWithSegments("/api") ||
+            originalPath.StartsWith("/api", StringComparison.OrdinalIgnoreCase) ||
             httpContext.Request.Headers.Accept.Any(h =>
                 h is not null && h.Contains("application/json", StringComparison.OrdinalIgnoreCase));
 
@@ -49,7 +55,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 Status = StatusCodes.Status400BadRequest,
                 Title = "Validation Failed",
                 Detail = "One or more validation errors occurred.",
-                Instance = httpContext.Request.Path
+                Instance = originalPath
             };
             validationProblem.Extensions["errorCode"] = "VALIDATION_FAILED";
             validationProblem.Extensions["traceId"] = traceId;
@@ -93,7 +99,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             Status = statusCode,
             Title = title,
             Detail = detail,
-            Instance = httpContext.Request.Path
+            Instance = originalPath
         };
         problem.Extensions["errorCode"] = errorCode;
         problem.Extensions["traceId"] = traceId;
@@ -107,6 +113,12 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     private static (int StatusCode, string Title, string ErrorCode, string Detail) MapDomainException(DomainException ex)
     {
         var code = ex.ErrorCode;
+
+        if (code == "REDIS_UNAVAILABLE")
+            return (StatusCodes.Status503ServiceUnavailable, "Service Unavailable", code, ex.Message);
+
+        if (code == "PAYMENT_INVALID_SIGNATURE")
+            return (StatusCodes.Status401Unauthorized, "Unauthorized", code, ex.Message);
 
         if (code.EndsWith("_NOT_FOUND", StringComparison.Ordinal))
             return (StatusCodes.Status404NotFound, "Not Found", code, ex.Message);

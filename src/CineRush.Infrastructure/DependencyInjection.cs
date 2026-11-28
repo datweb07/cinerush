@@ -1,9 +1,14 @@
 using System.Text;
 using System.Text.Json;
 using CineRush.Application.Auth.Interfaces;
+using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Common.Interfaces;
+using CineRush.Application.Movies.Interfaces;
 using CineRush.Domain.Constants;
+using CineRush.Infrastructure.Bookings;
+using CineRush.Infrastructure.Bookings.Strategies;
 using CineRush.Infrastructure.Identity;
+using CineRush.Infrastructure.Movies;
 using CineRush.Infrastructure.Persistence;
 using CineRush.Infrastructure.Persistence.Seed;
 using CineRush.Infrastructure.Services;
@@ -15,6 +20,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using StackExchange.Redis;
 
 namespace CineRush.Infrastructure;
 
@@ -192,11 +198,36 @@ public static class DependencyInjection
             options.AddPolicy(AuthPolicies.RequireAuthenticated, policy => policy.RequireAuthenticatedUser());
         });
 
+        services.Configure<BookingOptions>(configuration.GetSection(BookingOptions.SectionName));
+
+        var redisConnectionString = configuration.GetConnectionString("Redis");
+        if (!string.IsNullOrWhiteSpace(redisConnectionString))
+        {
+            services.AddSingleton<IConnectionMultiplexer>(_ =>
+            {
+                var config = ConfigurationOptions.Parse(redisConnectionString);
+                config.AbortOnConnectFail = false;
+                config.ConnectRetry = 2;
+                config.ConnectTimeout = 3000;
+                return ConnectionMultiplexer.Connect(config);
+            });
+        }
+
         services.AddHttpContextAccessor();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
+
+        services.AddScoped<IMovieCatalogService, MovieCatalogService>();
+        services.AddSingleton<IPaymentSignatureService, HmacPaymentSignatureService>();
+        services.AddScoped<IBookingConfirmedPublisher, LoggingBookingConfirmedPublisher>();
+        services.AddScoped<ISeatHoldStrategy, OptimisticSeatHoldStrategy>();
+        services.AddScoped<ISeatHoldStrategy, PessimisticSeatHoldStrategy>();
+        services.AddScoped<ISeatHoldStrategy, UniqueConstraintSeatHoldStrategy>();
+        services.AddScoped<ISeatHoldStrategy, RedisLockSeatHoldStrategy>();
+        services.AddScoped<IBookingService, BookingService>();
+
         services.AddScoped<DatabaseSeeder>();
 
         services.AddHealthChecks()

@@ -1,0 +1,88 @@
+@using CineRush.Application.Bookings.DTOs
+@using CineRush.Domain.Enums
+@model IReadOnlyCollection<BookingDetailDto>
+@{
+    ViewData["Title"] = "My Bookings";
+}
+
+<h1 class="h3 fw-bold mb-3">My Bookings</h1>
+
+@if (TempData["SuccessMessage"] is string successMsg)
+{
+    <div class="alert alert-success py-2 small">@successMsg</div>
+}
+@if (TempData["ErrorMessage"] is string errorMsg)
+{
+    <div class="alert alert-danger py-2 small">@errorMsg</div>
+}
+
+@if (!Model.Any())
+{
+    <div class="alert alert-info">
+        You have not made any bookings yet. <a asp-controller="Movies" asp-action="Index">Browse movies</a> to book your seats!
+    </div>
+}
+else
+{
+    <div class="d-flex flex-column gap-3">
+        @foreach (var booking in Model)
+        {
+            var badgeClass = booking.Status switch
+            {
+                BookingStatus.Confirmed => "bg-success",
+                BookingStatus.Pending => "bg-warning text-dark",
+                BookingStatus.Cancelled => "bg-secondary",
+                _ => "bg-dark"
+            };
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <span class="badge @badgeClass me-2">@booking.Status</span>
+                            <strong class="fs-5">@booking.MovieTitle</strong>
+                            <div class="small text-muted">
+                                Code: <code>@booking.BookingCode</code> &bull;
+                                @booking.CinemaName (@booking.AuditoriumName) &bull;
+                                @booking.ShowtimeStartsAt.ToLocalTime().ToString("ddd dd/MM/yyyy HH:mm")
+                            </div>
+                        </div>
+                        <div class="text-end">
+                            <div class="fw-bold text-primary">@booking.TotalAmount.ToString("N0") VND</div>
+                            @if (booking.DiscountAmount > 0)
+                            {
+                                <div class="small text-success">Saved @booking.DiscountAmount.ToString("N0") VND</div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="small mb-2">
+                        <strong>Seats:</strong> @string.Join(", ", booking.SeatCodes)
+                        @if (booking.LatestPayment is not null)
+                        {
+                            <span class="ms-3"><strong>Payment:</strong> @booking.LatestPayment.Status (@booking.LatestPayment.Provider)</span>
+                        }
+                    </div>
+
+                    @if (booking.Tickets.Any())
+                    {
+                        <div class="bg-light rounded p-2 mb-2 small">
+                            <strong>Tickets:</strong>
+                            @foreach (var t in booking.Tickets)
+                            {
+                                <span class="badge bg-dark me-1">@t.SeatCode: @t.TicketCode (@t.Status)</span>
+                            }
+                        </div>
+                    }
+
+                    @if (booking.Status is BookingStatus.Pending or BookingStatus.Confirmed)
+                    {
+                        <form asp-action="Cancel" asp-route-id="@booking.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Cancel this booking and release seats?');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Cancel Booking</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}

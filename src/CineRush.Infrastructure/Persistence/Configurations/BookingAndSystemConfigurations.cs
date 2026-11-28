@@ -150,3 +150,22 @@ public sealed class ProcessedMessageConfiguration : IEntityTypeConfiguration<Pro
         builder.Property(x => x.ConsumerName).HasMaxLength(150).IsRequired();
     }
 }
+
+public sealed class ActiveSeatHoldConfiguration : IEntityTypeConfiguration<ActiveSeatHold>
+{
+    public void Configure(EntityTypeBuilder<ActiveSeatHold> builder)
+    {
+        builder.ToTable("active_seat_holds");
+        builder.HasKey(x => x.ShowtimeSeatId);
+
+        builder.HasOne(x => x.ShowtimeSeat)
+            .WithOne()
+            .HasForeignKey<ActiveSeatHold>(x => x.ShowtimeSeatId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

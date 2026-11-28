@@ -32,6 +32,7 @@ public class Program
         builder.Services.AddControllersWithViews();
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(builder.Configuration);
+        builder.Services.AddCineRushRateLimiting(builder.Configuration);
 
         builder.Services.AddProblemDetails(options =>
         {
@@ -94,6 +95,7 @@ public class Program
         app.UseRouting();
 
         app.UseAuthentication();
+        app.UseRateLimiter();
         app.UseAuthorization();
 
         app.MapHealthChecks("/health/live", new HealthCheckOptions

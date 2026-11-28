@@ -1,0 +1,105 @@
+using Asp.Versioning;
+using CineRush.Application.Bookings.DTOs;
+using CineRush.Application.Bookings.Interfaces;
+using CineRush.Application.Common.Interfaces;
+using CineRush.Domain.Constants;
+using CineRush.Web.Infrastructure;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace CineRush.Web.Controllers.Api.V1;
+
+[ApiController]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/showtimes")]
+[Produces("application/json")]
+public sealed class ShowtimesApiController : ControllerBase
+{
+    private readonly IBookingService _bookingService;
+    private readonly ICurrentUserService _currentUser;
+
+    public ShowtimesApiController(IBookingService bookingService, ICurrentUserService currentUser)
+    {
+        _bookingService = bookingService;
+        _currentUser = currentUser;
+    }
+
+    /// <summary>
+    /// Returns the full seat map for a showtime using lazy expiry evaluation.
+    /// </summary>
+    [HttpGet("{showtimeId:guid}/seats")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.ApiGlobal)]
+    [ProducesResponseType(typeof(ShowtimeSeatMapDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ShowtimeSeatMapDto>> GetSeatMap(
+        Guid showtimeId,
+        CancellationToken cancellationToken)
+    {
+        var map = await _bookingService.GetShowtimeSeatMapAsync(showtimeId, _currentUser.UserId, cancellationToken);
+        return Ok(map);
+    }
+
+    /// <summary>
+    /// Temporarily holds 1..8 seats for 8 minutes using the configured (or X-Lock-Strategy header) concurrency strategy.
+    /// </summary>
+    [HttpPost("{showtimeId:guid}/holds")]
+    [Authorize(Policy = AuthPolicies.RequireAuthenticated)]
+    [EnableRateLimiting(RateLimitPolicies.BookingWrite)]
+    [ProducesResponseType(typeof(HoldSeatsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<HoldSeatsResponse>> HoldSeats(
+        Guid showtimeId,
+        [FromBody] HoldSeatsRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return Unauthorized();
+
+        SeatLockStrategy? strategyOverride = null;
+        var strategyHeader = Request.Headers["X-Lock-Strategy"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(strategyHeader))
+        {
+            if (!Enum.TryParse<SeatLockStrategy>(strategyHeader, ignoreCase: true, out var parsed))
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Invalid Lock Strategy",
+                    detail: $"Unsupported X-Lock-Strategy '{strategyHeader}'. Valid values: {string.Join(", ", Enum.GetNames<SeatLockStrategy>())}.");
+            }
+            strategyOverride = parsed;
+        }
+
+        var response = await _bookingService.HoldSeatsAsync(
+            showtimeId,
+            request,
+            _currentUser.UserId.Value,
+            strategyOverride,
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Releases currently held seats owned by the authenticated user.
+    /// </summary>
+    [HttpDelete("{showtimeId:guid}/holds")]
+    [Authorize(Policy = AuthPolicies.RequireAuthenticated)]
+    [EnableRateLimiting(RateLimitPolicies.BookingWrite)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ReleaseSeats(
+        Guid showtimeId,
+        [FromBody] ReleaseSeatsRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return Unauthorized();
+
+        await _bookingService.ReleaseSeatsAsync(showtimeId, request, _currentUser.UserId.Value, cancellationToken);
+        return NoContent();
+    }
+}

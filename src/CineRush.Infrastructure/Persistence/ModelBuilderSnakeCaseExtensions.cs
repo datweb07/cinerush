@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace CineRush.Infrastructure.Persistence;
 
@@ -15,10 +16,14 @@ internal static class ModelBuilderSnakeCaseExtensions
 
             foreach (var property in entity.GetProperties())
             {
-                // Keep PostgreSQL system column 'xmin' untouched
+                // Keep PostgreSQL system column 'xmin' (rowversion) untouched
                 var colName = property.GetColumnName();
-                if (string.IsNullOrEmpty(colName) || colName == "xmin")
+                if (string.IsNullOrEmpty(colName) ||
+                    colName == "xmin" ||
+                    (property.IsConcurrencyToken && property.ValueGenerated == ValueGenerated.OnAddOrUpdate))
+                {
                     continue;
+                }
 
                 property.SetColumnName(ToSnakeCase(colName));
             }

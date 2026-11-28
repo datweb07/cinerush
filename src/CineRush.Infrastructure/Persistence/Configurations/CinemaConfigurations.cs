@@ -89,7 +89,10 @@ public sealed class ShowtimeSeatConfiguration : IEntityTypeConfiguration<Showtim
         builder.Property(x => x.Price).HasPrecision(12, 2);
 
         // PostgreSQL 'xmin' system column as optimistic concurrency token
-        builder.Property(x => x.RowVersion).IsRowVersion();
+        builder.Property(x => x.RowVersion)
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .IsRowVersion();
 
         builder.HasOne(x => x.Showtime)
             .WithMany(s => s.ShowtimeSeats)

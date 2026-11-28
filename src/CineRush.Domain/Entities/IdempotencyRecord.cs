@@ -29,4 +29,10 @@ public class IdempotencyRecord
         CreatedAt = createdAt;
         ExpiresAt = expiresAt;
     }
+
+    public void Complete(int responseStatus, string responseBody)
+    {
+        ResponseStatus = responseStatus;
+        ResponseBody = responseBody;
+    }
 }

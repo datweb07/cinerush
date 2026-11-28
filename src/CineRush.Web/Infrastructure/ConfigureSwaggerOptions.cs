@@ -50,5 +50,7 @@ public sealed class ConfigureSwaggerOptions : IConfigureOptions<SwaggerGenOption
                 Array.Empty<string>()
             }
         });
+
+        options.OperationFilter<CustomHeadersSwaggerOperationFilter>();
     }
 }

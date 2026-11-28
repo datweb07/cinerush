@@ -22,6 +22,33 @@ namespace CineRush.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("CineRush.Domain.Entities.ActiveSeatHold", b =>
+                {
+                    b.Property<Guid>("ShowtimeSeatId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("showtime_seat_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("ShowtimeSeatId")
+                        .HasName("pk_active_seat_holds");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_active_seat_holds_user_id");
+
+                    b.ToTable("active_seat_holds", (string)null);
+                });
+
             modelBuilder.Entity("CineRush.Domain.Entities.Auditorium", b =>
                 {
                     b.Property<Guid>("Id")
@@ -688,7 +715,7 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
-                        .HasColumnName("row_version");
+                        .HasColumnName("xmin");
 
                     b.Property<Guid>("SeatId")
                         .HasColumnType("uuid")
@@ -1132,6 +1159,25 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                         .HasName("pk_user_tokens");
 
                     b.ToTable("user_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("CineRush.Domain.Entities.ActiveSeatHold", b =>
+                {
+                    b.HasOne("CineRush.Domain.Entities.ShowtimeSeat", "ShowtimeSeat")
+                        .WithOne()
+                        .HasForeignKey("CineRush.Domain.Entities.ActiveSeatHold", "ShowtimeSeatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_active_seat_holds_showtime_seats_showtime_seat_id");
+
+                    b.HasOne("CineRush.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_active_seat_holds_users_user_id");
+
+                    b.Navigation("ShowtimeSeat");
                 });
 
             modelBuilder.Entity("CineRush.Domain.Entities.Auditorium", b =>

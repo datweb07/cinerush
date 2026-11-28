@@ -1,0 +1,81 @@
+using CineRush.Application.Bookings.DTOs;
+
+namespace CineRush.Application.Bookings.Interfaces;
+
+public interface ISeatHoldStrategy
+{
+    SeatLockStrategy Strategy { get; }
+
+    Task<HoldSeatsResponse> HoldSeatsAsync(
+        Guid showtimeId,
+        IReadOnlyList<Guid> orderedSeatIds,
+        Guid userId,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IBookingService
+{
+    Task<ShowtimeSeatMapDto> GetShowtimeSeatMapAsync(
+        Guid showtimeId,
+        Guid? currentUserId,
+        CancellationToken cancellationToken = default);
+
+    Task<HoldSeatsResponse> HoldSeatsAsync(
+        Guid showtimeId,
+        HoldSeatsRequest request,
+        Guid userId,
+        SeatLockStrategy? strategyOverride = null,
+        CancellationToken cancellationToken = default);
+
+    Task ReleaseSeatsAsync(
+        Guid showtimeId,
+        ReleaseSeatsRequest request,
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<BookingDetailDto> CreateBookingAsync(
+        CreateBookingRequest request,
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<BookingDetailDto> CompleteMockPaymentAsync(
+        CompleteMockPaymentRequest request,
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<BookingDetailDto> HandleMockPaymentWebhookAsync(
+        MockPaymentWebhookRequest request,
+        string signatureHeader,
+        CancellationToken cancellationToken = default);
+
+    Task<BookingDetailDto> CancelBookingAsync(
+        Guid bookingId,
+        Guid userId,
+        bool isAdmin,
+        CancellationToken cancellationToken = default);
+
+    Task<BookingDetailDto> GetBookingByIdAsync(
+        Guid bookingId,
+        Guid userId,
+        bool isStaffOrAdmin,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyCollection<BookingDetailDto>> GetUserBookingsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Event port invoked after a booking is confirmed. Implemented as a no-op logger in Phase 3
+/// and upgraded to RabbitMQ (+ in-process Channel fallback) in Phase 6.
+/// </summary>
+public interface IBookingConfirmedPublisher
+{
+    Task PublishBookingConfirmedAsync(Guid bookingId, Guid userId, CancellationToken cancellationToken = default);
+}
+
+public interface IPaymentSignatureService
+{
+    string ComputeSignature(string providerTxId, string status, decimal amount, DateTimeOffset timestamp);
+    bool VerifySignature(string providerTxId, string status, decimal amount, DateTimeOffset timestamp, string providedSignature);
+}

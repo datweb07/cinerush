@@ -1,0 +1,67 @@
+@using CineRush.Application.Movies.DTOs
+@using CineRush.Domain.Enums
+@model PagedResult<MovieSummaryDto>
+@{
+    ViewData["Title"] = "Movies";
+    var selectedStatus = ViewData["SelectedStatus"] as MovieStatus?;
+    var search = ViewData["Search"] as string;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-0">Movies</h1>
+        <p class="text-muted small mb-0">@Model.TotalCount title(s) available</p>
+    </div>
+
+    <form method="get" class="d-flex flex-wrap gap-2">
+        <select name="status" class="form-select form-select-sm" style="width: auto;">
+            <option value="">All Status</option>
+            <option value="@MovieStatus.NowShowing" selected="@(selectedStatus == MovieStatus.NowShowing)">Now Showing</option>
+            <option value="@MovieStatus.ComingSoon" selected="@(selectedStatus == MovieStatus.ComingSoon)">Coming Soon</option>
+        </select>
+        <input type="search" name="search" value="@search" class="form-control form-control-sm" placeholder="Title, director, cast..." style="width: 220px;" />
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    </form>
+</div>
+
+@if (!Model.Items.Any())
+{
+    <div class="alert alert-info">No movies matched your filter criteria.</div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+        @foreach (var movie in Model.Items)
+        {
+            <div class="col">
+                <div class="card h-100 shadow-sm border-0">
+                    <div class="bg-dark text-white d-flex align-items-center justify-content-center rounded-top position-relative" style="height: 200px;">
+                        @if (!string.IsNullOrWhiteSpace(movie.PosterUrl))
+                        {
+                            <img src="@movie.PosterUrl" alt="@movie.Title" class="w-100 h-100 object-fit-cover rounded-top" />
+                        }
+                        else
+                        {
+                            <span class="fw-semibold px-3 text-center">@movie.Title</span>
+                        }
+                        <span class="badge @(movie.Status == MovieStatus.NowShowing ? "bg-success" : "bg-info text-dark") position-absolute top-0 end-0 m-2">
+                            @movie.Status
+                        </span>
+                    </div>
+                    <div class="card-body d-flex flex-column">
+                        <h2 class="h6 fw-bold mb-1">@movie.Title</h2>
+                        <div class="small text-muted mb-2">
+                            @string.Join(", ", movie.Genres) &bull; @movie.DurationMinutes min
+                        </div>
+                        <div class="small text-muted mb-3">
+                            Release: @movie.ReleaseDate.ToString("yyyy-MM-dd") &bull; Rated @movie.RatingLabel
+                        </div>
+                        <a asp-action="Details" asp-route-id="@movie.Id" class="btn btn-outline-primary btn-sm mt-auto">
+                            Details &amp; Showtimes
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
