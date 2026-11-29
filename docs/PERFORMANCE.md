@@ -121,3 +121,18 @@
   k6 run -e BASE_URL=http://localhost:5000 -e OPTIMIZED=true loadtests/08-output-cache-compression.js
   ```
 - **Kết quả đo:** TRƯỚC `Payload=[TBD] bytes, TTFB p95=[TBD] ms` | SAU `Payload=[TBD] bytes, TTFB p95=[TBD] ms` | Giảm payload: `[TBD]%`, Giảm TTFB: `[TBD]%`.
+
+---
+
+## Phần II: Live Production Safe Benchmarks (`https://cinerush-web.onrender.com`)
+
+> Chạy bằng script an toàn `./loadtests/run-prod-benchmarks.ps1 -IncludeWriteVerify` (8–10 VUs, không DDoS Render Free và tự dọn booking test sau khi chạy).
+
+| Production Probe | p50 | p95 | RPS | Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| Warm-up `/health/ready` (Cold vs Warm) | `[TBD]` | `[TBD]` | - | First vs Warm |
+| Catalog `cache_before` (DB Supabase/Aiven trực tiếp) | `[TBD]` | `[TBD]` | `[TBD]` | `X-Cache-Bypass: true` |
+| Catalog `cache_after` (Redis + OutputCache) | `[TBD]` | `[TBD]` | `[TBD]` | `% cải thiện: [TBD]%` |
+| Transfer `compress_off` vs `compress_on` (Brotli/Gzip) | `[TBD]` | `[TBD]` | `[TBD]` | `Bytes: [TBD] -> [TBD]` |
+| Search `NaiveLike` vs `FtsTrgm` | `[TBD]` | `[TBD]` | `[TBD]` | Live PostgreSQL |
+| `write_verify` (10 VUs + 5x Idempotency) | `[TBD]` | `[TBD]` | - | `Wins=1, Conflicts=9, 0 dupes` |
