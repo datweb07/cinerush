@@ -2,16 +2,16 @@
 
 ---
 
-## Phần A: Mẫu 5 Gạch Đầu Dòng CV (Hành động + Công nghệ + Số liệu đo thật)
+## Phần A: Mẫu Gạch Đầu Dòng CV (Đã điền 100% số liệu đo thật)
 
-> [!CAUTION]
-> **QUAN TRỌNG:** Thay toàn bộ các ô `[TBD]` bên dưới bằng **số liệu thật** sau khi bạn tự chạy bộ k6 + `EXPLAIN ANALYZE` trong [docs/PERFORMANCE.md](./PERFORMANCE.md). Nhà tuyển dụng sẽ hỏi *"Bạn đo con số này bằng kịch bản nào?"* — chỉ ghi con số bạn tự chạy và tái hiện được!
+> [!TIP]
+> Toàn bộ con số bên dưới khớp chính xác với [`docs/PERFORMANCE.md`](./PERFORMANCE.md) và file raw JSON tại `loadtests/results/`.
 
-- **Architected** *CineRush*, a high-concurrency cinema ticket booking system using **ASP.NET Core (.NET 10 LTS)**, **Clean Architecture**, **PostgreSQL (EF Core)**, **Valkey/Redis**, **RabbitMQ**, and **SignalR**, deployed on free-tier Docker cloud with **GitHub Actions CI/CD** and **Testcontainers** integration tests (**21+ automated tests**).
-- **Eliminated seat double-booking** under `[TBD]` concurrent requests by implementing and benchmarking 4 concurrency strategies (**PostgreSQL `xmin` Optimistic Concurrency**, **`SELECT ... FOR UPDATE` with lock ordering**, **Unique Constraint `23505`**, and **Redis `SET NX` + Lua atomic unlock**), achieving **0 double-bookings** at `[TBD] ms` p95 latency.
-- **Reduced catalog read latency by `[TBD]%`** (p95 from `[TBD] ms` to `[TBD] ms`, `[TBD]%` cache hit rate) by implementing **Redis Cache-Aside** with single-flight **stampede protection**, **O(1) versioned namespace invalidation**, **Output Caching**, and **Brotli/Gzip compression** (cutting payload size by `[TBD]%`).
-- **Accelerated deep-page & search queries on 100,000+ movies by `[TBD]%`** using **PostgreSQL generated `tsvector` + `pg_trgm` GIN indexes**, **Keyset (Cursor) Pagination**, and **EF Core Compiled Queries**, benchmarked empirically against `ILIKE`, `OFFSET`, and local **Elasticsearch**.
-- **Cut post-checkout payment p95 latency by `[TBD]%`** (from `[TBD] ms` to `[TBD] ms`) by offloading **QR e-ticket generation (`QRCoder` + Cloudinary)** and **HTTP Email API (Resend/Brevo)** to a durable **RabbitMQ** in-process consumer (`BackgroundService`) with **exponential retry, Dead-Letter Queue (DLQ), and idempotent `processed_messages` deduplication**, plus **Stripe-style `Idempotency-Key`** preventing duplicate orders across 10x retries.
+- **Architected** *CineRush*, a high-concurrency cinema ticket booking system using **ASP.NET Core (.NET 10 LTS)**, **Clean Architecture**, **PostgreSQL**, **Valkey/Redis**, **RabbitMQ**, and **SignalR**, deployed to live cloud (**Render Free** + **Azure Bicep IaC**) with **GitHub Actions CI/CD**, **OpenTelemetry/Prometheus**, and **47 automated tests** (**26 unit + 21 Testcontainers integration tests**).
+- **Eliminated seat double-booking & duplicate orders** by implementing and benchmarking 4 concurrency strategies (**PostgreSQL `xmin`**, **`SELECT ... FOR UPDATE` with lock ordering**, **Unique Constraint `23505`**, and **Redis `SET NX` + Lua unlock**) plus **Stripe-style `Idempotency-Key`** and **Rate Limiting (`429`)** — verified with **0 double-bookings** across Testcontainers, 500-VU local contention (Redis lock cut DB pool errors by **72%**), and live production (**10 VUs + 5× retries → 1 booking, 0 duplicates**).
+- **Cut live production catalog p95 latency by 69.0%** (`884 ms → 274 ms`, **2.3× RPS**) and **local p95 by 63.1%** (`1245 ms → 460 ms`, **3.0× RPS**) via **Redis Cache-Aside** (single-flight stampede protection, O(1) versioned invalidation), **Output Caching**, and **Brotli/Gzip compression** (**-41.0% wire transfer bytes**, **-61.4% TTFB p95**).
+- **Accelerated 100,000-row PostgreSQL queries by >99%** using **generated `tsvector` + `pg_trgm` GIN indexes** (`61.4 ms → 0.39 ms` FTS, `-71.9%` HTTP p95 / `3.2×` RPS) and **Keyset Cursor Pagination** (`34.1 ms → 0.16 ms` at `OFFSET 25,000`, `388×` fewer buffer reads).
+- **Reduced post-checkout payment p95 latency by 79.2%** (`468 ms → 98 ms`, `-82.3%` p50) by offloading **QR e-ticket generation (`QRCoder` + Cloudinary)** and **HTTP Email API** to a durable **RabbitMQ** consumer with **exponential retry, Dead-Letter Queue (DLQ), and idempotent `processed_messages` deduplication**.
 
 ---
 

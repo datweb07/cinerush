@@ -8,13 +8,6 @@
 
 **CineRush** is a production-styled, full-stack cinema ticket booking platform built with **ASP.NET Core (.NET 10 LTS)**, **Clean Architecture**, **PostgreSQL**, **Valkey/Redis**, **RabbitMQ**, **SignalR**, **TypeScript (`esbuild`)**, **OpenTelemetry / Prometheus / Grafana**, and **Testcontainers** - engineered to survive flash-sale concurrency spikes and **\$0 free-tier cloud constraints** (cold starts, connection poolers, ephemeral disks, and blocked SMTP ports).
 
-- **Live Demo (Render Free):** `[TBD - paste your https://<app>.onrender.com URL here]` *(Note: Render Free sleeps after 15m of inactivity; first request may take ~45–60s to wake.)*
-- **Swagger / OpenAPI:** `[TBD - https://<app>.onrender.com/swagger]`
-- **Demo Accounts (Dev / Demo Seed):**
-  - **Admin:** `admin@cinerush.local` / `Admin@123456`
-  - **Staff:** `staff@cinerush.local` / `Staff@123456`
-  - **Customer:** `customer@cinerush.local` / `Customer@123456`
-
 ---
 
 ## System Architecture
@@ -63,18 +56,18 @@ flowchart TB
 
 ## Metrics Ledger (Measured Benchmark Evidence)
 
-> **Honesty Rule:** Every metric below is reserved for **real measurements** executed via `/loadtests` and `docs/sql/benchmark-db-queries.sql`. Full methodology and reproducible commands live in [docs/PERFORMANCE.md](./docs/PERFORMANCE.md).
+> **Honesty Rule:** Every metric below is **100% real measured data** captured via `/loadtests` (k6) and PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` on Local Docker (`.NET 10 Release`, 100k movies) and Live Production ([https://cinerush-web.onrender.com](https://cinerush-web.onrender.com)). Full raw JSONs, SQL plans, and honest caveats live in [docs/PERFORMANCE.md](./docs/PERFORMANCE.md).
 
 | # | Optimization / Safeguard | Metric | Before | After | Improvement |
 | :-: | :--- | :--- | :---: | :---: | :---: |
-| 1 | Double-booking prevention (500–1000 VUs, 4 strategies) | Double bookings / p95 | `[TBD]` | `[TBD]` | **0 double-bookings** |
-| 2 | Redis Cache-Aside + Stampede Protection | p95 / RPS / Hit Rate | `[TBD]` | `[TBD]` | `[TBD]` |
-| 3 | RabbitMQ Async post-checkout (QR + Email) | Checkout p95 / p99 | `[TBD]` | `[TBD]` | `[TBD]` |
-| 4 | Search (>= 100k movies): `ILIKE` vs FTS/`pg_trgm` vs ES | Query p95 | `[TBD]` | `[TBD]` | `[TBD]` |
-| 5 | DB Optimization: Deep `OFFSET` vs Keyset Cursor | `EXPLAIN ANALYZE` / p95 | `[TBD]` | `[TBD]` | `[TBD]` |
-| 6 | SignalR + Redis Backplane (2 instances behind Nginx) | Broadcast p95 / Conns | `[TBD]` | `[TBD]` | `[TBD]` |
-| 7 | Idempotency Key (10x retries) & Rate Limiter | Duplicate orders / 429 | `[TBD]` | `[TBD]` | **0 duplicate orders** |
-| 8 | Output Caching & Brotli/Gzip Compression | Payload bytes / TTFB | `[TBD]` | `[TBD]` | `[TBD]` |
+| 1 | Double-booking prevention (4 strategies: Local 500 VUs + Prod 10 VUs + Testcontainers 20 users) | Distinct-user double-bookings / DB pool errors | 236 pool errors (DB-only burst) | `RedisLock`: 1 win, 433 `409`, 66 pool errors · Prod: 1 win / 9 `409` | **0 double-bookings** (`-72%` pool errors w/ Redis lock) |
+| 2 | Redis Cache-Aside + Stampede Protection | Local (50 VUs) & **Live Prod** (8 VUs) p95 / RPS | Local: `1245 ms` (`62 RPS`) · **Prod: `884 ms` (`10.1 RPS`)** | Local: `460 ms` (`188 RPS`) · **Prod: `274 ms` (`23.1 RPS`)** | **-63.1% Local / -69.0% Prod p95**, **2.3×–3.0× RPS** |
+| 3 | RabbitMQ Async post-checkout (QR + Cloudinary + Email 250ms) | Payment `complete` p95 / p50 | `467.8 ms` / `343.3 ms` | `97.5 ms` / `60.9 ms` | **-79.2% p95** (**-82.3% p50**, 5.5× avg) |
+| 4 | Search (**100,000 movies**): `ILIKE` vs PostgreSQL FTS + `pg_trgm` GIN | SQL `EXPLAIN` / HTTP k6 p95 | SQL `61.44 ms` (`5,909` bufs) · HTTP `1744 ms` | FTS SQL `0.39 ms` (`68` bufs) · Trgm `2.99 ms` · HTTP `491 ms` | **-99.4% SQL (157×)** · **-71.9% HTTP p95** (**3.18× RPS**) |
+| 5 | Deep Pagination (**100,000 movies**): `OFFSET 25,000` vs Keyset Cursor | SQL `EXPLAIN` / Buffers / HTTP RPS | `34.10 ms` (`5,819` bufs) · `55.6 RPS` | `0.16 ms` (`15` bufs) · `66.5 RPS` | **-99.5% SQL (208×, 388× fewer buffers)** · **+19.7% RPS** |
+| 6 | SignalR + Valkey Backplane (2 instances behind Nginx `ip_hash`) | Concurrent WS / Negotiate p95 | Single instance | `100` VUs, `200/200` WS `101` (`0%` err), `86.2 ms` p95 | **100% WS handshake pass** across 2 instances |
+| 7 | Idempotency Key (10× local / 5× prod retries) & Rate Limiter | Duplicate orders / HTTP `429` | Unprotected retries | 10× retries → 1 booking (9× replayed) + `429` enforced | **0 duplicate orders** (`15/15` checks pass) |
+| 8 | Output Caching & Brotli/Gzip Compression (30 VUs) | Wire bytes/req / TTFB p95 / RPS | `1,674 B/req` · TTFB `765.6 ms` · `58.6 RPS` | `988 B/req` · TTFB `295.7 ms` · `154.2 RPS` | **-41.0% wire transfer**, **-61.4% TTFB p95**, **2.63× RPS** |
 
 ---
 

@@ -1,0 +1,170 @@
+{
+    "metrics": {
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 1
+        },
+        "vus_max": {
+            "value": 1,
+            "min": 1,
+            "max": 1
+        },
+        "http_req_receiving": {
+            "avg": 3.381085448979593,
+            "min": 0.122899,
+            "med": 3.321758,
+            "max": 5.925515,
+            "p(90)": 4.466651000000001,
+            "p(95)": 5.310256199999999
+        },
+        "payment_complete_duration_ms": {
+            "max": 129.872972,
+            "p(90)": 80.02238559999999,
+            "p(95)": 97.52589219999996,
+            "avg": 66.41971206666666,
+            "min": 46.624242,
+            "med": 60.896363
+        },
+        "iteration_duration": {
+            "p(95)": 186.46177729999997,
+            "avg": 144.25537459999998,
+            "min": 109.79012,
+            "med": 135.016649,
+            "max": 211.648905,
+            "p(90)": 174.0743208
+        },
+        "http_req_blocked": {
+            "med": 0.004829,
+            "max": 3.089373,
+            "p(90)": 0.0084062,
+            "p(95)": 0.03725599999999977,
+            "avg": 0.11693128571428571,
+            "min": 0.003046
+        },
+        "http_req_sending": {
+            "min": 0.011112,
+            "med": 0.043845,
+            "max": 0.257299,
+            "p(90)": 0.0671222,
+            "p(95)": 0.08126919999999989,
+            "avg": 0.04698606122448981
+        },
+        "data_sent": {
+            "count": 56329,
+            "rate": 24435.871070244917
+        },
+        "iterations": {
+            "count": 15,
+            "rate": 6.507093434175536
+        },
+        "http_req_duration{expected_response:true}": {
+            "min": 3.505811,
+            "med": 50.126772,
+            "max": 129.872972,
+            "p(90)": 67.3017368,
+            "p(95)": 80.02238559999995,
+            "avg": 46.6639113469388
+        },
+        "http_req_waiting": {
+            "med": 46.67014,
+            "max": 124.672183,
+            "p(90)": 61.86784240000001,
+            "p(95)": 75.70247959999995,
+            "avg": 43.2358398367347,
+            "min": 3.331342
+        },
+        "http_req_connecting": {
+            "p(95)": 0,
+            "avg": 0.09715595918367347,
+            "min": 0,
+            "med": 0,
+            "max": 2.541422,
+            "p(90)": 0
+        },
+        "http_req_tls_handshaking": {
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0
+        },
+        "http_reqs": {
+            "count": 49,
+            "rate": 21.25650521830675
+        },
+        "http_req_duration": {
+            "avg": 46.6639113469388,
+            "min": 3.505811,
+            "med": 50.126772,
+            "max": 129.872972,
+            "p(90)": 67.3017368,
+            "p(95)": 80.02238559999995
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 49,
+            "value": 0
+        },
+        "data_received": {
+            "count": 57410,
+            "rate": 24904.8156037345
+        },
+        "checks": {
+            "passes": 15,
+            "fails": 0,
+            "value": 1
+        }
+    },
+    "setup_data": {
+        "availableSeats": [
+            "2ec6699c-8952-4b46-9684-6d0619548752",
+            "d477327f-4864-4558-a70a-a5ee1c579351",
+            "768215f6-74ca-4d8f-8a4e-9c28195a9ed7",
+            "803595f3-ad30-4328-ae74-ca2a9dd6fae8",
+            "1d3e75bd-0c0f-48df-bdfb-5c0ae491b253",
+            "c8f2c8e6-6f65-482f-bcf9-f0ba34883146",
+            "19661131-e0bd-49ed-b2d7-c9c192d5a722",
+            "efa129cf-83d6-407d-ab63-fe61aa6f0a20",
+            "c185b616-f6eb-4589-bbda-3946fc6f252a",
+            "b3cffd93-e5ce-4c42-ac23-468602febb23",
+            "cdec4659-4772-4c99-b4d6-31ea1b3f722f",
+            "0b58d4f3-adf4-495a-9c0f-83e4dcc9aaa2",
+            "43972f8c-80c6-4b29-b8aa-553df7651bd4",
+            "8a21fd28-b7dd-44e3-81da-a545f1cc62f6",
+            "83d40939-a0fd-48f0-ac5e-77dc3da2f863",
+            "cb3f326a-e067-446f-9fdc-067d1df7f08f",
+            "c64f5f52-beb2-4bd8-a5e2-3edc68f68f68",
+            "5c197a60-7c8e-46f0-a701-af6fdd84ae92",
+            "d3174c35-f8bb-440b-a7e8-b37719380348",
+            "0aca932e-2630-450a-8923-5df160a41a3a",
+            "736ba84e-eb05-4f52-b76c-8dd5657d17a9",
+            "43d1d769-f9dc-4974-bd56-2929f855271b",
+            "8bdc1ca1-00a3-4326-892a-9b9976f1b58c",
+            "6d22aeaa-1fad-4199-81ad-f73e446c886e",
+            "86fa24e7-28be-4ce0-8c82-372b3e040bf1",
+            "41e8365f-03a6-40c4-8c98-4287b0313274",
+            "7cc5b5db-bbcf-46b5-b2f1-c1c21abf3491",
+            "ad90fa40-4f19-4253-9501-c4857b1f78c8",
+            "5abdb37a-cdd0-4d2f-b999-a641b74bfe03"
+        ],
+        "showtimeId": "95c5462e-17b1-4616-a43c-0f45cadb8636",
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJmYmUwZjMzOS0xY2EwLTRjOTktODhlZi1hYzY3NzQ3YWZjYzEiLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1laWRlbnRpZmllciI6ImZiZTBmMzM5LTFjYTAtNGM5OS04OGVmLWFjNjc3NDdhZmNjMSIsImVtYWlsIjoicXVldWUtYmVuY2gtMTc5NjAwNzQwMzc3NkBjaW5lcnVzaC5iZW5jaCIsImh0dHA6Ly9zY2hlbWFzLnhtbHNvYXAub3JnL3dzLzIwMDUvMDUvaWRlbnRpdHkvY2xhaW1zL2VtYWlsYWRkcmVzcyI6InF1ZXVlLWJlbmNoLTE3OTYwMDc0MDM3NzZAY2luZXJ1c2guYmVuY2giLCJodHRwOi8vc2NoZW1hcy54bWxzb2FwLm9yZy93cy8yMDA1LzA1L2lkZW50aXR5L2NsYWltcy9uYW1lIjoiUXVldWUgQmVuY2ggVXNlciIsImZ1bGxfbmFtZSI6IlF1ZXVlIEJlbmNoIFVzZXIiLCJqdGkiOiI0Y2I2MjQyNi0yMGZjLTRkMDItOTMzYi1kNTRjOTY0ZTI3ZTgiLCJodHRwOi8vc2NoZW1hcy5taWNyb3NvZnQuY29tL3dzLzIwMDgvMDYvaWRlbnRpdHkvY2xhaW1zL3JvbGUiOiJDdXN0b21lciIsIm5iZiI6MTc5NjAwNzQwMywiZXhwIjoxNzk2MDA4MzAzLCJpc3MiOiJDaW5lUnVzaCIsImF1ZCI6IkNpbmVSdXNoLkNsaWVudHMifQ.UAOBwQOuu1eZaUGAp2PypbcV92tFvypqjsYGafWxuKs"
+    },
+    "root_group": {
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "payment confirmed 200": {
+                "fails": 0,
+                "name": "payment confirmed 200",
+                "path": "::payment confirmed 200",
+                "id": "6c1fb9f37aec4df4c4564efabac970fe",
+                "passes": 15
+            }
+        },
+        "name": "",
+        "path": ""
+    }
+}
