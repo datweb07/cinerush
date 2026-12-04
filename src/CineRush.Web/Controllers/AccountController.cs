@@ -45,7 +45,7 @@ public sealed class AccountController : Controller
         var user = await _userManager.FindByEmailAsync(normalizedEmail);
         if (user is null)
         {
-            ModelState.AddModelError(string.Empty, "Invalid email or password.");
+            ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không chính xác.");
             return View(model);
         }
 
@@ -66,7 +66,7 @@ public sealed class AccountController : Controller
 
         if (result.IsLockedOut)
         {
-            ModelState.AddModelError(string.Empty, "Your account is temporarily locked due to multiple failed attempts. Please try again later.");
+            ModelState.AddModelError(string.Empty, "Tài khoản tạm thời bị khóa do nhập sai nhiều lần. Vui lòng thử lại sau ít phút.");
             return View(model);
         }
 
@@ -96,7 +96,7 @@ public sealed class AccountController : Controller
         var existing = await _userManager.FindByEmailAsync(normalizedEmail);
         if (existing is not null)
         {
-            ModelState.AddModelError(nameof(model.Email), "An account with this email already exists.");
+            ModelState.AddModelError(nameof(model.Email), "Email này đã được đăng ký tài khoản.");
             return View(model);
         }
 

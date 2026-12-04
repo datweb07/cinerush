@@ -60,7 +60,7 @@ public sealed class MoviesController : Controller
         try
         {
             await _reviewService.UpsertReviewAsync(id, _currentUser.UserId.Value, new UpsertReviewRequest(rating, comment ?? string.Empty), cancellationToken);
-            TempData["SuccessMessage"] = "Thank you! Your review has been saved.";
+            TempData["SuccessMessage"] = "Cảm ơn bạn! Đánh giá của bạn đã được lưu.";
         }
         catch (Exception ex)
         {

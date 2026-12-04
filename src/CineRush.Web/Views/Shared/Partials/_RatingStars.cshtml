@@ -1,0 +1,16 @@
+@model CineRush.Web.Models.RatingStarsViewModel
+@{
+    var rounded = Math.Clamp((int)Math.Round(Model.Rating, MidpointRounding.AwayFromZero), 0, 5);
+}
+<span class="cr-stars @(Model.Compact ? "small" : "")"
+      aria-label="Đánh giá @Model.Rating.ToString("0.0") trên 5 sao">
+    @for (var i = 1; i <= 5; i++)
+    {
+        <span aria-hidden="true">@(i <= rounded ? "★" : "☆")</span>
+    }
+    <span class="ms-1 fw-semibold text-body">@Model.Rating.ToString("0.0")</span>
+    @if (Model.TotalReviews.HasValue)
+    {
+        <span class="text-secondary small ms-1">(@Model.TotalReviews đánh giá)</span>
+    }
+</span>

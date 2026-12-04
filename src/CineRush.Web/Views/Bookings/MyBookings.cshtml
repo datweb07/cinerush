@@ -1,11 +1,44 @@
 @using CineRush.Application.Bookings.DTOs
 @using CineRush.Domain.Enums
+@using CineRush.Web.Models
 @model IReadOnlyCollection<BookingDetailDto>
 @{
-    ViewData["Title"] = "My Bookings";
+    ViewData["Title"] = "Vé của tôi";
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Vé của tôi")
+    };
+
+    static string TranslateBookingStatus(BookingStatus status) => status switch
+    {
+        BookingStatus.Confirmed => "Đã xác nhận",
+        BookingStatus.Pending => "Chờ thanh toán",
+        BookingStatus.Cancelled => "Đã hủy",
+        BookingStatus.Expired => "Hết hạn",
+        _ => status.ToString()
+    };
+
+    static string TranslatePaymentStatus(PaymentStatus status) => status switch
+    {
+        PaymentStatus.Succeeded => "Đã thanh toán",
+        PaymentStatus.Pending => "Chờ thanh toán",
+        PaymentStatus.Failed => "Thanh toán thất bại",
+        PaymentStatus.Refunded => "Đã hoàn tiền",
+        _ => status.ToString()
+    };
+
+    static string TranslateTicketStatus(TicketStatus status) => status switch
+    {
+        TicketStatus.CheckedIn => "Đã soát vé",
+        TicketStatus.Cancelled => "Đã hủy",
+        _ => "Chưa sử dụng"
+    };
 }
 
-<h1 class="h3 fw-bold mb-3">My Bookings</h1>
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+<h1 class="cr-section-title mb-4">Vé của tôi</h1>
 
 @if (TempData["SuccessMessage"] is string successMsg)
 {
@@ -18,9 +51,8 @@
 
 @if (!Model.Any())
 {
-    <div class="alert alert-info">
-        You have not made any bookings yet. <a asp-controller="Movies" asp-action="Index">Browse movies</a> to book your seats!
-    </div>
+    <partial name="Partials/_EmptyState"
+             model='new EmptyStateViewModel("Bạn chưa có vé nào", "Hãy chọn bộ phim yêu thích và đặt chỗ ngồi đẹp nhất ngay hôm nay!", "Khám phá phim đang chiếu", Url.Action("Index", "Movies"))' />
 }
 else
 {
@@ -29,82 +61,82 @@ else
         {
             var badgeClass = booking.Status switch
             {
-                BookingStatus.Confirmed => "bg-success",
-                BookingStatus.Pending => "bg-warning text-dark",
-                BookingStatus.Cancelled => "bg-secondary",
-                _ => "bg-dark"
+                BookingStatus.Confirmed => "text-bg-success",
+                BookingStatus.Pending => "text-bg-warning text-dark",
+                BookingStatus.Cancelled => "text-bg-secondary",
+                _ => "text-bg-dark"
             };
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                        <div>
-                            <span class="badge @badgeClass me-2">@booking.Status</span>
-                            <strong class="fs-5">@booking.MovieTitle</strong>
-                            <div class="small text-muted">
-                                Code: <code>@booking.BookingCode</code> &bull;
-                                @booking.CinemaName (@booking.AuditoriumName) &bull;
-                                @booking.ShowtimeStartsAt.ToLocalTime().ToString("ddd dd/MM/yyyy HH:mm")
-                            </div>
+            <article class="cr-card p-3 p-md-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <span class="badge @badgeClass me-2">@TranslateBookingStatus(booking.Status)</span>
+                        <strong class="fs-5">@booking.MovieTitle</strong>
+                        <div class="small text-secondary mt-1">
+                            Mã đơn: <code>@booking.BookingCode</code> &bull;
+                            @booking.CinemaName (@booking.AuditoriumName) &bull;
+                            @booking.ShowtimeStartsAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
                         </div>
-                        <div class="text-end">
-                            <div class="fw-bold text-primary">@booking.TotalAmount.ToString("N0") VND</div>
-                            @if (booking.DiscountAmount > 0)
+                    </div>
+                    <div class="text-sm-end">
+                        <div class="h5 fw-bold mb-0" style="color: var(--cr-brand);">@booking.TotalAmount.ToString("N0") đ</div>
+                        @if (booking.DiscountAmount > 0)
+                        {
+                            <div class="small text-success">Đã giảm @booking.DiscountAmount.ToString("N0") đ</div>
+                        }
+                    </div>
+                </div>
+
+                <div class="small mb-3">
+                    <strong>Ghế:</strong> @string.Join(", ", booking.SeatCodes)
+                    @if (booking.LatestPayment is not null)
+                    {
+                        <span class="ms-3"><strong>Thanh toán:</strong> @TranslatePaymentStatus(booking.LatestPayment.Status)</span>
+                    }
+                </div>
+
+                @if (booking.Tickets.Any())
+                {
+                    <div class="mb-3">
+                        <div class="small fw-semibold text-secondary mb-2">Vé điện tử (Xuất trình mã QR tại cửa rạp)</div>
+                        <div class="row g-2">
+                            @foreach (var t in booking.Tickets)
                             {
-                                <div class="small text-success">Saved @booking.DiscountAmount.ToString("N0") VND</div>
+                                <div class="col-sm-6 col-md-4">
+                                    <div class="cr-ticket-card d-flex align-items-center gap-3">
+                                        @if (!string.IsNullOrWhiteSpace(t.QrImageUrl))
+                                        {
+                                            <img src="@t.QrImageUrl" alt="Mã QR vé @t.TicketCode"
+                                                 style="width: 76px; height: 76px;" class="bg-white p-1 rounded" loading="lazy" />
+                                        }
+                                        else
+                                        {
+                                            <div class="bg-secondary-subtle text-secondary small d-flex align-items-center justify-content-center rounded text-center px-1"
+                                                 style="width: 76px; height: 76px;">
+                                                Đang tạo mã QR...
+                                            </div>
+                                        }
+                                        <div class="small">
+                                            <div class="fw-bold">Ghế @t.SeatCode</div>
+                                            <div><code>@t.TicketCode</code></div>
+                                            <span class="badge mt-1 @(t.Status == TicketStatus.CheckedIn ? "text-bg-success" : t.Status == TicketStatus.Cancelled ? "text-bg-secondary" : "text-bg-primary")">
+                                                @TranslateTicketStatus(t.Status)
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
                             }
                         </div>
                     </div>
+                }
 
-                    <div class="small mb-2">
-                        <strong>Seats:</strong> @string.Join(", ", booking.SeatCodes)
-                        @if (booking.LatestPayment is not null)
-                        {
-                            <span class="ms-3"><strong>Payment:</strong> @booking.LatestPayment.Status (@booking.LatestPayment.Provider)</span>
-                        }
-                    </div>
-
-                    @if (booking.Tickets.Any())
-                    {
-                        <div class="bg-light rounded p-3 mb-3">
-                            <div class="small fw-semibold mb-2">E-Tickets (QR Generated Asynchronously)</div>
-                            <div class="row g-2">
-                                @foreach (var t in booking.Tickets)
-                                {
-                                    <div class="col-sm-6 col-md-4">
-                                        <div class="border rounded bg-white p-2 d-flex align-items-center gap-2">
-                                            @if (!string.IsNullOrWhiteSpace(t.QrImageUrl))
-                                            {
-                                                <img src="@t.QrImageUrl" alt="QR @t.TicketCode" style="width: 72px; height: 72px;" class="border rounded" />
-                                            }
-                                            else
-                                            {
-                                                <div class="bg-secondary-subtle text-muted small d-flex align-items-center justify-content-center rounded" style="width: 72px; height: 72px;">
-                                                    Pending...
-                                                </div>
-                                            }
-                                            <div class="small">
-                                                <div class="fw-bold">Seat @t.SeatCode</div>
-                                                <div><code>@t.TicketCode</code></div>
-                                                <span class="badge @(t.Status == TicketStatus.CheckedIn ? "bg-success" : t.Status == TicketStatus.Cancelled ? "bg-secondary" : "bg-primary")">
-                                                    @t.Status
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                }
-                            </div>
-                        </div>
-                    }
-
-                    @if (booking.Status is BookingStatus.Pending or BookingStatus.Confirmed)
-                    {
-                        <form asp-action="Cancel" asp-route-id="@booking.Id" method="post" class="d-inline"
-                              onsubmit="return confirm('Cancel this booking and release seats?');">
-                            <button type="submit" class="btn btn-outline-danger btn-sm">Cancel Booking</button>
-                        </form>
-                    }
-                </div>
-            </div>
+                @if (booking.Status is BookingStatus.Pending or BookingStatus.Confirmed)
+                {
+                    <form asp-action="Cancel" asp-route-id="@booking.Id" method="post" class="d-inline"
+                          onsubmit="return confirm('Bạn có chắc muốn hủy đơn vé này? Ghế sẽ được mở lại cho khách khác.');">
+                        <button type="submit" class="btn btn-outline-danger btn-sm cr-touch px-3">Hủy vé</button>
+                    </form>
+                }
+            </article>
         }
     </div>
 }

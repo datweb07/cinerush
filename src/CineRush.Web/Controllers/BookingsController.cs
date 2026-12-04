@@ -47,7 +47,7 @@ public sealed class BookingsController : Controller
         try
         {
             await _bookingService.CancelBookingAsync(id, _currentUser.UserId.Value, User.IsInRole(AppRoles.Admin), cancellationToken);
-            TempData["SuccessMessage"] = "Booking cancelled and seats released.";
+            TempData["SuccessMessage"] = "Đã hủy đơn đặt vé và hoàn trả ghế thành công.";
         }
         catch (Exception ex)
         {

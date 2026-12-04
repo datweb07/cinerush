@@ -1,6 +1,37 @@
-﻿@{
-    ViewData["Title"] = "Privacy Policy";
+@using CineRush.Web.Models
+@using Microsoft.Extensions.Options
+@inject IOptions<CinemaBrandOptions> BrandOptions
+@{
+    ViewData["Title"] = "Chính sách bảo mật & Hoàn vé";
+    var brand = BrandOptions.Value;
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Chính sách bảo mật")
+    };
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+<div class="cr-card p-4 p-md-5">
+    <h1 class="h2 fw-bold mb-3">Chính sách bảo mật &amp; Quy định đặt vé</h1>
+    <p class="text-secondary">
+        @brand.Name cam kết bảo vệ thông tin cá nhân của khách hàng khi đặt vé trực tuyến và sử dụng dịch vụ tại rạp.
+    </p>
+
+    <h2 class="h5 fw-bold mt-4 mb-2">1. Thu thập và sử dụng thông tin</h2>
+    <p class="text-secondary small">
+        Chúng tôi chỉ sử dụng họ tên, email và lịch sử đặt vé để phát hành vé điện tử QR, gửi thông báo suất chiếu và hỗ trợ khách hàng khi cần thiết.
+    </p>
+
+    <h2 id="cancellation" class="h5 fw-bold mt-4 mb-2">2. Chính sách hủy và hoàn vé</h2>
+    <p class="text-secondary small">
+        Khách hàng có thể hủy đơn vé đã xác nhận trực tiếp tại mục <strong>Vé của tôi</strong> trước giờ chiếu tối thiểu <strong>2 tiếng</strong>.
+        Sau khi hủy thành công, ghế sẽ được mở lại và tiền vé sẽ được hoàn về phương thức thanh toán ban đầu theo quy định.
+    </p>
+
+    <h2 class="h5 fw-bold mt-4 mb-2">3. Liên hệ hỗ trợ</h2>
+    <p class="text-secondary small mb-0">
+        Mọi thắc mắc vui lòng liên hệ hotline <strong>@brand.Hotline</strong> hoặc email <strong>@brand.SupportEmail</strong>.
+    </p>
+</div>

@@ -1,6 +1,9 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
+using Microsoft.Extensions.WebEncoders;
 using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
 using CineRush.Application;
@@ -10,6 +13,7 @@ using CineRush.Infrastructure.Persistence;
 using CineRush.Infrastructure.Persistence.Seed;
 using CineRush.Web.Hubs;
 using CineRush.Web.Infrastructure;
+using CineRush.Web.Models;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
@@ -58,6 +62,11 @@ public class Program
         }
 
         builder.Services.AddControllersWithViews();
+        builder.Services.Configure<WebEncoderOptions>(options =>
+        {
+            options.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All);
+        });
+        builder.Services.Configure<CinemaBrandOptions>(builder.Configuration.GetSection(CinemaBrandOptions.SectionName));
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(builder.Configuration);
         builder.Services.AddCineRushRateLimiting(builder.Configuration);
@@ -177,6 +186,12 @@ public class Program
         app.UseMiddleware<CorrelationIdMiddleware>();
         app.UseSerilogRequestLogging();
         app.UseExceptionHandler("/Home/Error");
+        app.UseWhen(
+            ctx => !ctx.Request.Path.StartsWithSegments("/api") &&
+                   !ctx.Request.Path.StartsWithSegments("/health") &&
+                   !ctx.Request.Path.StartsWithSegments("/metrics") &&
+                   !ctx.Request.Path.StartsWithSegments("/hubs"),
+            branch => branch.UseStatusCodePagesWithReExecute("/Home/StatusCode/{0}"));
 
         if (!app.Environment.IsDevelopment())
         {

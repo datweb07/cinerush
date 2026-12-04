@@ -1,25 +1,26 @@
-﻿@model ErrorViewModel
+@model ErrorViewModel
 @{
-    ViewData["Title"] = "Error";
+    ViewData["Title"] = "Đã xảy ra sự cố";
 }
 
-<h1 class="text-danger">Error.</h1>
-<h2 class="text-danger">An error occurred while processing your request.</h2>
-
-@if (Model.ShowRequestId)
-{
-    <p>
-        <strong>Request ID:</strong> <code>@Model.RequestId</code>
-    </p>
-}
-
-<h3>Development Mode</h3>
-<p>
-    Swapping to <strong>Development</strong> environment will display more detailed information about the error that occurred.
-</p>
-<p>
-    <strong>The Development environment shouldn't be enabled for deployed applications.</strong>
-    It can result in displaying sensitive information from exceptions to end users.
-    For local debugging, enable the <strong>Development</strong> environment by setting the <strong>ASPNETCORE_ENVIRONMENT</strong> environment variable to <strong>Development</strong>
-    and restarting the app.
-</p>
+<div class="row justify-content-center py-5">
+    <div class="col-md-8 col-lg-6">
+        <div class="cr-card p-4 p-md-5 text-center">
+            <div class="display-2 fw-bold mb-2" style="color: var(--cr-brand);">500</div>
+            <h1 class="h3 fw-bold mb-3">Hệ thống tạm thời gián đoạn</h1>
+            <p class="text-secondary mb-4">
+                Rất tiếc, yêu cầu của bạn chưa thể hoàn tất lúc này. Bạn vui lòng tải lại trang hoặc quay về trang chủ.
+            </p>
+            @if (Model.ShowRequestId)
+            {
+                <p class="small text-secondary mb-4">
+                    Mã hỗ trợ: <code>@Model.RequestId</code>
+                </p>
+            }
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a asp-controller="Home" asp-action="Index" class="btn btn-brand cr-touch px-4">Về trang chủ</a>
+                <a asp-controller="Movies" asp-action="Index" class="btn btn-outline-secondary cr-touch px-4">Xem phim đang chiếu</a>
+            </div>
+        </div>
+    </div>
+</div>

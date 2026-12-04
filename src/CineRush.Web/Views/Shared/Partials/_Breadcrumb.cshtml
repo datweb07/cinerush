@@ -1,0 +1,18 @@
+@model IReadOnlyList<CineRush.Web.Models.BreadcrumbItem>
+<nav aria-label="Đường dẫn trang" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            var item = Model[i];
+            var isLast = i == Model.Count - 1;
+            if (isLast || string.IsNullOrWhiteSpace(item.Url))
+            {
+                <li class="breadcrumb-item active" aria-current="page">@item.Label</li>
+            }
+            else
+            {
+                <li class="breadcrumb-item"><a href="@item.Url" class="text-decoration-none">@item.Label</a></li>
+            }
+        }
+    </ol>
+</nav>

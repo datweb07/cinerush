@@ -2,45 +2,45 @@
 @using CineRush.Domain.Enums
 @model IReadOnlyCollection<AdminVoucherDto>
 @{
-    ViewData["Title"] = "Manage Vouchers";
+    ViewData["Title"] = "Quản lý mã ưu đãi";
 }
 
 <partial name="_AdminNav" />
 
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white fw-semibold small">Create Voucher</div>
-    <div class="card-body">
+<div class="cr-card mb-4">
+    <div class="card-header px-4 py-3 fw-semibold small">Tạo mã ưu đãi mới</div>
+    <div class="card-body p-4">
         <form asp-action="CreateVoucher" method="post" class="row g-2 align-items-end">
-            <div class="col-md-2"><input name="code" class="form-control form-control-sm" placeholder="CODE2026" required /></div>
+            <div class="col-md-2"><input name="code" class="form-control form-control-sm" placeholder="UUDAl2026" required /></div>
             <div class="col-md-2">
                 <select name="discountType" class="form-select form-select-sm">
-                    <option value="@DiscountType.Percentage">Percentage (%)</option>
-                    <option value="@DiscountType.FixedAmount">Fixed Amount</option>
+                    <option value="@DiscountType.Percentage">Giảm theo %</option>
+                    <option value="@DiscountType.FixedAmount">Giảm số tiền cố định</option>
                 </select>
             </div>
-            <div class="col-md-1"><input name="discountValue" type="number" value="15" min="1" class="form-control form-control-sm" title="Discount Value" required /></div>
-            <div class="col-md-2"><input name="minOrderAmount" type="number" value="100000" min="0" class="form-control form-control-sm" placeholder="Min Order" /></div>
-            <div class="col-md-1"><input name="usageLimit" type="number" value="100" min="0" class="form-control form-control-sm" title="Usage Limit" /></div>
+            <div class="col-md-1"><input name="discountValue" type="number" value="15" min="1" class="form-control form-control-sm" title="Giá trị giảm" required /></div>
+            <div class="col-md-2"><input name="minOrderAmount" type="number" value="100000" min="0" class="form-control form-control-sm" placeholder="Đơn tối thiểu" /></div>
+            <div class="col-md-1"><input name="usageLimit" type="number" value="100" min="0" class="form-control form-control-sm" title="Giới hạn lượt dùng" /></div>
             <div class="col-md-2"><input name="validFrom" type="datetime-local" value="@DateTime.Now.ToString("yyyy-MM-ddTHH:00")" class="form-control form-control-sm" required /></div>
             <div class="col-md-2 d-flex gap-1">
                 <input name="validTo" type="datetime-local" value="@DateTime.Now.AddMonths(1).ToString("yyyy-MM-ddTHH:00")" class="form-control form-control-sm" required />
-                <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                <button type="submit" class="btn btn-brand btn-sm">Tạo</button>
             </div>
         </form>
     </div>
 </div>
 
-<div class="card border-0 shadow-sm">
+<div class="cr-card overflow-hidden">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 small">
-            <thead class="table-light">
+            <thead>
                 <tr>
-                    <th>Code</th>
-                    <th>Discount</th>
-                    <th>Min Order</th>
-                    <th>Usage</th>
-                    <th>Valid Period</th>
-                    <th>Status</th>
+                    <th>Mã</th>
+                    <th>Mức giảm</th>
+                    <th>Đơn tối thiểu</th>
+                    <th>Lượt dùng</th>
+                    <th>Thời gian áp dụng</th>
+                    <th>Trạng thái</th>
                     <th></th>
                 </tr>
             </thead>
@@ -49,15 +49,15 @@
                 {
                     <tr>
                         <td><code>@v.Code</code></td>
-                        <td>@(v.DiscountType == DiscountType.Percentage ? $"{v.DiscountValue}%" : $"{v.DiscountValue:N0} VND")</td>
-                        <td>@v.MinOrderAmount.ToString("N0") VND</td>
-                        <td>@v.UsedCount / @(v.UsageLimit == 0 ? "∞" : v.UsageLimit)</td>
-                        <td>@v.ValidFrom.ToLocalTime().ToString("yyyy-MM-dd") &rarr; @v.ValidTo.ToLocalTime().ToString("yyyy-MM-dd")</td>
-                        <td><span class="badge @(v.IsActive ? "bg-success" : "bg-secondary")">@(v.IsActive ? "Active" : "Inactive")</span></td>
+                        <td>@(v.DiscountType == DiscountType.Percentage ? $"{v.DiscountValue:0.#}%" : $"{v.DiscountValue:N0} đ")</td>
+                        <td>@v.MinOrderAmount.ToString("N0") đ</td>
+                        <td>@v.UsedCount / @(v.UsageLimit == 0 ? "Không giới hạn" : v.UsageLimit)</td>
+                        <td>@v.ValidFrom.ToLocalTime().ToString("dd/MM/yyyy") &rarr; @v.ValidTo.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                        <td><span class="badge @(v.IsActive ? "text-bg-success" : "text-bg-secondary")">@(v.IsActive ? "Đang bật" : "Đã tắt")</span></td>
                         <td class="text-end">
                             <form asp-action="ToggleVoucher" method="post">
                                 <input type="hidden" name="voucherId" value="@v.Id" />
-                                <button type="submit" class="btn btn-outline-secondary btn-sm">Toggle</button>
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">@(v.IsActive ? "Tắt" : "Bật")</button>
                             </form>
                         </td>
                     </tr>

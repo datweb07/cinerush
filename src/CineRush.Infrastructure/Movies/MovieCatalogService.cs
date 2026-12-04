@@ -111,6 +111,139 @@ public sealed class MovieCatalogService : IMovieCatalogService
             cancellationToken);
     }
 
+    public async Task<HomePageDataDto> GetHomePageDataAsync(CancellationToken cancellationToken = default)
+    {
+        var version = await _cache.GetNamespaceVersionAsync(CatalogNamespace, cancellationToken);
+        var cacheKey = $"cinerush:movies:v{version}:homepage";
+
+        return await _cache.GetOrCreateAsync(
+            cacheKey,
+            ct => QueryHomePageDataAsync(ct),
+            TimeSpan.FromSeconds(90),
+            cancellationToken);
+    }
+
+    private async Task<HomePageDataDto> QueryHomePageDataAsync(CancellationToken cancellationToken)
+    {
+        var now = _clock.UtcNow;
+
+        var featured = await _db.Movies
+            .AsNoTracking()
+            .Where(m => m.Status == MovieStatus.NowShowing)
+            .OrderByDescending(m => m.ReleaseDate)
+            .ThenByDescending(m => m.Id)
+            .Take(4)
+            .Select(m => new FeaturedMovieDto(
+                m.Id,
+                m.Title,
+                m.Slug,
+                m.Synopsis,
+                m.Director,
+                m.DurationMinutes,
+                m.ReleaseDate,
+                m.RatingLabel,
+                m.PosterUrl,
+                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray()))
+            .ToListAsync(cancellationToken);
+
+        var nowShowing = await _db.Movies
+            .AsNoTracking()
+            .Where(m => m.Status == MovieStatus.NowShowing)
+            .OrderByDescending(m => m.ReleaseDate)
+            .ThenByDescending(m => m.Id)
+            .Take(8)
+            .Select(m => new MovieSummaryDto(
+                m.Id,
+                m.Title,
+                m.Slug,
+                m.Director,
+                m.DurationMinutes,
+                m.ReleaseDate,
+                m.Status,
+                m.RatingLabel,
+                m.PosterUrl,
+                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray()))
+            .ToListAsync(cancellationToken);
+
+        var comingSoon = await _db.Movies
+            .AsNoTracking()
+            .Where(m => m.Status == MovieStatus.ComingSoon)
+            .OrderBy(m => m.ReleaseDate)
+            .ThenByDescending(m => m.Id)
+            .Take(8)
+            .Select(m => new MovieSummaryDto(
+                m.Id,
+                m.Title,
+                m.Slug,
+                m.Director,
+                m.DurationMinutes,
+                m.ReleaseDate,
+                m.Status,
+                m.RatingLabel,
+                m.PosterUrl,
+                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray()))
+            .ToListAsync(cancellationToken);
+
+        var popular = await _db.Movies
+            .AsNoTracking()
+            .Where(m => m.Status == MovieStatus.NowShowing)
+            .OrderByDescending(m => m.Showtimes
+                .SelectMany(s => s.Bookings)
+                .Count(b => b.Status == BookingStatus.Confirmed))
+            .ThenByDescending(m => m.Reviews.Count)
+            .ThenByDescending(m => m.ReleaseDate)
+            .Take(4)
+            .Select(m => new MovieSummaryDto(
+                m.Id,
+                m.Title,
+                m.Slug,
+                m.Director,
+                m.DurationMinutes,
+                m.ReleaseDate,
+                m.Status,
+                m.RatingLabel,
+                m.PosterUrl,
+                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray()))
+            .ToListAsync(cancellationToken);
+
+        var activePromotions = await _db.Vouchers
+            .AsNoTracking()
+            .Where(v => v.IsActive && v.ValidFrom <= now && v.ValidTo >= now &&
+                        (v.UsageLimit == 0 || v.UsedCount < v.UsageLimit))
+            .OrderByDescending(v => v.DiscountValue)
+            .Take(3)
+            .Select(v => new HomePromotionDto(
+                v.Code,
+                v.DiscountType,
+                v.DiscountValue,
+                v.MinOrderAmount,
+                v.MaxDiscountAmount,
+                v.ValidTo))
+            .ToListAsync(cancellationToken);
+
+        var activeCinemas = await _db.Cinemas
+            .AsNoTracking()
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.City)
+            .ThenBy(c => c.Name)
+            .Take(6)
+            .Select(c => new HomeCinemaDto(
+                c.Id,
+                c.Name,
+                c.City,
+                c.Address,
+                c.Auditoriums.Count))
+            .ToListAsync(cancellationToken);
+
+        return new HomePageDataDto(
+            featured,
+            nowShowing,
+            comingSoon,
+            popular,
+            activePromotions,
+            activeCinemas);
+    }
+
     private async Task<PagedResult<MovieSummaryDto>> QueryMoviesOffsetAsync(
         MovieStatus? status,
         string? search,

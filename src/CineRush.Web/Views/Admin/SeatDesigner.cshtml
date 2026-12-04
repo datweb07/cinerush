@@ -1,37 +1,35 @@
 @using CineRush.Application.Admin
-@using CineRush.Domain.Enums
 @model AuditoriumSeatLayoutDto
 @{
-    ViewData["Title"] = $"Seat Layout Designer - {Model.AuditoriumName}";
+    ViewData["Title"] = $"Thiết kế sơ đồ ghế — {Model.AuditoriumName}";
     var rows = Model.Seats.GroupBy(s => s.RowLabel).OrderBy(g => g.Key);
 }
 
 <partial name="_AdminNav" />
 
-<div class="card border-0 shadow-sm">
-    <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <div>
-                <h1 class="h5 fw-bold mb-0">@Model.CinemaName — @Model.AuditoriumName</h1>
-                <div class="small text-muted">Click any seat to cycle: <strong>Standard → VIP → Couple → Inactive (Aisle)</strong></div>
-            </div>
-            <button id="btnSaveLayout" type="button" class="btn btn-primary btn-sm">Save Seat Layout</button>
+<div class="cr-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h5 fw-bold mb-1">@Model.CinemaName — @Model.AuditoriumName</h1>
+            <div class="small text-secondary">Nhấn vào từng ghế để chuyển đổi: <strong>Thường &rarr; VIP &rarr; Đôi &rarr; Lối đi (Ẩn)</strong></div>
         </div>
+        <button id="btnSaveLayout" type="button" class="btn btn-brand btn-sm cr-touch px-3">Lưu sơ đồ ghế</button>
+    </div>
 
-        <div id="designerAlert" class="alert d-none py-2 small"></div>
+    <div id="designerAlert" class="alert d-none py-2 small"></div>
 
-        <div class="bg-dark text-white text-center py-2 rounded mb-4 small fw-semibold">SCREEN</div>
+    <div class="cr-screen-arc">Màn hình</div>
 
+    <div class="cr-seat-scroll">
         <div class="d-flex flex-column gap-2 align-items-center mb-4">
             @foreach (var row in rows)
             {
                 <div class="d-flex align-items-center gap-2">
-                    <span class="fw-bold small text-muted" style="width: 20px;">@row.Key</span>
+                    <span class="fw-bold small text-secondary text-center" style="width: 22px;">@row.Key</span>
                     @foreach (var s in row.OrderBy(x => x.ColNumber))
                     {
                         <button type="button"
-                                class="btn btn-sm designer-seat-btn"
-                                style="width: 46px; height: 38px;"
+                                class="btn btn-sm designer-seat-btn seat-btn"
                                 data-seat-id="@s.SeatId"
                                 data-seat-type="@s.SeatType"
                                 data-active="@s.IsActive.ToString().ToLowerInvariant()">
@@ -41,13 +39,13 @@
                 </div>
             }
         </div>
+    </div>
 
-        <div class="d-flex justify-content-center gap-3 small text-muted">
-            <span><span class="badge bg-success">&nbsp;</span> Standard</span>
-            <span><span class="badge bg-primary">&nbsp;</span> VIP</span>
-            <span><span class="badge bg-danger">&nbsp;</span> Couple</span>
-            <span><span class="badge bg-light border text-dark">&nbsp;</span> Inactive (Aisle)</span>
-        </div>
+    <div class="d-flex flex-wrap justify-content-center gap-3 small text-secondary">
+        <span><span class="badge text-bg-success">&nbsp;</span> Thường</span>
+        <span><span class="badge text-bg-primary">&nbsp;</span> VIP</span>
+        <span><span class="badge text-bg-danger">&nbsp;</span> Đôi</span>
+        <span><span class="badge text-bg-light border text-dark">&nbsp;</span> Lối đi (Ẩn)</span>
     </div>
 </div>
 
@@ -61,8 +59,8 @@
             function styleBtn(btn) {
                 const active = btn.dataset.active === 'true';
                 const type = btn.dataset.seatType;
-                btn.className = 'btn btn-sm designer-seat-btn ' + (
-                    !active ? 'btn-light border text-muted'
+                btn.className = 'btn btn-sm designer-seat-btn seat-btn ' + (
+                    !active ? 'btn-outline-secondary opacity-50'
                     : type === 'Vip' ? 'btn-primary'
                     : type === 'Couple' ? 'btn-danger'
                     : 'btn-success'
@@ -102,7 +100,9 @@
                     body: JSON.stringify(payload)
                 });
                 alertBox.className = `alert ${res.ok ? 'alert-success' : 'alert-danger'} py-2 small`;
-                alertBox.textContent = res.ok ? 'Seat layout saved! New showtimes will inherit this layout.' : 'Failed to save seat layout.';
+                alertBox.textContent = res.ok
+                    ? 'Đã lưu sơ đồ ghế! Các suất chiếu mới tạo sẽ áp dụng sơ đồ này.'
+                    : 'Không thể lưu sơ đồ ghế. Vui lòng thử lại.';
             });
         })();
     </script>

@@ -2,44 +2,59 @@
 @using CineRush.Domain.Enums
 @model IReadOnlyCollection<BookingDetailDto>
 @{
-    ViewData["Title"] = "Manage Orders & Refunds";
+    ViewData["Title"] = "Quản lý đơn hàng & hoàn tiền";
 }
 
 <partial name="_AdminNav" />
 
-<div class="card border-0 shadow-sm">
+<div class="cr-card overflow-hidden">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 small">
-            <thead class="table-light">
+            <thead>
                 <tr>
-                    <th>Booking Code</th>
-                    <th>Movie / Showtime</th>
-                    <th>Seats</th>
-                    <th>Total</th>
-                    <th>Booking Status</th>
-                    <th>Payment</th>
+                    <th>Mã đơn</th>
+                    <th>Phim / Suất chiếu</th>
+                    <th>Ghế</th>
+                    <th>Tổng tiền</th>
+                    <th>Trạng thái đơn</th>
+                    <th>Thanh toán</th>
                     <th></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var b in Model)
                 {
+                    var bookingLabel = b.Status switch
+                    {
+                        BookingStatus.Confirmed => "Đã xác nhận",
+                        BookingStatus.Pending => "Chờ thanh toán",
+                        BookingStatus.Cancelled => "Đã hủy",
+                        _ => "Hết hạn"
+                    };
+                    var payLabel = b.LatestPayment?.Status switch
+                    {
+                        PaymentStatus.Succeeded => "Đã thanh toán",
+                        PaymentStatus.Refunded => "Đã hoàn tiền",
+                        PaymentStatus.Failed => "Thất bại",
+                        PaymentStatus.Pending => "Chờ thanh toán",
+                        _ => "-"
+                    };
                     <tr>
                         <td><code>@b.BookingCode</code></td>
                         <td>
                             <div class="fw-semibold">@b.MovieTitle</div>
-                            <div class="text-muted">@b.CinemaName &bull; @b.ShowtimeStartsAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div>
+                            <div class="text-secondary">@b.CinemaName &bull; @b.ShowtimeStartsAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
                         </td>
                         <td>@string.Join(", ", b.SeatCodes)</td>
-                        <td class="fw-semibold">@b.TotalAmount.ToString("N0") VND</td>
-                        <td><span class="badge @(b.Status == BookingStatus.Confirmed ? "bg-success" : "bg-secondary")">@b.Status</span></td>
-                        <td>@(b.LatestPayment?.Status.ToString() ?? "-")</td>
+                        <td class="fw-semibold">@b.TotalAmount.ToString("N0") đ</td>
+                        <td><span class="badge @(b.Status == BookingStatus.Confirmed ? "text-bg-success" : "text-bg-secondary")">@bookingLabel</span></td>
+                        <td>@payLabel</td>
                         <td class="text-end">
                             @if (b.Status is BookingStatus.Confirmed or BookingStatus.Pending)
                             {
-                                <form asp-action="RefundBooking" method="post" onsubmit="return confirm('Issue mock refund and release seats?');">
+                                <form asp-action="RefundBooking" method="post" onsubmit="return confirm('Xác nhận hủy đơn và hoàn tiền cho khách hàng?');">
                                     <input type="hidden" name="bookingId" value="@b.Id" />
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">Refund (Mock)</button>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Hủy &amp; Hoàn tiền</button>
                                 </form>
                             }
                         </td>

@@ -1,9 +1,10 @@
 @using System.Security.Claims
 @using CineRush.Application.Bookings.DTOs
 @using CineRush.Domain.Enums
+@using CineRush.Web.Models
 @model ShowtimeSeatMapDto
 @{
-    ViewData["Title"] = $"Select Seats - {Model.MovieTitle}";
+    ViewData["Title"] = $"Chọn ghế — {Model.MovieTitle}";
     var rows = Model.Seats.GroupBy(s => s.RowLabel).OrderBy(g => g.Key);
     var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
     var earliestMyHoldExpiry = Model.Seats
@@ -12,7 +13,15 @@
         .OrderBy(t => t)
         .FirstOrDefault();
     var initialHoldExpiresIso = earliestMyHoldExpiry == default ? string.Empty : earliestMyHoldExpiry.ToString("O");
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem(Model.MovieTitle, Url.Action("Details", "Movies", new { id = Model.MovieId })),
+        new BreadcrumbItem("Chọn ghế")
+    };
 }
+
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
 
 <div id="seatSelectionApp"
      data-showtime-id="@Model.ShowtimeId"
@@ -20,40 +29,26 @@
      data-initial-hold-expires="@initialHoldExpiresIso"
      class="row g-4">
     <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body p-4">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                    <div>
-                        <div class="d-flex align-items-center gap-2">
-                            <h1 class="h5 fw-bold mb-0">@Model.MovieTitle</h1>
-                            <span id="realtimeStatusBadge" class="badge bg-secondary">Connecting...</span>
-                        </div>
-                        <div class="small text-muted">
-                            @Model.CinemaName &bull; @Model.AuditoriumName &bull; @Model.StartsAt.ToLocalTime().ToString("ddd dd/MM/yyyy HH:mm")
-                        </div>
-                    </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <label for="lockStrategySelect" class="small text-muted mb-0">Lock Strategy:</label>
-                        <select id="lockStrategySelect" class="form-select form-select-sm" style="width: auto;">
-                            <option value="OptimisticConcurrency">Optimistic (xmin)</option>
-                            <option value="PessimisticLock">Pessimistic (FOR UPDATE)</option>
-                            <option value="UniqueConstraint">Unique Constraint (23505)</option>
-                            <option value="RedisDistributedLock">Redis Lock (SET NX)</option>
-                        </select>
-                    </div>
+        <div class="cr-card p-3 p-md-4">
+            <div class="mb-3">
+                <h1 class="h4 fw-bold mb-1">@Model.MovieTitle</h1>
+                <div class="small text-secondary">
+                    @Model.CinemaName &bull; @Model.AuditoriumName &bull; @Model.StartsAt.ToLocalTime().ToString("dddd, dd/MM/yyyy · HH:mm")
                 </div>
+            </div>
 
-                <div class="bg-dark text-white text-center py-2 rounded mb-4 small fw-semibold tracking-wide">
-                    SCREEN
-                </div>
+            <div id="connectionBanner" class="alert d-none py-2 small mb-3" role="status" aria-live="polite"></div>
 
-                <div id="seatAlert" class="alert d-none py-2 small" role="alert"></div>
+            <div class="cr-screen-arc" aria-hidden="true">Màn hình</div>
 
-                <div id="seatGrid" class="d-flex flex-column gap-2 align-items-center mb-4">
+            <div id="seatAlert" class="alert d-none py-2 small" role="alert"></div>
+
+            <div class="cr-seat-scroll">
+                <div id="seatGrid" class="d-flex flex-column gap-2 align-items-center mb-4" role="group" aria-label="Sơ đồ ghế phòng chiếu">
                     @foreach (var row in rows)
                     {
                         <div class="d-flex align-items-center gap-2">
-                            <span class="fw-bold small text-muted" style="width: 20px;">@row.Key</span>
+                            <span class="fw-bold small text-secondary text-center" style="width: 22px;" aria-hidden="true">@row.Key</span>
                             @foreach (var seat in row.OrderBy(s => s.ColNumber))
                             {
                                 var btnClass = seat.EffectiveStatus switch
@@ -62,88 +57,114 @@
                                     ShowtimeSeatStatus.Held when seat.IsHeldByCurrentUser => "btn-warning text-dark",
                                     ShowtimeSeatStatus.Held => "btn-danger disabled",
                                     _ when seat.SeatType == SeatType.Vip => "btn-outline-primary",
-                                    _ when seat.SeatType == SeatType.Couple => "btn-outline-danger",
+                                    _ when seat.SeatType == SeatType.Couple => "btn-outline-danger seat-btn-couple",
                                     _ => "btn-outline-success"
+                                };
+                                var typeVi = seat.SeatType switch
+                                {
+                                    SeatType.Vip => "VIP",
+                                    SeatType.Couple => "Đôi",
+                                    _ => "Thường"
                                 };
                                 <button type="button"
                                         class="btn btn-sm seat-btn @btnClass"
-                                        style="width: 44px; height: 38px;"
                                         data-seat-id="@seat.ShowtimeSeatId"
                                         data-seat-code="@seat.SeatCode"
                                         data-seat-type="@seat.SeatType"
                                         data-price="@seat.Price"
                                         data-status="@seat.EffectiveStatus"
                                         data-held-by-me="@seat.IsHeldByCurrentUser.ToString().ToLowerInvariant()"
-                                        title="@seat.SeatCode (@seat.SeatType) - @seat.Price.ToString("N0") VND">
+                                        title="Ghế @seat.SeatCode (@typeVi) - @seat.Price.ToString("N0") đ">
                                     @seat.SeatCode
                                 </button>
                             }
                         </div>
                     }
                 </div>
+            </div>
 
-                <div class="d-flex flex-wrap justify-content-center gap-3 small text-muted border-top pt-3">
-                    <span><span class="badge bg-success">&nbsp;</span> Standard</span>
-                    <span><span class="badge bg-primary">&nbsp;</span> VIP</span>
-                    <span><span class="badge bg-danger">&nbsp;</span> Couple / Held by Other</span>
-                    <span><span class="badge bg-warning text-dark">&nbsp;</span> Selected / Held by You</span>
-                    <span><span class="badge bg-secondary">&nbsp;</span> Sold</span>
-                </div>
+            <div class="d-flex flex-wrap justify-content-center gap-3 small text-secondary border-top pt-3" style="border-color: var(--cr-border) !important;">
+                <span><span class="badge text-bg-success">&nbsp;</span> Ghế thường</span>
+                <span><span class="badge text-bg-primary">&nbsp;</span> Ghế VIP</span>
+                <span><span class="badge text-bg-danger">&nbsp;</span> Ghế đôi / Đang giữ</span>
+                <span><span class="badge text-bg-warning text-dark">&nbsp;</span> Ghế bạn chọn</span>
+                <span><span class="badge text-bg-secondary">&nbsp;</span> Đã bán</span>
             </div>
         </div>
     </div>
 
     <div class="col-lg-4">
-        <div class="card border-0 shadow-sm sticky-top" style="top: 1rem;">
-            <div class="card-body p-4">
-                <h2 class="h6 fw-bold mb-3">Booking Summary</h2>
+        <div class="cr-card p-4 sticky-top" style="top: 5.5rem;">
+            <h2 class="h5 fw-bold mb-3">Thông tin đặt vé</h2>
 
-                <div id="countdownBox" class="alert alert-warning py-2 small d-none">
-                    Hold expires in: <strong id="countdownText">08:00</strong>
-                </div>
+            <div id="countdownBox" class="alert alert-warning py-2 small d-none" role="timer" aria-live="polite">
+                Ghế bạn chọn được giữ trong: <strong id="countdownText">08:00</strong>
+            </div>
 
+            <div class="mb-3">
+                <div class="small text-secondary">Ghế đã chọn</div>
+                <div id="selectedSeatsText" class="fw-semibold">Chưa chọn ghế</div>
+            </div>
+
+            <div class="mb-3">
+                <div class="small text-secondary">Tạm tính</div>
+                <div id="subtotalText" class="h4 fw-bold mb-0" style="color: var(--cr-brand);">0 đ</div>
+            </div>
+
+            <div class="d-grid gap-2 mb-3">
+                <button id="btnHoldSeats" type="button" class="btn btn-brand cr-touch" disabled>
+                    Tiếp tục &amp; Giữ ghế (8 phút)
+                </button>
+                <button id="btnReleaseSeats" type="button" class="btn btn-outline-secondary btn-sm cr-touch d-none">
+                    Chọn lại ghế
+                </button>
+            </div>
+
+            <div id="checkoutSection" class="border-top pt-3 d-none" style="border-color: var(--cr-border) !important;">
                 <div class="mb-3">
-                    <div class="small text-muted">Selected Seats</div>
-                    <div id="selectedSeatsText" class="fw-semibold">None</div>
+                    <label for="voucherInput" class="form-label small mb-1">Mã ưu đãi (nếu có)</label>
+                    <input id="voucherInput" type="text" class="form-control cr-touch" placeholder="Nhập mã giảm giá" />
                 </div>
-
-                <div class="mb-3">
-                    <div class="small text-muted">Estimated Subtotal</div>
-                    <div id="subtotalText" class="h5 fw-bold text-primary mb-0">0 VND</div>
-                </div>
-
-                <div class="d-grid gap-2 mb-3">
-                    <button id="btnHoldSeats" type="button" class="btn btn-warning fw-semibold" disabled>
-                        1. Hold Selected Seats (8 min)
-                    </button>
-                    <button id="btnReleaseSeats" type="button" class="btn btn-outline-secondary btn-sm d-none">
-                        Release Hold
+                <div class="d-grid">
+                    <button id="btnCreateBooking" type="button" class="btn btn-outline-primary cr-touch fw-semibold">
+                        Xác nhận đơn hàng
                     </button>
                 </div>
+            </div>
 
-                <div id="checkoutSection" class="border-top pt-3 d-none">
-                    <div class="mb-2">
-                        <label for="voucherInput" class="form-label small mb-1">Voucher Code (try <code>WELCOME20</code> or <code>FLAT30K</code>)</label>
-                        <input id="voucherInput" type="text" class="form-control form-control-sm" placeholder="Optional voucher code" />
-                    </div>
-                    <div class="d-grid gap-2">
-                        <button id="btnCreateBooking" type="button" class="btn btn-primary fw-semibold">
-                            2. Create Booking (Idempotent)
-                        </button>
-                    </div>
+            <div id="paymentSection" class="border-top pt-3 mt-3 d-none" style="border-color: var(--cr-border) !important;">
+                <div class="small text-secondary mb-1">Mã đơn hàng: <strong id="bookingCodeText" class="text-body"></strong></div>
+                <div class="small mb-3">Tổng thanh toán: <strong id="finalTotalText" style="color: var(--cr-brand);"></strong></div>
+
+                <div class="small fw-semibold mb-2">Chọn phương thức thanh toán</div>
+                <div class="d-flex flex-column gap-2 mb-3">
+                    <label class="cr-pay-method">
+                        <input type="radio" name="paymentMethod" value="qr" class="form-check-input mt-0" checked />
+                        <span class="small">
+                            <strong class="d-block">Chuyển khoản QR Ngân hàng</strong>
+                            <span class="text-secondary">Quét mã VietQR xác nhận ngay</span>
+                        </span>
+                    </label>
+                    <label class="cr-pay-method">
+                        <input type="radio" name="paymentMethod" value="wallet" class="form-check-input mt-0" />
+                        <span class="small">
+                            <strong class="d-block">Ví điện tử (MoMo / ZaloPay)</strong>
+                            <span class="text-secondary">Thanh toán nhanh không mất phí</span>
+                        </span>
+                    </label>
+                    <label class="cr-pay-method">
+                        <input type="radio" name="paymentMethod" value="card" class="form-check-input mt-0" />
+                        <span class="small">
+                            <strong class="d-block">Thẻ nội địa ATM / Quốc tế Visa, Master</strong>
+                            <span class="text-secondary">Bảo mật thanh toán 3D-Secure</span>
+                        </span>
+                    </label>
                 </div>
 
-                <div id="paymentSection" class="border-top pt-3 mt-3 d-none">
-                    <div class="small text-muted mb-1">Booking Created: <strong id="bookingCodeText"></strong></div>
-                    <div class="small mb-2">Total Payable: <strong id="finalTotalText" class="text-danger"></strong></div>
-                    <div class="d-grid gap-2">
-                        <button id="btnPaySuccess" type="button" class="btn btn-success fw-semibold">
-                            3. Pay Now (Mock Gateway - Success)
-                        </button>
-                        <button id="btnPayFail" type="button" class="btn btn-outline-danger btn-sm">
-                            Simulate Payment Failure
-                        </button>
-                    </div>
+                <div class="d-grid">
+                    <button id="btnPayNow" type="button" class="btn btn-success cr-touch fw-semibold">
+                        Thanh toán ngay
+                    </button>
                 </div>
             </div>
         </div>
@@ -151,5 +172,5 @@
 </div>
 
 @section Scripts {
-    <script src="~/js/dist/pages/seatSelection.js" asp-append-version="true"></script>
+    <script src="~/js/dist/pages/seatSelection.js" asp-append-version="true" defer></script>
 }

@@ -9,7 +9,4 @@ public sealed class StaffController : Controller
 {
     [HttpGet]
     public IActionResult CheckIn() => View();
-
-    [HttpGet]
-    public IActionResult SystemPerformance() => View();
 }

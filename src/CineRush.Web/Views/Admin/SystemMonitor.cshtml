@@ -1,0 +1,141 @@
+@{
+    ViewData["Title"] = "Giám sát hệ thống";
+}
+
+<partial name="_AdminNav" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Giám sát hệ thống</h1>
+        <p class="text-secondary small mb-0">Trạng thái bộ nhớ đệm, hàng đợi xử lý vé và kết nối thời gian thực (cập nhật mỗi 3 giây).</p>
+    </div>
+    <span id="lastUpdatedBadge" class="badge text-bg-secondary">Đang tải...</span>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="cr-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small text-secondary fw-semibold">BỘ NHỚ ĐỆM (CACHE)</span>
+                <span id="redisStatusBadge" class="badge text-bg-secondary">...</span>
+            </div>
+            <div id="cacheHitRate" class="display-6 fw-bold text-primary">0%</div>
+            <div class="small text-secondary mt-2">
+                Hits: <strong id="cacheHits">0</strong> &bull;
+                Misses: <strong id="cacheMisses">0</strong> &bull;
+                Gộp trùng: <strong id="cacheCoalesced">0</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="cr-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small text-secondary fw-semibold">HÀNG ĐỢI (<span id="queueTransport">-</span>)</span>
+                <span id="brokerStatusBadge" class="badge text-bg-secondary">...</span>
+            </div>
+            <div class="d-flex gap-4 align-items-baseline">
+                <div>
+                    <div class="small text-secondary">Hàng đợi chính</div>
+                    <div id="mainQueueDepth" class="h2 fw-bold mb-0">0</div>
+                </div>
+                <div>
+                    <div class="small text-secondary">Hàng đợi lỗi (DLQ)</div>
+                    <div id="dlqDepth" class="h2 fw-bold text-danger mb-0">0</div>
+                </div>
+            </div>
+            <div class="small text-secondary mt-2">
+                Đã xử lý: <strong id="queueProcessed">0</strong> &bull;
+                Thử lại: <strong id="queueRetries">0</strong> &bull;
+                Bỏ trùng: <strong id="queueDedup">0</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="cr-card p-4 h-100">
+            <div class="small text-secondary fw-semibold mb-2">KẾT NỐI THỜI GIAN THỰC</div>
+            <div id="signalRTotal" class="display-6 fw-bold text-success">0</div>
+            <div class="small text-secondary mt-2">
+                Sơ đồ ghế: <strong id="seatHubConns">0</strong> &bull;
+                Thông báo: <strong id="notifHubConns">0</strong>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="cr-card">
+    <div class="card-header px-4 py-3 fw-semibold small">Biểu đồ tỉ lệ trúng Cache (%) &amp; Kết nối đang hoạt động</div>
+    <div class="card-body p-4">
+        <canvas id="livePerfChart" height="90"></canvas>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        (() => {
+            const labels = [];
+            const hitRateSeries = [];
+            const signalRSeries = [];
+
+            const ctx = document.getElementById('livePerfChart').getContext('2d');
+            const chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Tỉ lệ trúng Cache (%)', data: hitRateSeries, borderColor: '#e50914', tension: 0.25 },
+                        { label: 'Kết nối hoạt động', data: signalRSeries, borderColor: '#198754', tension: 0.25 }
+                    ]
+                },
+                options: { animation: false, scales: { y: { beginAtZero: true } } }
+            });
+
+            async function poll() {
+                try {
+                    const res = await fetch('/api/v1/system/metrics-summary');
+                    if (!res.ok) return;
+                    const m = await res.json();
+
+                    document.getElementById('lastUpdatedBadge').textContent = `Cập nhật ${new Date().toLocaleTimeString('vi-VN')}`;
+
+                    const redisBadge = document.getElementById('redisStatusBadge');
+                    redisBadge.className = `badge ${m.cache.redisConnected ? 'text-bg-success' : 'text-bg-warning text-dark'}`;
+                    redisBadge.textContent = m.cache.redisConnected ? 'Đã kết nối' : 'Dự phòng DB';
+                    document.getElementById('cacheHitRate').textContent = `${m.cache.hitRatePercent}%`;
+                    document.getElementById('cacheHits').textContent = m.cache.hits;
+                    document.getElementById('cacheMisses').textContent = m.cache.misses;
+                    document.getElementById('cacheCoalesced').textContent = m.cache.stampedeCoalesced;
+
+                    document.getElementById('queueTransport').textContent = m.queue.transportMode;
+                    const brokerBadge = document.getElementById('brokerStatusBadge');
+                    brokerBadge.className = `badge ${m.queue.brokerConnected ? 'text-bg-success' : 'text-bg-danger'}`;
+                    brokerBadge.textContent = m.queue.brokerConnected ? 'Đã kết nối' : 'Mất kết nối';
+                    document.getElementById('mainQueueDepth').textContent = m.queue.mainQueueDepth;
+                    document.getElementById('dlqDepth').textContent = m.queue.deadLetterQueueDepth;
+                    document.getElementById('queueProcessed').textContent = m.queue.messagesProcessed;
+                    document.getElementById('queueRetries').textContent = m.queue.retriesAttempted;
+                    document.getElementById('queueDedup').textContent = m.queue.duplicateSkippedCount;
+
+                    document.getElementById('signalRTotal').textContent = m.signalR.totalActiveConnections;
+                    document.getElementById('seatHubConns').textContent = m.signalR.seatHubConnections;
+                    document.getElementById('notifHubConns').textContent = m.signalR.notificationHubConnections;
+
+                    labels.push(new Date().toLocaleTimeString('vi-VN'));
+                    hitRateSeries.push(m.cache.hitRatePercent);
+                    signalRSeries.push(m.signalR.totalActiveConnections);
+                    if (labels.length > 20) {
+                        labels.shift(); hitRateSeries.shift(); signalRSeries.shift();
+                    }
+                    chart.update();
+                } catch {
+                    // Ignore transient network errors
+                }
+            }
+
+            poll();
+            setInterval(poll, 3000);
+        })();
+    </script>
+}

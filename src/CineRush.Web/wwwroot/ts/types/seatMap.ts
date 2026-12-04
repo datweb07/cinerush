@@ -1,9 +1,4 @@
 export type SeatEffectiveStatus = "Available" | "Held" | "Sold";
-export type SeatLockStrategy =
-  | "OptimisticConcurrency"
-  | "PessimisticLock"
-  | "UniqueConstraint"
-  | "RedisDistributedLock";
 
 export interface SeatStateChange {
   showtimeSeatId: string;
@@ -24,7 +19,6 @@ export interface HoldSeatsResponse {
   showtimeSeatIds: string[];
   holdExpiresAt: string;
   subtotalAmount: number;
-  strategyUsed: string;
 }
 
 export interface BookingDetailDto {
@@ -43,11 +37,4 @@ export interface BookingRealtimeNotification {
   type: string;
   message: string;
   timestampUtc: string;
-}
-
-export interface ApiErrorResult {
-  status: number;
-  title?: string;
-  detail?: string;
-  errorCode?: string;
 }

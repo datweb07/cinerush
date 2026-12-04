@@ -18,11 +18,19 @@ public sealed class ShowtimesApiController : ControllerBase
 {
     private readonly IBookingService _bookingService;
     private readonly ICurrentUserService _currentUser;
+    private readonly IHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
 
-    public ShowtimesApiController(IBookingService bookingService, ICurrentUserService currentUser)
+    public ShowtimesApiController(
+        IBookingService bookingService,
+        ICurrentUserService currentUser,
+        IHostEnvironment environment,
+        IConfiguration configuration)
     {
         _bookingService = bookingService;
         _currentUser = currentUser;
+        _environment = environment;
+        _configuration = configuration;
     }
 
     /// <summary>
@@ -60,8 +68,13 @@ public sealed class ShowtimesApiController : ControllerBase
             return Unauthorized();
 
         SeatLockStrategy? strategyOverride = null;
+        var allowStrategyOverride =
+            _environment.IsDevelopment() ||
+            _configuration.GetValue<bool>("Features:AllowBenchmarkHeaders") ||
+            User.IsInRole(AppRoles.Admin);
+
         var strategyHeader = Request.Headers["X-Lock-Strategy"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(strategyHeader))
+        if (allowStrategyOverride && !string.IsNullOrWhiteSpace(strategyHeader))
         {
             if (!Enum.TryParse<SeatLockStrategy>(strategyHeader, ignoreCase: true, out var parsed))
             {

@@ -1,117 +1,225 @@
 @using CineRush.Domain.Constants
-@inject IHostEnvironment HostEnvironment
+@using CineRush.Web.Models
+@using Microsoft.Extensions.Options
+@inject IOptions<CinemaBrandOptions> BrandOptions
+@{
+    var brand = BrandOptions.Value;
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var pageTitle = ViewData["Title"]?.ToString();
+    var fullTitle = string.IsNullOrWhiteSpace(pageTitle) ? $"{brand.Name} — {brand.Tagline}" : $"{pageTitle} | {brand.Name}";
+    var metaDescription = ViewData["MetaDescription"]?.ToString() ?? $"{brand.Name} — Hệ thống rạp chiếu phim hiện đại, đặt vé trực tuyến nhanh chóng, chọn ghế trực quan và nhiều ưu đãi hấp dẫn.";
+}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi" data-bs-theme="dark">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - CineRush</title>
-    <script type="importmap"></script>
+    <meta name="description" content="@metaDescription" />
+    <title>@fullTitle</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem("cinerush_theme");
+                document.documentElement.setAttribute("data-bs-theme", saved === "light" ? "light" : "dark");
+            } catch (e) {
+                document.documentElement.setAttribute("data-bs-theme", "dark");
+            }
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/design-system.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/CineRush.Web.styles.css" asp-append-version="true" />
 </head>
 <body data-authenticated="@((User.Identity?.IsAuthenticated == true).ToString().ToLowerInvariant())">
+    <a href="#mainContent" class="skip-to-content">Chuyển đến nội dung chính</a>
+
     <div id="realtimeToastContainer" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;"></div>
-    <header>
-        <nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm mb-3">
+
+    <div id="coldStartBanner" class="cr-coldstart-banner d-none" role="status" aria-live="polite">
+        <span class="spinner-border spinner-border-sm text-danger" aria-hidden="true"></span>
+        <span>Hệ thống đang khởi động dữ liệu rạp phim, vui lòng đợi trong giây lát...</span>
+    </div>
+
+    <header class="sticky-top">
+        <nav class="navbar navbar-expand-lg cr-navbar py-2" aria-label="Điều hướng chính">
             <div class="container">
-                <a class="navbar-brand fw-bold" asp-area="" asp-controller="Home" asp-action="Index">
-                    Cine<span class="text-danger">Rush</span>
+                <a class="cr-brand-logo me-lg-4" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="cr-brand-mark" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                            <path d="M13 5v2M13 17v2M13 11v2" />
+                        </svg>
+                    </span>
+                    <span>Cine<span style="color: var(--cr-brand);">Rush</span></span>
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
-                        aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+
+                <button class="navbar-toggler cr-touch" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                        aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở menu điều hướng">
                     <span class="navbar-toggler-icon"></span>
                 </button>
+
                 <div class="collapse navbar-collapse" id="mainNavbar">
-                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
                         <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link cr-nav-link @(currentController == "Home" ? "active" : "")"
+                               asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="Movies" asp-action="Index">Movies</a>
+                            <a class="nav-link cr-nav-link @(currentController == "Movies" ? "active" : "")"
+                               asp-area="" asp-controller="Movies" asp-action="Index">Phim</a>
                         </li>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-area="" asp-controller="Bookings" asp-action="MyBookings">My Bookings</a>
-                            </li>
-                        }
-                        @if (HostEnvironment.IsDevelopment())
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" href="/swagger" target="_blank" rel="noopener">API Docs</a>
+                                <a class="nav-link cr-nav-link @(currentController == "Bookings" ? "active" : "")"
+                                   asp-area="" asp-controller="Bookings" asp-action="MyBookings">Vé của tôi</a>
                             </li>
                         }
                         @if (User.IsInRole(AppRoles.Staff) || User.IsInRole(AppRoles.Admin))
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-warning" asp-controller="Staff" asp-action="CheckIn">QR Check-In</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-info" asp-controller="Staff" asp-action="SystemPerformance">System/Perf</a>
+                                <a class="nav-link cr-nav-link @(currentController == "Staff" ? "active" : "")"
+                                   asp-controller="Staff" asp-action="CheckIn">Soát vé</a>
                             </li>
                         }
                         @if (User.IsInRole(AppRoles.Admin))
                         {
                             <li class="nav-item">
-                                <a class="nav-link text-danger fw-semibold" asp-controller="Admin" asp-action="Index">Admin Portal</a>
+                                <a class="nav-link cr-nav-link @(currentController == "Admin" ? "active" : "")"
+                                   asp-controller="Admin" asp-action="Index">Quản trị</a>
                             </li>
                         }
                     </ul>
 
-                    <ul class="navbar-nav ms-auto align-items-lg-center gap-2">
+                    <div class="d-flex align-items-center gap-2 ms-auto pt-2 pt-lg-0">
+                        <button id="themeToggleBtn" type="button" class="cr-theme-toggle"
+                                aria-label="Đổi giao diện sáng hoặc tối" aria-pressed="false">
+                            <svg data-icon-sun width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <circle cx="12" cy="12" r="4" />
+                                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                            </svg>
+                            <svg data-icon-moon class="d-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+                            </svg>
+                        </button>
+
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            var displayName = User.FindFirst("full_name")?.Value ?? User.Identity.Name;
-                            var role = User.IsInRole(AppRoles.Admin) ? AppRoles.Admin
-                                : User.IsInRole(AppRoles.Staff) ? AppRoles.Staff
-                                : AppRoles.Customer;
-
-                            <li class="nav-item">
-                                <span class="navbar-text text-light small">
+                            var displayName = User.FindFirst("full_name")?.Value ?? User.Identity.Name ?? "Thành viên";
+                            <div class="dropdown">
+                                <button class="btn btn-outline-secondary btn-sm dropdown-toggle cr-touch px-3"
+                                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     @displayName
-                                    <span class="badge bg-secondary ms-1">@role</span>
-                                </span>
-                            </li>
-                            <li class="nav-item">
-                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-outline-light btn-sm">Sign Out</button>
-                                </form>
-                            </li>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        <a class="dropdown-item py-2" asp-controller="Bookings" asp-action="MyBookings">Vé của tôi</a>
+                                    </li>
+                                    @if (User.IsInRole(AppRoles.Staff) || User.IsInRole(AppRoles.Admin))
+                                    {
+                                        <li>
+                                            <a class="dropdown-item py-2" asp-controller="Staff" asp-action="CheckIn">Soát vé tại rạp</a>
+                                        </li>
+                                    }
+                                    @if (User.IsInRole(AppRoles.Admin))
+                                    {
+                                        <li>
+                                            <a class="dropdown-item py-2" asp-controller="Admin" asp-action="Index">Trang quản trị</a>
+                                        </li>
+                                    }
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="Account" asp-action="Logout" method="post">
+                                            <button type="submit" class="dropdown-item py-2 text-danger">Đăng xuất</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
                         }
                         else
                         {
-                            <li class="nav-item">
-                                <a class="btn btn-outline-light btn-sm" asp-controller="Account" asp-action="Login">Sign In</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="btn btn-danger btn-sm" asp-controller="Account" asp-action="Register">Register</a>
-                            </li>
+                            <a class="btn btn-outline-secondary btn-sm cr-touch px-3" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+                            <a class="btn btn-brand btn-sm cr-touch px-3" asp-controller="Account" asp-action="Register">Đăng ký</a>
                         }
-                    </ul>
+                    </div>
                 </div>
             </div>
         </nav>
     </header>
-    <div class="container">
-        <main role="main" class="pb-4">
-            @RenderBody()
-        </main>
-    </div>
 
-    <footer class="border-top footer text-muted py-3 mt-auto">
-        <div class="container d-flex justify-content-between small">
-            <span>&copy; 2026 CineRush</span>
-            <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+    <main id="mainContent" role="main" class="py-4">
+        <div class="container">
+            @RenderBody()
+        </div>
+    </main>
+
+    <footer class="cr-footer py-5">
+        <div class="container">
+            <div class="row g-4">
+                <div class="col-lg-4">
+                    <div class="cr-brand-logo mb-2">
+                        <span class="cr-brand-mark" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                            </svg>
+                        </span>
+                        <span>Cine<span style="color: var(--cr-brand);">Rush</span></span>
+                    </div>
+                    <p class="small mb-3">@brand.Tagline. Hệ thống phòng chiếu âm thanh sống động, màn hình sắc nét và đặt vé trực tuyến tiện lợi.</p>
+                    <div class="d-flex gap-3 small">
+                        <a href="@brand.FacebookUrl" target="_blank" rel="noopener noreferrer">Facebook</a>
+                        <a href="@brand.InstagramUrl" target="_blank" rel="noopener noreferrer">Instagram</a>
+                        <a href="@brand.YoutubeUrl" target="_blank" rel="noopener noreferrer">YouTube</a>
+                    </div>
+                </div>
+
+                <div class="col-6 col-lg-2">
+                    <h2 class="h6 fw-bold text-body mb-3">Khám phá</h2>
+                    <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                        <li><a asp-controller="Movies" asp-action="Index" asp-route-status="NowShowing">Phim đang chiếu</a></li>
+                        <li><a asp-controller="Movies" asp-action="Index" asp-route-status="ComingSoon">Phim sắp chiếu</a></li>
+                        <li><a asp-controller="Home" asp-action="Index" asp-fragment="promotions">Ưu đãi &amp; Khuyến mãi</a></li>
+                        <li><a asp-controller="Home" asp-action="Index" asp-fragment="cinemas">Hệ thống rạp</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-6 col-lg-2">
+                    <h2 class="h6 fw-bold text-body mb-3">Hỗ trợ</h2>
+                    <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                        <li><a asp-controller="Home" asp-action="Privacy">Chính sách bảo mật</a></li>
+                        <li><a asp-controller="Home" asp-action="Privacy" asp-fragment="cancellation">Chính sách hủy &amp; hoàn vé</a></li>
+                        <li><a asp-controller="Account" asp-action="Login">Tài khoản thành viên</a></li>
+                    </ul>
+                </div>
+
+                <div class="col-lg-4">
+                    <h2 class="h6 fw-bold text-body mb-3">Chăm sóc khách hàng</h2>
+                    <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                        <li><strong>Hotline:</strong> <a href="tel:@brand.Hotline.Replace(" ", "")">@brand.Hotline</a></li>
+                        <li><strong>Email:</strong> <a href="mailto:@brand.SupportEmail">@brand.SupportEmail</a></li>
+                        <li><strong>Giờ làm việc:</strong> @brand.WorkingHours</li>
+                        <li><strong>Trụ sở:</strong> @brand.Address</li>
+                    </ul>
+                </div>
+            </div>
+
+            <hr class="my-4" style="border-color: var(--cr-border);" />
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                <span>&copy; @DateTime.UtcNow.Year @brand.Name Cinema. Bảo lưu mọi quyền.</span>
+                <a asp-controller="Home" asp-action="Privacy">Điều khoản &amp; Bảo mật</a>
+            </div>
         </div>
     </footer>
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" defer></script>
+    <script src="~/js/site.js" asp-append-version="true" defer></script>
     @if (User.Identity?.IsAuthenticated == true)
     {
-        <script src="~/js/dist/services/notificationClient.js" asp-append-version="true"></script>
+        <script src="~/js/dist/realtime/notificationClient.js" asp-append-version="true" defer></script>
     }
     @await RenderSectionAsync("Scripts", required: false)
 </body>

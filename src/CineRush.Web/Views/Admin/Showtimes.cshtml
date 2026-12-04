@@ -2,19 +2,19 @@
 @using CineRush.Domain.Enums
 @model IReadOnlyCollection<AdminShowtimeDto>
 @{
-    ViewData["Title"] = "Manage Showtimes";
+    ViewData["Title"] = "Quản lý lịch chiếu";
     var movies = ViewBag.Movies as IReadOnlyCollection<AdminMovieListItemDto> ?? Array.Empty<AdminMovieListItemDto>();
     var cinemas = ViewBag.Cinemas as IReadOnlyCollection<CinemaWithAuditoriumsDto> ?? Array.Empty<CinemaWithAuditoriumsDto>();
 }
 
 <partial name="_AdminNav" />
 
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white fw-semibold small">Schedule New Showtime (Overlap Checked + Auto-Generates Seats)</div>
-    <div class="card-body">
+<div class="cr-card mb-4">
+    <div class="card-header px-4 py-3 fw-semibold small">Tạo suất chiếu mới</div>
+    <div class="card-body p-4">
         <form asp-action="CreateShowtime" method="post" class="row g-2 align-items-end">
             <div class="col-md-3">
-                <label class="form-label small mb-1">Movie</label>
+                <label class="form-label small mb-1">Phim</label>
                 <select name="movieId" class="form-select form-select-sm" required>
                     @foreach (var m in movies)
                     {
@@ -23,7 +23,7 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label small mb-1">Auditorium</label>
+                <label class="form-label small mb-1">Phòng chiếu</label>
                 <select name="auditoriumId" class="form-select form-select-sm" required>
                     @foreach (var c in cinemas)
                     {
@@ -35,31 +35,31 @@
                 </select>
             </div>
             <div class="col-md-3">
-                <label class="form-label small mb-1">Start Time</label>
+                <label class="form-label small mb-1">Giờ bắt đầu</label>
                 <input name="startsAtLocal" type="datetime-local" value="@DateTime.Now.AddDays(1).ToString("yyyy-MM-ddTHH:00")" class="form-control form-control-sm" required />
             </div>
             <div class="col-md-2">
-                <label class="form-label small mb-1">Base Price (VND)</label>
+                <label class="form-label small mb-1">Giá vé cơ bản (đ)</label>
                 <input name="basePrice" type="number" value="95000" min="0" step="5000" class="form-control form-control-sm" required />
             </div>
             <div class="col-md-1 d-grid">
-                <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                <button type="submit" class="btn btn-brand btn-sm">Tạo</button>
             </div>
         </form>
     </div>
 </div>
 
-<div class="card border-0 shadow-sm">
+<div class="cr-card overflow-hidden">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 small">
-            <thead class="table-light">
+            <thead>
                 <tr>
-                    <th>Movie</th>
-                    <th>Cinema / Hall</th>
-                    <th>Starts At</th>
-                    <th>Base Price</th>
-                    <th>Sold / Total</th>
-                    <th>Status</th>
+                    <th>Phim</th>
+                    <th>Rạp / Phòng</th>
+                    <th>Giờ chiếu</th>
+                    <th>Giá cơ bản</th>
+                    <th>Đã bán / Tổng</th>
+                    <th>Trạng thái</th>
                     <th></th>
                 </tr>
             </thead>
@@ -69,16 +69,20 @@
                     <tr>
                         <td class="fw-semibold">@s.MovieTitle</td>
                         <td>@s.CinemaName &bull; @s.AuditoriumName</td>
-                        <td>@s.StartsAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                        <td>@s.BasePrice.ToString("N0") VND</td>
+                        <td>@s.StartsAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@s.BasePrice.ToString("N0") đ</td>
                         <td>@s.SoldSeats / @s.TotalSeats</td>
-                        <td><span class="badge @(s.Status == ShowtimeStatus.Scheduled ? "bg-success" : "bg-secondary")">@s.Status</span></td>
+                        <td>
+                            <span class="badge @(s.Status == ShowtimeStatus.Scheduled ? "text-bg-success" : "text-bg-secondary")">
+                                @(s.Status == ShowtimeStatus.Scheduled ? "Đang mở bán" : "Đã hủy")
+                            </span>
+                        </td>
                         <td class="text-end">
                             @if (s.Status == ShowtimeStatus.Scheduled)
                             {
-                                <form asp-action="CancelShowtime" method="post">
+                                <form asp-action="CancelShowtime" method="post" onsubmit="return confirm('Xác nhận hủy suất chiếu này?');">
                                     <input type="hidden" name="showtimeId" value="@s.Id" />
-                                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Hủy suất</button>
                                 </form>
                             }
                         </td>

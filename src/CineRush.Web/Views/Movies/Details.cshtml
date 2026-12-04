@@ -1,96 +1,108 @@
 @using CineRush.Application.Movies.DTOs
 @using CineRush.Application.Reviews
+@using CineRush.Web.Infrastructure
+@using CineRush.Web.Models
 @model MovieDetailDto
 @{
     ViewData["Title"] = Model.Title;
     var showtimesByCinema = Model.UpcomingShowtimes.GroupBy(s => new { s.CinemaName, s.City });
     var reviewsSummary = ViewBag.Reviews as MovieReviewsSummaryDto;
+    var posterSrc = ImageUrlHelper.Optimize(Model.PosterUrl, 480);
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Phim", Url.Action("Index", "Movies")),
+        new BreadcrumbItem(Model.Title)
+    };
 }
 
-<nav aria-label="breadcrumb" class="mb-3">
-    <ol class="breadcrumb small">
-        <li class="breadcrumb-item"><a asp-controller="Movies" asp-action="Index">Movies</a></li>
-        <li class="breadcrumb-item active">@Model.Title</li>
-    </ol>
-</nav>
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
 
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-body p-4">
-        <div class="row g-4">
-            <div class="col-md-3">
-                <div class="bg-dark text-white rounded d-flex align-items-center justify-content-center" style="height: 280px;">
-                    @if (!string.IsNullOrWhiteSpace(Model.PosterUrl))
-                    {
-                        <img src="@Model.PosterUrl" alt="@Model.Title" class="w-100 h-100 object-fit-cover rounded" />
-                    }
-                    else
-                    {
-                        <div class="text-center p-3">
-                            <div class="fw-bold">@Model.Title</div>
-                            <span class="badge bg-warning text-dark mt-2">@Model.RatingLabel</span>
-                        </div>
-                    }
-                </div>
+<section class="cr-card p-4 mb-4">
+    <div class="row g-4 align-items-start">
+        <div class="col-sm-5 col-md-4 col-lg-3">
+            <div class="cr-movie-poster-wrap rounded-3 overflow-hidden shadow">
+                @if (!string.IsNullOrWhiteSpace(posterSrc))
+                {
+                    <img src="@posterSrc" alt="Poster phim @Model.Title" class="w-100 h-100 object-fit-cover" />
+                }
+                else
+                {
+                    <div class="cr-poster-fallback">
+                        <div class="fw-bold fs-5">@Model.Title</div>
+                        <div class="small text-secondary mt-2">@Model.DurationMinutes phút</div>
+                    </div>
+                }
             </div>
-            <div class="col-md-9">
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                    <h1 class="h3 fw-bold mb-0">@Model.Title</h1>
-                    <span class="badge bg-warning text-dark">@Model.RatingLabel</span>
-                    <span class="badge bg-secondary">@Model.DurationMinutes min</span>
-                </div>
-                <p class="text-muted small mb-3">
-                    <strong>Genres:</strong> @string.Join(", ", Model.Genres) &nbsp;|&nbsp;
-                    <strong>Director:</strong> @Model.Director &nbsp;|&nbsp;
-                    <strong>Release:</strong> @Model.ReleaseDate.ToString("yyyy-MM-dd")
-                </p>
-                <p class="mb-3">@Model.Synopsis</p>
-                <p class="small text-muted mb-0"><strong>Cast:</strong> @Model.CastList</p>
+        </div>
+        <div class="col-sm-7 col-md-8 col-lg-9">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <partial name="Partials/_AgeRatingBadge" model="Model.RatingLabel" />
+                <span class="badge text-bg-secondary">@Model.DurationMinutes phút</span>
+                @if (reviewsSummary is { TotalReviews: > 0 })
+                {
+                    <partial name="Partials/_RatingStars" model="new RatingStarsViewModel(reviewsSummary.AverageRating, reviewsSummary.TotalReviews, true)" />
+                }
             </div>
+            <h1 class="h2 fw-bold mb-3">@Model.Title</h1>
+            <p class="mb-3 text-body-secondary">@Model.Synopsis</p>
+            <dl class="row small mb-0 gy-1">
+                <dt class="col-sm-3 col-lg-2 text-secondary">Thể loại</dt>
+                <dd class="col-sm-9 col-lg-10 mb-1">@(Model.Genres.Any() ? string.Join(", ", Model.Genres) : "Đang cập nhật")</dd>
+                <dt class="col-sm-3 col-lg-2 text-secondary">Đạo diễn</dt>
+                <dd class="col-sm-9 col-lg-10 mb-1">@Model.Director</dd>
+                <dt class="col-sm-3 col-lg-2 text-secondary">Diễn viên</dt>
+                <dd class="col-sm-9 col-lg-10 mb-1">@(string.IsNullOrWhiteSpace(Model.CastList) ? "Đang cập nhật" : Model.CastList)</dd>
+                <dt class="col-sm-3 col-lg-2 text-secondary">Khởi chiếu</dt>
+                <dd class="col-sm-9 col-lg-10 mb-0">@Model.ReleaseDate.ToString("dd/MM/yyyy")</dd>
+            </dl>
         </div>
     </div>
-</div>
+</section>
 
-<h2 class="h5 fw-bold mb-3">Upcoming Showtimes</h2>
+<section class="mb-5" aria-labelledby="headingShowtimes">
+    <h2 id="headingShowtimes" class="cr-section-title mb-3">Lịch chiếu sắp tới</h2>
 
-@if (!Model.UpcomingShowtimes.Any())
-{
-    <div class="alert alert-secondary">No upcoming showtimes scheduled yet.</div>
-}
-else
-{
-    foreach (var cinemaGroup in showtimesByCinema)
+    @if (!Model.UpcomingShowtimes.Any())
     {
-        <div class="card border-0 shadow-sm mb-3">
-            <div class="card-header bg-white fw-semibold">
-                @cinemaGroup.Key.CinemaName <span class="text-muted fw-normal small">(@cinemaGroup.Key.City)</span>
-            </div>
-            <div class="card-body">
-                <div class="d-flex flex-wrap gap-2">
-                    @foreach (var st in cinemaGroup)
-                    {
-                        <a asp-controller="Bookings" asp-action="SelectSeats" asp-route-showtimeId="@st.Id"
-                           class="btn btn-outline-dark text-start">
-                            <div class="fw-bold">@st.StartsAt.ToLocalTime().ToString("ddd dd/MM HH:mm")</div>
-                            <div class="small text-muted">
-                                @st.AuditoriumName &bull; @st.AvailableSeats/@st.TotalSeats seats &bull; @st.BasePrice.ToString("N0") VND
-                            </div>
-                        </a>
-                    }
+        <partial name="Partials/_EmptyState"
+                 model='new EmptyStateViewModel("Chưa có lịch chiếu", "Suất chiếu cho bộ phim này sẽ sớm được mở bán. Vui lòng quay lại sau nhé!")' />
+    }
+    else
+    {
+        foreach (var cinemaGroup in showtimesByCinema)
+        {
+            <div class="cr-card mb-3">
+                <div class="card-header px-4 py-3 fw-semibold">
+                    @cinemaGroup.Key.CinemaName
+                    <span class="text-secondary fw-normal small ms-1">(@cinemaGroup.Key.City)</span>
+                </div>
+                <div class="card-body px-4 py-3">
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var st in cinemaGroup)
+                        {
+                            <a asp-controller="Bookings" asp-action="SelectSeats" asp-route-showtimeId="@st.Id"
+                               class="cr-showtime-chip">
+                                <span class="fw-bold">@st.StartsAt.ToLocalTime().ToString("dd/MM · HH:mm")</span>
+                                <span class="small text-secondary">
+                                    @st.AuditoriumName &bull; Còn @st.AvailableSeats/@st.TotalSeats ghế &bull; @st.BasePrice.ToString("N0") đ
+                                </span>
+                            </a>
+                        }
+                    </div>
                 </div>
             </div>
-        </div>
+        }
     }
-}
+</section>
 
-<section class="mt-5">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h5 fw-bold mb-0">
-            Audience Reviews
-            @if (reviewsSummary is { TotalReviews: > 0 })
-            {
-                <span class="badge bg-warning text-dark ms-2">&#9733; @reviewsSummary.AverageRating.ToString("0.0") / 5 (@reviewsSummary.TotalReviews)</span>
-            }
-        </h2>
+<section class="mt-4" aria-labelledby="headingReviews">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 id="headingReviews" class="cr-section-title mb-0">Đánh giá từ khán giả</h2>
+        @if (reviewsSummary is { TotalReviews: > 0 })
+        {
+            <partial name="Partials/_RatingStars" model="new RatingStarsViewModel(reviewsSummary.AverageRating, reviewsSummary.TotalReviews)" />
+        }
     </div>
 
     @if (TempData["SuccessMessage"] is string reviewOk)
@@ -104,49 +116,46 @@ else
 
     @if (User.Identity?.IsAuthenticated == true)
     {
-        <div class="card border-0 shadow-sm mb-3">
-            <div class="card-body">
-                <form asp-action="SubmitReview" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
-                    <div class="col-sm-3 col-md-2">
-                        <label class="form-label small mb-1">Rating</label>
-                        <select name="rating" class="form-select form-select-sm">
-                            <option value="5">5 &#9733; Excellent</option>
-                            <option value="4">4 &#9733; Great</option>
-                            <option value="3">3 &#9733; Good</option>
-                            <option value="2">2 &#9733; Fair</option>
-                            <option value="1">1 &#9733; Poor</option>
-                        </select>
-                    </div>
-                    <div class="col-sm-7 col-md-8">
-                        <label class="form-label small mb-1">Your Review</label>
-                        <input type="text" name="comment" class="form-control form-control-sm" placeholder="Share your thoughts on this movie..." maxlength="2000" />
-                    </div>
-                    <div class="col-sm-2 d-grid">
-                        <button type="submit" class="btn btn-primary btn-sm">Post Review</button>
-                    </div>
-                </form>
-            </div>
+        <div class="cr-card p-3 p-md-4 mb-3">
+            <form asp-action="SubmitReview" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+                <div class="col-sm-4 col-md-3">
+                    <label for="reviewRating" class="form-label small mb-1">Chấm điểm</label>
+                    <select id="reviewRating" name="rating" class="form-select cr-touch">
+                        <option value="5">5 ★ Xuất sắc</option>
+                        <option value="4">4 ★ Rất hay</option>
+                        <option value="3">3 ★ Khá ổn</option>
+                        <option value="2">2 ★ Trung bình</option>
+                        <option value="1">1 ★ Chưa hài lòng</option>
+                    </select>
+                </div>
+                <div class="col-sm-8 col-md-7">
+                    <label for="reviewComment" class="form-label small mb-1">Cảm nhận của bạn</label>
+                    <input id="reviewComment" type="text" name="comment" class="form-control cr-touch"
+                           placeholder="Chia sẻ cảm nhận của bạn về bộ phim..." maxlength="2000" />
+                </div>
+                <div class="col-12 col-md-2 d-grid">
+                    <button type="submit" class="btn btn-brand cr-touch">Gửi đánh giá</button>
+                </div>
+            </form>
         </div>
     }
 
     @if (reviewsSummary is null || !reviewsSummary.Reviews.Any())
     {
-        <p class="text-muted small">No reviews yet. Be the first to rate this movie!</p>
+        <p class="text-secondary small">Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ cảm nhận về bộ phim này!</p>
     }
     else
     {
         <div class="d-flex flex-column gap-2">
             @foreach (var review in reviewsSummary.Reviews)
             {
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body py-2 px-3">
-                        <div class="d-flex justify-content-between small">
-                            <strong>@review.UserName</strong>
-                            <span class="text-warning fw-bold">@(new string('★', review.Rating))@(new string('☆', 5 - review.Rating))</span>
-                        </div>
-                        <p class="small mb-1 mt-1">@review.Comment</p>
-                        <div class="text-muted" style="font-size: 0.75rem;">@review.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div>
+                <div class="cr-card p-3">
+                    <div class="d-flex justify-content-between align-items-center small">
+                        <strong>@review.UserName</strong>
+                        <span class="cr-stars" aria-label="@review.Rating trên 5 sao">@(new string('★', review.Rating))@(new string('☆', 5 - review.Rating))</span>
                     </div>
+                    <p class="small mb-1 mt-2">@review.Comment</p>
+                    <div class="text-secondary" style="font-size: 0.75rem;">@review.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
                 </div>
             }
         </div>

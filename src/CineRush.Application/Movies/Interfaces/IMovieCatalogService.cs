@@ -29,4 +29,7 @@ public interface IMovieCatalogService
         Guid movieId,
         bool bypassCache = false,
         CancellationToken cancellationToken = default);
+
+    Task<HomePageDataDto> GetHomePageDataAsync(
+        CancellationToken cancellationToken = default);
 }

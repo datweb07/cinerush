@@ -1,0 +1,13 @@
+@model string
+@{
+    var normalized = (Model ?? "P").Trim().ToUpperInvariant();
+    var (cssClass, description) = normalized switch
+    {
+        "K" => ("cr-age-k", "Phim phổ biến cho người xem dưới 13 tuổi với điều kiện xem cùng cha mẹ hoặc người giám hộ"),
+        "T13" or "C13" => ("cr-age-t13", "Phim phổ biến cho khán giả từ đủ 13 tuổi trở lên"),
+        "T16" or "C16" => ("cr-age-t16", "Phim phổ biến cho khán giả từ đủ 16 tuổi trở lên"),
+        "T18" or "C18" => ("cr-age-t18", "Phim phổ biến cho khán giả từ đủ 18 tuổi trở lên"),
+        _ => ("cr-age-p", "Phim phổ biến với mọi độ tuổi")
+    };
+}
+<span class="cr-age-badge @cssClass" title="@description" aria-label="Phân loại độ tuổi @normalized: @description">@normalized</span>

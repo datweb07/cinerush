@@ -1,4 +1,6 @@
 import { Html5Qrcode } from "html5-qrcode";
+import { apiRequest, getFriendlyErrorMessage } from "../api/httpClient";
+import { escapeHtml } from "../utils/format";
 
 interface CheckInSuccess {
   ticketCode: string;
@@ -10,12 +12,6 @@ interface CheckInSuccess {
   seatCode: string;
   customerName: string;
   checkedInAt: string;
-}
-
-interface ProblemError {
-  title?: string;
-  detail?: string;
-  errorCode?: string;
 }
 
 function initStaffScanner(): void {
@@ -33,38 +29,38 @@ function initStaffScanner(): void {
   let lastScannedValue = "";
   let lastScannedAt = 0;
 
-  function renderResult(ok: boolean, data: CheckInSuccess | ProblemError): void {
+  function renderResult(ok: boolean, ticket?: CheckInSuccess, errorMessage?: string): void {
     resultPanel.className = `alert ${ok ? "alert-success" : "alert-danger"} shadow-sm`;
-    if (ok) {
-      const ticket = data as CheckInSuccess;
+    if (ok && ticket) {
       resultPanel.innerHTML = `
-        <div class="fw-bold fs-5 mb-1">VALID TICKET — CHECKED IN</div>
+        <div class="fw-bold fs-5 mb-1">VÉ HỢP LỆ — ĐÃ SOÁT VÉ</div>
         <div class="small">
-          <strong>${ticket.movieTitle}</strong> &bull; Seat <span class="badge bg-dark">${ticket.seatCode}</span><br/>
-          Ticket: <code>${ticket.ticketCode}</code> &bull; Booking: <code>${ticket.bookingCode}</code><br/>
-          Customer: ${ticket.customerName} &bull; ${ticket.cinemaName} (${ticket.auditoriumName})
+          <strong>${escapeHtml(ticket.movieTitle)}</strong> &bull; Ghế <span class="badge text-bg-dark">${escapeHtml(ticket.seatCode)}</span><br/>
+          Mã vé: <code>${escapeHtml(ticket.ticketCode)}</code> &bull; Mã đơn: <code>${escapeHtml(ticket.bookingCode)}</code><br/>
+          Khách hàng: ${escapeHtml(ticket.customerName)} &bull; ${escapeHtml(ticket.cinemaName)} (${escapeHtml(ticket.auditoriumName)})
         </div>
       `;
-      prependHistory(true, `${ticket.ticketCode} — Seat ${ticket.seatCode} (${ticket.movieTitle})`);
+      prependHistory(true, `${ticket.ticketCode} — Ghế ${ticket.seatCode} (${ticket.movieTitle})`);
     } else {
-      const err = data as ProblemError;
+      const msg = errorMessage ?? "Vé không hợp lệ hoặc đã được sử dụng.";
       resultPanel.innerHTML = `
-        <div class="fw-bold fs-5 mb-1">CHECK-IN REJECTED (${err.errorCode ?? "ERROR"})</div>
-        <div class="small">${err.detail ?? err.title ?? "Invalid ticket."}</div>
+        <div class="fw-bold fs-5 mb-1">KHÔNG HỢP LỆ</div>
+        <div class="small">${escapeHtml(msg)}</div>
       `;
-      prependHistory(false, `${err.errorCode ?? "REJECTED"}: ${err.detail ?? "Invalid ticket"}`);
+      prependHistory(false, msg);
     }
   }
 
   function prependHistory(ok: boolean, text: string): void {
     const li = document.createElement("li");
-    li.className = "list-group-item d-flex justify-content-between align-items-center small";
+    li.className =
+      "list-group-item d-flex justify-content-between align-items-center small bg-transparent";
     li.innerHTML = `
       <span>
-        <span class="badge ${ok ? "bg-success" : "bg-danger"} me-2">${ok ? "OK" : "FAIL"}</span>
-        ${text}
+        <span class="badge ${ok ? "text-bg-success" : "text-bg-danger"} me-2">${ok ? "Hợp lệ" : "Từ chối"}</span>
+        ${escapeHtml(text)}
       </span>
-      <span class="text-muted">${new Date().toLocaleTimeString()}</span>
+      <span class="text-secondary">${new Date().toLocaleTimeString("vi-VN")}</span>
     `;
     historyList.prepend(li);
     while (historyList.children.length > 15) {
@@ -83,16 +79,15 @@ function initStaffScanner(): void {
     lastScannedValue = trimmed;
     lastScannedAt = now;
 
-    try {
-      const res = await fetch("/api/v1/staff/checkin", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ qrPayloadOrCode: trimmed }),
-      });
-      const body = await res.json();
-      renderResult(res.ok, body);
-    } catch {
-      renderResult(false, { errorCode: "NETWORK_ERROR", detail: "Could not reach check-in server." });
+    const res = await apiRequest<CheckInSuccess>("/api/v1/staff/checkin", {
+      method: "POST",
+      body: { qrPayloadOrCode: trimmed },
+    });
+
+    if (res.ok && res.data) {
+      renderResult(true, res.data);
+    } else {
+      renderResult(false, undefined, getFriendlyErrorMessage(res.error, "Không thể xác thực vé."));
     }
   }
 
@@ -111,11 +106,12 @@ function initStaffScanner(): void {
       );
       btnStart.disabled = true;
       btnStop.disabled = false;
-    } catch (err) {
-      renderResult(false, {
-        errorCode: "CAMERA_UNAVAILABLE",
-        detail: `Could not open camera (${String(err)}). Use manual ticket code input below.`,
-      });
+    } catch {
+      renderResult(
+        false,
+        undefined,
+        "Không thể mở camera trên thiết bị này. Vui lòng cấp quyền camera hoặc nhập mã vé thủ công bên dưới."
+      );
     }
   });
 

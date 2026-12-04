@@ -18,11 +18,19 @@ public sealed class PaymentsApiController : ControllerBase
 {
     private readonly IBookingService _bookingService;
     private readonly ICurrentUserService _currentUser;
+    private readonly IHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
 
-    public PaymentsApiController(IBookingService bookingService, ICurrentUserService currentUser)
+    public PaymentsApiController(
+        IBookingService bookingService,
+        ICurrentUserService currentUser,
+        IHostEnvironment environment,
+        IConfiguration configuration)
     {
         _bookingService = bookingService;
         _currentUser = currentUser;
+        _environment = environment;
+        _configuration = configuration;
     }
 
     /// <summary>
@@ -43,7 +51,12 @@ public sealed class PaymentsApiController : ControllerBase
         if (!_currentUser.UserId.HasValue)
             return Unauthorized();
 
-        var syncMode = string.Equals(
+        var allowBenchmarkMode =
+            _environment.IsDevelopment() ||
+            _configuration.GetValue<bool>("Features:AllowBenchmarkHeaders") ||
+            User.IsInRole(AppRoles.Admin);
+
+        var syncMode = allowBenchmarkMode && string.Equals(
             Request.Headers["X-PostCheckout-Mode"].FirstOrDefault(),
             "sync",
             StringComparison.OrdinalIgnoreCase);

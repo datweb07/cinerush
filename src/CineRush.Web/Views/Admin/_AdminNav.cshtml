@@ -1,28 +1,30 @@
 @{
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
 }
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <ul class="nav nav-pills small">
+<div class="cr-card p-2 px-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <ul class="nav cr-admin-nav small gap-1">
         <li class="nav-item">
-            <a class="nav-link @(currentAction == "Index" ? "active" : "")" asp-controller="Admin" asp-action="Index">Dashboard</a>
+            <a class="nav-link @(currentAction == "Index" ? "active" : "")" asp-controller="Admin" asp-action="Index">Tổng quan</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link @(currentAction == "Movies" ? "active" : "")" asp-controller="Admin" asp-action="Movies">Movies &amp; Posters</a>
+            <a class="nav-link @(currentAction == "Movies" ? "active" : "")" asp-controller="Admin" asp-action="Movies">Phim</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link @(currentAction is "Cinemas" or "SeatDesigner" ? "active" : "")" asp-controller="Admin" asp-action="Cinemas">Cinemas &amp; Seats</a>
+            <a class="nav-link @(currentAction is "Cinemas" or "SeatDesigner" ? "active" : "")" asp-controller="Admin" asp-action="Cinemas">Rạp &amp; Phòng chiếu</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link @(currentAction == "Showtimes" ? "active" : "")" asp-controller="Admin" asp-action="Showtimes">Showtimes</a>
+            <a class="nav-link @(currentAction == "Showtimes" ? "active" : "")" asp-controller="Admin" asp-action="Showtimes">Lịch chiếu</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link @(currentAction == "Vouchers" ? "active" : "")" asp-controller="Admin" asp-action="Vouchers">Vouchers</a>
+            <a class="nav-link @(currentAction == "Vouchers" ? "active" : "")" asp-controller="Admin" asp-action="Vouchers">Ưu đãi</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link @(currentAction == "Bookings" ? "active" : "")" asp-controller="Admin" asp-action="Bookings">Orders &amp; Refunds</a>
+            <a class="nav-link @(currentAction == "Bookings" ? "active" : "")" asp-controller="Admin" asp-action="Bookings">Đơn hàng</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentAction == "SystemMonitor" ? "active" : "")" asp-controller="Admin" asp-action="SystemMonitor">Giám sát hệ thống</a>
         </li>
     </ul>
-    <a class="btn btn-outline-dark btn-sm" asp-controller="Staff" asp-action="SystemPerformance">System/Perf Metrics &rarr;</a>
 </div>
 
 @if (TempData["SuccessMessage"] is string okMsg)

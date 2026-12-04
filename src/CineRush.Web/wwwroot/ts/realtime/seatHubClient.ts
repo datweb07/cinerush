@@ -41,7 +41,7 @@ export class SeatHubClient {
       try {
         await this.connection.invoke("LeaveShowtime", this.showtimeId);
       } catch {
-        // Ignore errors when leaving during page unload
+        // Ignore leave errors during page unload
       }
       await this.connection.stop();
     }

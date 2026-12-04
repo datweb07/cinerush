@@ -1,53 +1,51 @@
 @model RegisterViewModel
 @{
-    ViewData["Title"] = "Create Account";
+    ViewData["Title"] = "Đăng ký thành viên";
 }
 
-<div class="row justify-content-center mt-4">
-    <div class="col-md-6 col-lg-5">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <h2 class="h4 fw-bold mb-1">Create your CineRush account</h2>
-                <p class="text-muted small mb-4">Fast seat locking, vouchers, and instant e-tickets.</p>
+<div class="row justify-content-center py-4">
+    <div class="col-md-7 col-lg-5">
+        <div class="cr-card p-4 p-md-5">
+            <h1 class="h3 fw-bold mb-1">Tạo tài khoản CineRush</h1>
+            <p class="text-secondary small mb-4">Trở thành thành viên để nhận ưu đãi đặt vé và quản lý vé điện tử dễ dàng.</p>
 
-                <form asp-action="Register" method="post">
-                    <input type="hidden" asp-for="ReturnUrl" />
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+            <form asp-action="Register" method="post">
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
 
-                    <div class="mb-3">
-                        <label asp-for="FullName" class="form-label"></label>
-                        <input asp-for="FullName" class="form-control" autocomplete="name" placeholder="Nguyen Van A" />
-                        <span asp-validation-for="FullName" class="text-danger small"></span>
-                    </div>
+                <div class="mb-3">
+                    <label asp-for="FullName" class="form-label small fw-semibold"></label>
+                    <input asp-for="FullName" class="form-control cr-touch" autocomplete="name" placeholder="Nguyễn Văn A" />
+                    <span asp-validation-for="FullName" class="text-danger small"></span>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Email" class="form-label"></label>
-                        <input asp-for="Email" class="form-control" autocomplete="username" placeholder="you@example.com" />
-                        <span asp-validation-for="Email" class="text-danger small"></span>
-                    </div>
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label small fw-semibold"></label>
+                    <input asp-for="Email" class="form-control cr-touch" autocomplete="username" placeholder="ban@example.com" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Password" class="form-label"></label>
-                        <input asp-for="Password" class="form-control" autocomplete="new-password" />
-                        <div class="form-text">At least 8 characters with uppercase, lowercase, digit, and symbol.</div>
-                        <span asp-validation-for="Password" class="text-danger small"></span>
-                    </div>
+                <div class="mb-3">
+                    <label asp-for="Password" class="form-label small fw-semibold"></label>
+                    <input asp-for="Password" class="form-control cr-touch" autocomplete="new-password" />
+                    <div class="form-text">Ít nhất 8 ký tự bao gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.</div>
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="ConfirmPassword" class="form-label"></label>
-                        <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
-                        <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
-                    </div>
+                <div class="mb-4">
+                    <label asp-for="ConfirmPassword" class="form-label small fw-semibold"></label>
+                    <input asp-for="ConfirmPassword" class="form-control cr-touch" autocomplete="new-password" />
+                    <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                </div>
 
-                    <button type="submit" class="btn btn-primary w-100">Create Account</button>
-                </form>
+                <button type="submit" class="btn btn-brand w-100 cr-touch">Đăng ký tài khoản</button>
+            </form>
 
-                <hr class="my-4" />
-                <p class="text-center small mb-0">
-                    Already have an account?
-                    <a asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a>
-                </p>
-            </div>
+            <hr class="my-4" style="border-color: var(--cr-border);" />
+            <p class="text-center small mb-0 text-secondary">
+                Đã có tài khoản?
+                <a asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl" class="fw-semibold text-decoration-none">Đăng nhập</a>
+            </p>
         </div>
     </div>
 </div>

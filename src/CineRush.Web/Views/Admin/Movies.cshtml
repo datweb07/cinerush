@@ -2,39 +2,39 @@
 @using CineRush.Domain.Enums
 @model IReadOnlyCollection<AdminMovieListItemDto>
 @{
-    ViewData["Title"] = "Manage Movies";
+    ViewData["Title"] = "Quản lý phim";
     var genres = ViewBag.Genres as IReadOnlyCollection<GenreDto> ?? Array.Empty<GenreDto>();
 }
 
 <partial name="_AdminNav" />
 
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white fw-semibold small">Add New Movie (with Optional Cloudinary Poster Upload)</div>
-    <div class="card-body">
+<div class="cr-card mb-4">
+    <div class="card-header px-4 py-3 fw-semibold small">Thêm phim mới</div>
+    <div class="card-body p-4">
         <form asp-action="CreateMovie" method="post" enctype="multipart/form-data" class="row g-2">
             <div class="col-md-4">
-                <input name="title" class="form-control form-control-sm" placeholder="Movie Title" required />
+                <input name="title" class="form-control form-control-sm" placeholder="Tên phim" required />
             </div>
             <div class="col-md-3">
-                <input name="slug" class="form-control form-control-sm" placeholder="slug-example" required />
+                <input name="slug" class="form-control form-control-sm" placeholder="duong-dan-slug" required />
             </div>
             <div class="col-md-3">
-                <input name="director" class="form-control form-control-sm" placeholder="Director" required />
+                <input name="director" class="form-control form-control-sm" placeholder="Đạo diễn" required />
             </div>
             <div class="col-md-2">
-                <input name="durationMinutes" type="number" value="120" min="10" max="400" class="form-control form-control-sm" placeholder="Minutes" required />
+                <input name="durationMinutes" type="number" value="120" min="10" max="400" class="form-control form-control-sm" placeholder="Thời lượng (phút)" required />
             </div>
             <div class="col-md-4">
-                <input name="castList" class="form-control form-control-sm" placeholder="Cast (comma separated)" />
+                <input name="castList" class="form-control form-control-sm" placeholder="Diễn viên (phân cách bằng dấu phẩy)" />
             </div>
             <div class="col-md-2">
                 <input name="releaseDate" type="date" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
             </div>
             <div class="col-md-2">
                 <select name="status" class="form-select form-select-sm">
-                    <option value="@MovieStatus.NowShowing">NowShowing</option>
-                    <option value="@MovieStatus.ComingSoon">ComingSoon</option>
-                    <option value="@MovieStatus.Archived">Archived</option>
+                    <option value="@MovieStatus.NowShowing">Đang chiếu</option>
+                    <option value="@MovieStatus.ComingSoon">Sắp chiếu</option>
+                    <option value="@MovieStatus.Archived">Ngừng chiếu</option>
                 </select>
             </div>
             <div class="col-md-1">
@@ -44,7 +44,7 @@
                 <input name="posterFile" type="file" accept="image/*" class="form-control form-control-sm" />
             </div>
             <div class="col-md-6">
-                <input name="synopsis" class="form-control form-control-sm" placeholder="Synopsis..." />
+                <input name="synopsis" class="form-control form-control-sm" placeholder="Tóm tắt nội dung phim..." />
             </div>
             <div class="col-md-4">
                 <select name="genreIds" multiple class="form-select form-select-sm" size="2">
@@ -55,58 +55,64 @@
                 </select>
             </div>
             <div class="col-md-2 d-grid">
-                <button type="submit" class="btn btn-primary btn-sm">Add Movie</button>
+                <button type="submit" class="btn btn-brand btn-sm">Thêm phim</button>
             </div>
         </form>
     </div>
 </div>
 
-<div class="card border-0 shadow-sm">
+<div class="cr-card overflow-hidden">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 small">
-            <thead class="table-light">
+            <thead>
                 <tr>
                     <th>Poster</th>
-                    <th>Title / Slug</th>
-                    <th>Director</th>
-                    <th>Duration</th>
-                    <th>Status</th>
-                    <th>Upload Poster</th>
+                    <th>Tên phim / Đường dẫn</th>
+                    <th>Đạo diễn</th>
+                    <th>Thời lượng</th>
+                    <th>Trạng thái</th>
+                    <th>Cập nhật poster</th>
                     <th></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (var m in Model)
                 {
+                    var statusLabel = m.Status switch
+                    {
+                        MovieStatus.NowShowing => "Đang chiếu",
+                        MovieStatus.ComingSoon => "Sắp chiếu",
+                        _ => "Ngừng chiếu"
+                    };
                     <tr>
                         <td style="width: 60px;">
                             @if (!string.IsNullOrWhiteSpace(m.PosterUrl))
                             {
-                                <img src="@m.PosterUrl" alt="@m.Title" style="width: 44px; height: 60px; object-fit: cover;" class="rounded" />
+                                <img src="@m.PosterUrl" alt="@m.Title" style="width: 44px; height: 60px; object-fit: cover;" class="rounded" loading="lazy" />
                             }
                             else
                             {
-                                <span class="badge bg-secondary">None</span>
+                                <span class="badge text-bg-secondary">Chưa có</span>
                             }
                         </td>
                         <td>
                             <div class="fw-semibold">@m.Title</div>
-                            <div class="text-muted"><code>@m.Slug</code> &bull; @string.Join(", ", m.Genres)</div>
+                            <div class="text-secondary"><code>@m.Slug</code> &bull; @string.Join(", ", m.Genres)</div>
                         </td>
                         <td>@m.Director</td>
-                        <td>@m.DurationMinutes min</td>
-                        <td><span class="badge bg-info text-dark">@m.Status</span></td>
+                        <td>@m.DurationMinutes phút</td>
+                        <td><span class="badge text-bg-info">@statusLabel</span></td>
                         <td>
                             <form asp-action="UploadPoster" method="post" enctype="multipart/form-data" class="d-flex gap-1">
                                 <input type="hidden" name="movieId" value="@m.Id" />
                                 <input type="file" name="posterFile" accept="image/*" class="form-control form-control-sm" style="max-width: 170px;" required />
-                                <button type="submit" class="btn btn-outline-primary btn-sm">Upload</button>
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Tải lên</button>
                             </form>
                         </td>
                         <td class="text-end">
-                            <form asp-action="DeleteMovie" method="post" onsubmit="return confirm('Delete movie?');">
+                            <form asp-action="DeleteMovie" method="post" onsubmit="return confirm('Xác nhận xóa bộ phim này?');">
                                 <input type="hidden" name="movieId" value="@m.Id" />
-                                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
                             </form>
                         </td>
                     </tr>

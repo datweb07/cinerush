@@ -1,17 +1,18 @@
 @{
-    ViewData["Title"] = "Access Denied";
+    ViewData["Title"] = "Không có quyền truy cập";
 }
 
-<div class="row justify-content-center mt-5">
-    <div class="col-md-7 col-lg-6">
-        <div class="card border-danger shadow-sm">
-            <div class="card-body p-4 text-center">
-                <span class="badge bg-danger mb-2">403 Forbidden</span>
-                <h1 class="h4 fw-bold mb-2">Access Denied</h1>
-                <p class="text-muted mb-4">
-                    Your account does not have the required role permission to view this page.
-                </p>
-                <a asp-controller="Home" asp-action="Index" class="btn btn-outline-primary">Back to Home</a>
+<div class="row justify-content-center py-5">
+    <div class="col-md-8 col-lg-6">
+        <div class="cr-card p-4 p-md-5 text-center">
+            <div class="display-2 fw-bold mb-2" style="color: var(--cr-brand);">403</div>
+            <h1 class="h3 fw-bold mb-3">Không có quyền truy cập</h1>
+            <p class="text-secondary mb-4">
+                Tài khoản hiện tại của bạn không có quyền mở trang này. Vui lòng quay lại trang chủ hoặc đăng nhập bằng tài khoản phù hợp.
+            </p>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a asp-controller="Home" asp-action="Index" class="btn btn-brand cr-touch px-4">Về trang chủ</a>
+                <a asp-controller="Account" asp-action="Login" class="btn btn-outline-secondary cr-touch px-4">Đăng nhập tài khoản khác</a>
             </div>
         </div>
     </div>

@@ -73,7 +73,7 @@ public sealed class AdminController : Controller
             }
 
             await _outputCache.EvictByTagAsync("movies", ct);
-            TempData["SuccessMessage"] = $"Created movie '{created.Title}'.";
+            TempData["SuccessMessage"] = $"Đã tạo phim '{created.Title}'.";
         }
         catch (Exception ex)
         {
@@ -90,12 +90,12 @@ public sealed class AdminController : Controller
         try
         {
             if (posterFile is null || posterFile.Length == 0)
-                throw new InvalidOperationException("Please select an image file.");
+                throw new InvalidOperationException("Vui lòng chọn một tệp ảnh hợp lệ.");
 
             await using var stream = posterFile.OpenReadStream();
             await _adminService.UploadMoviePosterAsync(movieId, stream, posterFile.FileName, ct);
             await _outputCache.EvictByTagAsync("movies", ct);
-            TempData["SuccessMessage"] = "Poster uploaded via Cloudinary storage.";
+            TempData["SuccessMessage"] = "Đã cập nhật ảnh poster thành công.";
         }
         catch (Exception ex)
         {
@@ -113,7 +113,7 @@ public sealed class AdminController : Controller
         {
             await _adminService.DeleteMovieAsync(movieId, ct);
             await _outputCache.EvictByTagAsync("movies", ct);
-            TempData["SuccessMessage"] = "Movie deleted.";
+            TempData["SuccessMessage"] = "Đã xóa phim.";
         }
         catch (Exception ex)
         {
@@ -137,7 +137,7 @@ public sealed class AdminController : Controller
         try
         {
             await _adminService.CreateCinemaAsync(new CreateCinemaRequest(name, city, address), ct);
-            TempData["SuccessMessage"] = $"Cinema '{name}' created.";
+            TempData["SuccessMessage"] = $"Đã thêm rạp '{name}'.";
         }
         catch (Exception ex)
         {
@@ -162,7 +162,7 @@ public sealed class AdminController : Controller
         {
             await _adminService.CreateAuditoriumAsync(
                 new CreateAuditoriumRequest(cinemaId, name, totalRows, totalCols, vipFromRow, coupleFromRow), ct);
-            TempData["SuccessMessage"] = $"Auditorium '{name}' created with {totalRows * totalCols} seats.";
+            TempData["SuccessMessage"] = $"Đã tạo phòng chiếu '{name}' với {totalRows * totalCols} ghế.";
         }
         catch (Exception ex)
         {
@@ -197,7 +197,7 @@ public sealed class AdminController : Controller
             var startsAt = new DateTimeOffset(DateTime.SpecifyKind(startsAtLocal, DateTimeKind.Local));
             await _adminService.CreateShowtimeAsync(new CreateShowtimeRequest(movieId, auditoriumId, startsAt, basePrice), ct);
             await _outputCache.EvictByTagAsync("movies", ct);
-            TempData["SuccessMessage"] = "Showtime scheduled and seat inventory generated.";
+            TempData["SuccessMessage"] = "Đã tạo suất chiếu mới.";
         }
         catch (Exception ex)
         {
@@ -215,7 +215,7 @@ public sealed class AdminController : Controller
         {
             await _adminService.CancelShowtimeAsync(showtimeId, ct);
             await _outputCache.EvictByTagAsync("movies", ct);
-            TempData["SuccessMessage"] = "Showtime cancelled.";
+            TempData["SuccessMessage"] = "Đã hủy suất chiếu.";
         }
         catch (Exception ex)
         {
@@ -251,7 +251,7 @@ public sealed class AdminController : Controller
                 code, discountType, discountValue, minOrderAmount, maxDiscountAmount, usageLimit,
                 new DateTimeOffset(DateTime.SpecifyKind(validFrom, DateTimeKind.Local)),
                 new DateTimeOffset(DateTime.SpecifyKind(validTo, DateTimeKind.Local))), ct);
-            TempData["SuccessMessage"] = $"Voucher '{code.ToUpperInvariant()}' created.";
+            TempData["SuccessMessage"] = $"Đã tạo mã ưu đãi '{code.ToUpperInvariant()}'.";
         }
         catch (Exception ex)
         {
@@ -268,7 +268,7 @@ public sealed class AdminController : Controller
         try
         {
             await _adminService.ToggleVoucherActiveAsync(voucherId, ct);
-            TempData["SuccessMessage"] = "Voucher status updated.";
+            TempData["SuccessMessage"] = "Đã cập nhật trạng thái mã ưu đãi.";
         }
         catch (Exception ex)
         {
@@ -285,6 +285,9 @@ public sealed class AdminController : Controller
         return View(bookings);
     }
 
+    [HttpGet]
+    public IActionResult SystemMonitor() => View();
+
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RefundBooking(Guid bookingId, CancellationToken ct = default)
@@ -295,7 +298,7 @@ public sealed class AdminController : Controller
         try
         {
             await _bookingService.CancelBookingAsync(bookingId, _currentUser.UserId.Value, isAdmin: true, ct);
-            TempData["SuccessMessage"] = "Booking refunded (mock) and seats released.";
+            TempData["SuccessMessage"] = "Đã hoàn tiền đơn hàng và trả ghế về sơ đồ.";
         }
         catch (Exception ex)
         {

@@ -9,9 +9,10 @@ FROM node:22-alpine AS frontend-build
 WORKDIR /frontend
 COPY src/CineRush.Web/package.json src/CineRush.Web/package-lock.json* ./
 RUN npm ci --no-audit --no-fund
-COPY src/CineRush.Web/tsconfig.json ./
+COPY src/CineRush.Web/tsconfig.json src/CineRush.Web/eslint.config.mjs src/CineRush.Web/.prettierrc.json ./
 COPY src/CineRush.Web/wwwroot/ts ./wwwroot/ts
-RUN npm run typecheck && npm run build
+COPY src/CineRush.Web/wwwroot/js/site.js ./wwwroot/js/site.js
+RUN npm run typecheck && npm run lint && npm run build
 
 # Stage 2: Restore & publish .NET 10 solution
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS dotnet-build

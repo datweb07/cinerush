@@ -1,0 +1,20 @@
+@model CineRush.Web.Models.PaginationViewModel
+@if (Model.TotalPages > 1)
+{
+    <nav aria-label="Phân trang" class="mt-4">
+        <ul class="pagination justify-content-center mb-0 gap-1">
+            <li class="page-item @(Model.CurrentPage <= 1 ? "disabled" : "")">
+                <a class="page-link cr-touch rounded" href="@Model.PageUrlBuilder(Math.Max(1, Model.CurrentPage - 1))" aria-label="Trang trước">&lsaquo;</a>
+            </li>
+            @for (var p = Math.Max(1, Model.CurrentPage - 2); p <= Math.Min(Model.TotalPages, Model.CurrentPage + 2); p++)
+            {
+                <li class="page-item @(p == Model.CurrentPage ? "active" : "")">
+                    <a class="page-link cr-touch rounded" href="@Model.PageUrlBuilder(p)">@p</a>
+                </li>
+            }
+            <li class="page-item @(Model.CurrentPage >= Model.TotalPages ? "disabled" : "")">
+                <a class="page-link cr-touch rounded" href="@Model.PageUrlBuilder(Math.Min(Model.TotalPages, Model.CurrentPage + 1))" aria-label="Trang tiếp">&rsaquo;</a>
+            </li>
+        </ul>
+    </nav>
+}
