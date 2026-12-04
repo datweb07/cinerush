@@ -18,6 +18,7 @@ public sealed record BookingConfirmationEmail(
 public interface IEmailService
 {
     Task SendBookingConfirmationAsync(BookingConfirmationEmail email, CancellationToken cancellationToken = default);
+    Task SendTransactionalEmailAsync(string toEmail, string toName, string subject, string htmlBody, CancellationToken cancellationToken = default);
 }
 
 public interface IQrCodeGenerator

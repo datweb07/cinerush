@@ -22,6 +22,10 @@ public sealed class ApplicationUserClaimsPrincipalFactory
     {
         var identity = await base.GenerateClaimsAsync(user);
         identity.AddClaim(new Claim("full_name", user.FullName));
+        if (!string.IsNullOrWhiteSpace(user.AvatarUrl))
+        {
+            identity.AddClaim(new Claim("avatar_url", user.AvatarUrl));
+        }
         return identity;
     }
 }

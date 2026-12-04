@@ -5,5 +5,8 @@ namespace CineRush.Infrastructure.Identity;
 public class ApplicationUser : IdentityUser<Guid>
 {
     public string FullName { get; set; } = string.Empty;
+    public string? AvatarUrl { get; set; }
+    public string? AvatarPublicId { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }

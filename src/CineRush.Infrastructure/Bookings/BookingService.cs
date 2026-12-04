@@ -4,6 +4,7 @@ using System.Text;
 using CineRush.Application.Bookings.DTOs;
 using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Common.Interfaces;
+using CineRush.Application.Notifications;
 using CineRush.Domain.Common;
 using CineRush.Domain.Entities;
 using CineRush.Domain.Enums;
@@ -25,6 +26,7 @@ public sealed class BookingService : IBookingService
     private readonly IBookingConfirmedPublisher _confirmedPublisher;
     private readonly IBookingPostConfirmationProcessor _postConfirmationProcessor;
     private readonly IRealtimeSeatNotifier _realtimeNotifier;
+    private readonly INotificationService _notificationService;
     private readonly IEmailService _emailService;
     private readonly IValidator<HoldSeatsRequest> _holdValidator;
     private readonly IValidator<ReleaseSeatsRequest> _releaseValidator;
@@ -40,6 +42,7 @@ public sealed class BookingService : IBookingService
         IBookingConfirmedPublisher confirmedPublisher,
         IBookingPostConfirmationProcessor postConfirmationProcessor,
         IRealtimeSeatNotifier realtimeNotifier,
+        INotificationService notificationService,
         IEmailService emailService,
         IValidator<HoldSeatsRequest> holdValidator,
         IValidator<ReleaseSeatsRequest> releaseValidator,
@@ -54,6 +57,7 @@ public sealed class BookingService : IBookingService
         _confirmedPublisher = confirmedPublisher;
         _postConfirmationProcessor = postConfirmationProcessor;
         _realtimeNotifier = realtimeNotifier;
+        _notificationService = notificationService;
         _emailService = emailService;
         _holdValidator = holdValidator;
         _releaseValidator = releaseValidator;
@@ -469,6 +473,14 @@ public sealed class BookingService : IBookingService
                     _clock.UtcNow),
                 cancellationToken);
 
+            await PersistNotificationSafeAsync(
+                bookingUserId,
+                "BookingConfirmed",
+                "Đặt vé thành công",
+                $"Đơn đặt vé {bookingCode} đã được xác nhận thành công.",
+                $"/Bookings/Confirmation/{bookingId}",
+                cancellationToken);
+
             if (processSynchronously)
             {
                 // Synchronous inline path (Benchmark #3 BEFORE baseline)
@@ -550,6 +562,14 @@ public sealed class BookingService : IBookingService
                 releasedSeatIds.Select(id => new SeatStateChangedEvent(id, ShowtimeSeatStatus.Available, null, null, "BookingCancelled")).ToArray(),
                 cancellationToken);
         }
+
+        await PersistNotificationSafeAsync(
+            userId,
+            "BookingCancelled",
+            "Đơn đặt vé đã được hủy",
+            "Đơn vé của bạn đã được hủy thành công và ghế đã được mở lại.",
+            "/Bookings/MyBookings",
+            cancellationToken);
 
         return await LoadBookingDetailAsync(bookingId, cancellationToken);
     }
@@ -744,6 +764,24 @@ public sealed class BookingService : IBookingService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Realtime user notification failed for UserId={UserId}", userId);
+        }
+    }
+
+    private async Task PersistNotificationSafeAsync(
+        Guid userId,
+        string type,
+        string title,
+        string message,
+        string? linkUrl,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _notificationService.CreateAsync(userId, type, title, message, linkUrl, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to persist notification for UserId={UserId}", userId);
         }
     }
 

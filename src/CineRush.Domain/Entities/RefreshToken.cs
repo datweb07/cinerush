@@ -9,10 +9,17 @@ public class RefreshToken : BaseEntity
     public string? ReplacedByTokenHash { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? RevokedAt { get; private set; }
+    public string? DeviceInfo { get; private set; }
+    public string? IpAddress { get; private set; }
 
     private RefreshToken() { }
 
-    public RefreshToken(Guid userId, string tokenHash, DateTimeOffset expiresAt)
+    public RefreshToken(
+        Guid userId,
+        string tokenHash,
+        DateTimeOffset expiresAt,
+        string? deviceInfo = null,
+        string? ipAddress = null)
     {
         if (string.IsNullOrWhiteSpace(tokenHash))
             throw new DomainException("REFRESH_TOKEN_HASH_REQUIRED", "Refresh token hash is required.");
@@ -20,6 +27,8 @@ public class RefreshToken : BaseEntity
         UserId = userId;
         TokenHash = tokenHash;
         ExpiresAt = expiresAt;
+        DeviceInfo = string.IsNullOrWhiteSpace(deviceInfo) ? null : deviceInfo.Trim();
+        IpAddress = string.IsNullOrWhiteSpace(ipAddress) ? null : ipAddress.Trim();
     }
 
     public bool IsExpired(DateTimeOffset utcNow) => utcNow >= ExpiresAt;

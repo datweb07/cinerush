@@ -123,6 +123,8 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
 
         builder.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
         builder.Property(x => x.ReplacedByTokenHash).HasMaxLength(128);
+        builder.Property(x => x.DeviceInfo).HasMaxLength(200);
+        builder.Property(x => x.IpAddress).HasMaxLength(64);
 
         builder.HasOne<ApplicationUser>()
             .WithMany()
@@ -219,5 +221,29 @@ public sealed class OrderFoodItemConfiguration : IEntityTypeConfiguration<OrderF
 
         builder.HasIndex(x => x.BookingId)
             .HasDatabaseName("ix_order_food_items_booking_id");
+    }
+}
+
+public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notification>
+{
+    public void Configure(EntityTypeBuilder<Notification> builder)
+    {
+        builder.ToTable("notifications");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Type).HasMaxLength(40).IsRequired();
+        builder.Property(x => x.Title).HasMaxLength(180).IsRequired();
+        builder.Property(x => x.Message).HasMaxLength(1000).IsRequired();
+        builder.Property(x => x.LinkUrl).HasMaxLength(300);
+        builder.Property(x => x.IsRead).HasDefaultValue(false).IsRequired();
+
+        builder.HasOne<ApplicationUser>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt })
+            .HasDatabaseName("ix_notifications_user_read_created")
+            .IsDescending(false, false, true);
     }
 }

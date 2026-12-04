@@ -1,0 +1,71 @@
+@using CineRush.Application.Notifications
+@using CineRush.Web.Models
+@model NotificationListResponse
+@{
+    ViewData["Title"] = "Thông báo";
+}
+
+<partial name="Partials/_AccountNav" />
+
+@if (TempData["SuccessMessage"] is string okMsg)
+{
+    <div class="alert alert-success py-2 small">@okMsg</div>
+}
+
+<div class="cr-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h5 fw-bold mb-1">Trung tâm thông báo</h1>
+            <p class="small text-secondary mb-0">Bạn có <strong>@Model.UnreadCount</strong> thông báo chưa đọc.</p>
+        </div>
+        @if (Model.UnreadCount > 0)
+        {
+            <form asp-action="MarkAllRead" method="post">
+                <button type="submit" class="btn btn-outline-primary btn-sm cr-touch px-3">Đánh dấu tất cả đã đọc</button>
+            </form>
+        }
+    </div>
+
+    @if (!Model.Items.Any())
+    {
+        <partial name="Partials/_EmptyState"
+                 model='new EmptyStateViewModel("Chưa có thông báo nào", "Các thông báo về đơn đặt vé, mã QR và ưu đãi mới sẽ xuất hiện tại đây.")' />
+    }
+    else
+    {
+        <div class="list-group list-group-flush">
+            @foreach (var item in Model.Items)
+            {
+                <div class="list-group-item bg-transparent px-0 py-3 d-flex flex-wrap justify-content-between align-items-start gap-2 @(item.IsRead ? "opacity-75" : "")"
+                     style="border-color: var(--cr-border);">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            @if (!item.IsRead)
+                            {
+                                <span class="badge text-bg-danger">Mới</span>
+                            }
+                            <strong>@item.Title</strong>
+                        </div>
+                        <p class="small text-secondary mb-1">@item.Message</p>
+                        <div class="text-secondary" style="font-size: 0.75rem;">
+                            @item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        @if (!string.IsNullOrWhiteSpace(item.LinkUrl))
+                        {
+                            <a href="@item.LinkUrl" class="btn btn-outline-primary btn-sm">Xem chi tiết</a>
+                        }
+                        @if (!item.IsRead)
+                        {
+                            <form asp-action="MarkRead" method="post">
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Đã đọc</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

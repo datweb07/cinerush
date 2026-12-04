@@ -83,12 +83,18 @@ public sealed class BookingsController : Controller
 
     [HttpGet]
     [Authorize(Policy = AuthPolicies.RequireAuthenticated)]
-    public async Task<IActionResult> MyBookings(CancellationToken cancellationToken = default)
+    public async Task<IActionResult> MyBookings(CineRush.Domain.Enums.BookingStatus? status = null, CancellationToken cancellationToken = default)
     {
         if (!_currentUser.UserId.HasValue)
             return RedirectToAction("Login", "Account");
 
         var bookings = await _bookingService.GetUserBookingsAsync(_currentUser.UserId.Value, cancellationToken);
+        if (status.HasValue)
+        {
+            bookings = bookings.Where(b => b.Status == status.Value).ToArray();
+        }
+
+        ViewData["SelectedStatus"] = status;
         return View(bookings);
     }
 
