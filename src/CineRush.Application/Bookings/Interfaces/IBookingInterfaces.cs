@@ -13,6 +13,39 @@ public interface ISeatHoldStrategy
         CancellationToken cancellationToken = default);
 }
 
+public interface IFoodCatalogService
+{
+    Task<IReadOnlyCollection<FoodItemDto>> GetActiveFoodItemsAsync(CancellationToken cancellationToken = default);
+}
+
+public sealed record PaymentGatewayInitRequest(
+    Guid BookingId,
+    string BookingCode,
+    string ProviderTxId,
+    decimal Amount,
+    string PaymentMethod,
+    string ReturnUrl,
+    string ClientIp);
+
+public sealed record PaymentGatewayInitResult(
+    string GatewayName,
+    string PaymentMethod,
+    bool RequiresRedirect,
+    string? RedirectUrl);
+
+public interface IPaymentGateway
+{
+    string Name { get; }
+    bool IsConfigured { get; }
+    bool SupportsMethod(string paymentMethod);
+
+    Task<PaymentGatewayInitResult> InitializePaymentAsync(
+        PaymentGatewayInitRequest request,
+        CancellationToken cancellationToken = default);
+
+    bool VerifyReturnSignature(IReadOnlyDictionary<string, string> queryParams);
+}
+
 public interface IBookingService
 {
     Task<ShowtimeSeatMapDto> GetShowtimeSeatMapAsync(
@@ -31,6 +64,10 @@ public interface IBookingService
         Guid showtimeId,
         ReleaseSeatsRequest request,
         Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<PreviewVoucherResponse> PreviewVoucherAsync(
+        PreviewVoucherRequest request,
         CancellationToken cancellationToken = default);
 
     Task<BookingDetailDto> CreateBookingAsync(
@@ -64,6 +101,12 @@ public interface IBookingService
 
     Task<IReadOnlyCollection<BookingDetailDto>> GetUserBookingsAsync(
         Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task ResendTicketEmailAsync(
+        Guid bookingId,
+        Guid userId,
+        bool isStaffOrAdmin,
         CancellationToken cancellationToken = default);
 }
 

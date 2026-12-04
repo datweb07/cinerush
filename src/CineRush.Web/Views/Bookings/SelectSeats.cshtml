@@ -4,24 +4,50 @@
 @using CineRush.Web.Models
 @model ShowtimeSeatMapDto
 @{
-    ViewData["Title"] = $"Chọn ghế — {Model.MovieTitle}";
+    ViewData["Title"] = $"Đặt vé — {Model.MovieTitle}";
     var rows = Model.Seats.GroupBy(s => s.RowLabel).OrderBy(g => g.Key);
     var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+    var foodItems = ViewBag.FoodItems as IReadOnlyCollection<FoodItemDto> ?? Array.Empty<FoodItemDto>();
+    var vnPayEnabled = ViewBag.VnPayEnabled as bool? ?? false;
+
     var earliestMyHoldExpiry = Model.Seats
         .Where(s => s.IsHeldByCurrentUser && s.HoldExpiresAt.HasValue)
         .Select(s => s.HoldExpiresAt!.Value)
         .OrderBy(t => t)
         .FirstOrDefault();
     var initialHoldExpiresIso = earliestMyHoldExpiry == default ? string.Empty : earliestMyHoldExpiry.ToString("O");
+
     var breadcrumbs = new[]
     {
         new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
         new BreadcrumbItem(Model.MovieTitle, Url.Action("Details", "Movies", new { id = Model.MovieId })),
-        new BreadcrumbItem("Chọn ghế")
+        new BreadcrumbItem("Đặt vé")
     };
 }
 
 <partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+<!-- 4-Step Wizard Progress Bar -->
+<nav class="cr-wizard-steps mb-4" aria-label="Tiến trình đặt vé">
+    <ol class="d-flex flex-wrap list-unstyled gap-2 mb-0">
+        <li class="cr-step-pill is-active" data-step-indicator="1">
+            <span class="cr-step-num">1</span>
+            <span>Chọn ghế</span>
+        </li>
+        <li class="cr-step-pill" data-step-indicator="2">
+            <span class="cr-step-num">2</span>
+            <span>Bắp nước</span>
+        </li>
+        <li class="cr-step-pill" data-step-indicator="3">
+            <span class="cr-step-num">3</span>
+            <span>Ưu đãi</span>
+        </li>
+        <li class="cr-step-pill" data-step-indicator="4">
+            <span class="cr-step-num">4</span>
+            <span>Thanh toán</span>
+        </li>
+    </ol>
+</nav>
 
 <div id="seatSelectionApp"
      data-showtime-id="@Model.ShowtimeId"
@@ -29,145 +55,318 @@
      data-initial-hold-expires="@initialHoldExpiresIso"
      class="row g-4">
     <div class="col-lg-8">
-        <div class="cr-card p-3 p-md-4">
-            <div class="mb-3">
-                <h1 class="h4 fw-bold mb-1">@Model.MovieTitle</h1>
-                <div class="small text-secondary">
-                    @Model.CinemaName &bull; @Model.AuditoriumName &bull; @Model.StartsAt.ToLocalTime().ToString("dddd, dd/MM/yyyy · HH:mm")
+        <div id="connectionBanner" class="alert d-none py-2 small mb-3" role="status" aria-live="polite"></div>
+        <div id="seatAlert" class="alert d-none py-2 small mb-3" role="alert"></div>
+
+        <!-- STEP 1: SEAT SELECTION -->
+        <section id="wizardStep1" class="cr-card p-3 p-md-4" aria-label="Bước 1: Chọn ghế">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h1 class="h4 fw-bold mb-1">@Model.MovieTitle</h1>
+                    <div class="small text-secondary">
+                        @Model.CinemaName &bull; @Model.AuditoriumName &bull; @Model.StartsAt.ToLocalTime().ToString("dddd, dd/MM/yyyy · HH:mm")
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Thu phóng sơ đồ ghế">
+                        <button id="btnZoomOut" type="button" class="btn btn-outline-secondary cr-touch px-2" title="Thu nhỏ" aria-label="Thu nhỏ sơ đồ ghế">&minus;</button>
+                        <button id="btnZoomReset" type="button" class="btn btn-outline-secondary cr-touch px-2" title="Mặc định">100%</button>
+                        <button id="btnZoomIn" type="button" class="btn btn-outline-secondary cr-touch px-2" title="Phóng to" aria-label="Phóng to sơ đồ ghế">+</button>
+                    </div>
+                    <button id="btnShareSeatMap" type="button" class="btn btn-outline-primary btn-sm cr-touch px-3">
+                        Chia sẻ sơ đồ ghế
+                    </button>
                 </div>
             </div>
 
-            <div id="connectionBanner" class="alert d-none py-2 small mb-3" role="status" aria-live="polite"></div>
+            <!-- Best Contiguous Seats Recommender -->
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3 p-2 px-3 rounded border" style="border-color: var(--cr-border) !important; background: var(--cr-bg-subtle);">
+                <span class="small fw-semibold">Gợi ý ghế liền nhau tốt nhất:</span>
+                <label for="recommendCountSelect" class="visually-hidden">Số lượng ghế cần gợi ý</label>
+                <select id="recommendCountSelect" class="form-select form-select-sm" style="width: auto;">
+                    <option value="2" selected>2 ghế</option>
+                    <option value="1">1 ghế</option>
+                    <option value="3">3 ghế</option>
+                    <option value="4">4 ghế</option>
+                    <option value="5">5 ghế</option>
+                    <option value="6">6 ghế</option>
+                </select>
+                <button id="btnRecommendSeats" type="button" class="btn btn-outline-warning btn-sm">
+                    Chọn tự động
+                </button>
+            </div>
 
             <div class="cr-screen-arc" aria-hidden="true">Màn hình</div>
 
-            <div id="seatAlert" class="alert d-none py-2 small" role="alert"></div>
-
             <div class="cr-seat-scroll">
-                <div id="seatGrid" class="d-flex flex-column gap-2 align-items-center mb-4" role="group" aria-label="Sơ đồ ghế phòng chiếu">
-                    @foreach (var row in rows)
-                    {
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="fw-bold small text-secondary text-center" style="width: 22px;" aria-hidden="true">@row.Key</span>
-                            @foreach (var seat in row.OrderBy(s => s.ColNumber))
-                            {
-                                var btnClass = seat.EffectiveStatus switch
+                <div id="seatGridZoomTarget" class="cr-seat-zoom-target">
+                    <div id="seatGrid" class="d-flex flex-column gap-2 align-items-center mb-4" role="group" aria-label="Sơ đồ ghế phòng chiếu">
+                        @foreach (var row in rows)
+                        {
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-bold small text-secondary text-center" style="width: 22px;" aria-hidden="true">@row.Key</span>
+                                @foreach (var seat in row.OrderBy(s => s.ColNumber))
                                 {
-                                    ShowtimeSeatStatus.Sold => "btn-secondary disabled",
-                                    ShowtimeSeatStatus.Held when seat.IsHeldByCurrentUser => "btn-warning text-dark",
-                                    ShowtimeSeatStatus.Held => "btn-danger disabled",
-                                    _ when seat.SeatType == SeatType.Vip => "btn-outline-primary",
-                                    _ when seat.SeatType == SeatType.Couple => "btn-outline-danger seat-btn-couple",
-                                    _ => "btn-outline-success"
-                                };
-                                var typeVi = seat.SeatType switch
-                                {
-                                    SeatType.Vip => "VIP",
-                                    SeatType.Couple => "Đôi",
-                                    _ => "Thường"
-                                };
-                                <button type="button"
-                                        class="btn btn-sm seat-btn @btnClass"
-                                        data-seat-id="@seat.ShowtimeSeatId"
-                                        data-seat-code="@seat.SeatCode"
-                                        data-seat-type="@seat.SeatType"
-                                        data-price="@seat.Price"
-                                        data-status="@seat.EffectiveStatus"
-                                        data-held-by-me="@seat.IsHeldByCurrentUser.ToString().ToLowerInvariant()"
-                                        title="Ghế @seat.SeatCode (@typeVi) - @seat.Price.ToString("N0") đ">
-                                    @seat.SeatCode
-                                </button>
-                            }
-                        </div>
-                    }
+                                    var btnClass = seat.EffectiveStatus switch
+                                    {
+                                        ShowtimeSeatStatus.Sold => "btn-secondary disabled",
+                                        ShowtimeSeatStatus.Held when seat.IsHeldByCurrentUser => "btn-warning text-dark",
+                                        ShowtimeSeatStatus.Held => "btn-danger disabled",
+                                        _ when seat.SeatType == SeatType.Vip => "btn-outline-primary",
+                                        _ when seat.SeatType == SeatType.Couple => "btn-outline-danger seat-btn-couple",
+                                        _ => "btn-outline-success"
+                                    };
+                                    var typeVi = seat.SeatType switch
+                                    {
+                                        SeatType.Vip => "VIP",
+                                        SeatType.Couple => "Đôi",
+                                        _ => "Thường"
+                                    };
+                                    <button type="button"
+                                            class="btn btn-sm seat-btn @btnClass"
+                                            data-seat-id="@seat.ShowtimeSeatId"
+                                            data-seat-code="@seat.SeatCode"
+                                            data-row-label="@seat.RowLabel"
+                                            data-col-number="@seat.ColNumber"
+                                            data-seat-type="@seat.SeatType"
+                                            data-price="@seat.Price"
+                                            data-status="@seat.EffectiveStatus"
+                                            data-held-by-me="@seat.IsHeldByCurrentUser.ToString().ToLowerInvariant()"
+                                            title="Ghế @seat.SeatCode (@typeVi) - @seat.Price.ToString("N0") đ">
+                                        @seat.SeatCode
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </div>
                 </div>
             </div>
 
             <div class="d-flex flex-wrap justify-content-center gap-3 small text-secondary border-top pt-3" style="border-color: var(--cr-border) !important;">
-                <span><span class="badge text-bg-success">&nbsp;</span> Ghế thường</span>
-                <span><span class="badge text-bg-primary">&nbsp;</span> Ghế VIP</span>
-                <span><span class="badge text-bg-danger">&nbsp;</span> Ghế đôi / Đang giữ</span>
-                <span><span class="badge text-bg-warning text-dark">&nbsp;</span> Ghế bạn chọn</span>
-                <span><span class="badge text-bg-secondary">&nbsp;</span> Đã bán</span>
+                <span><span class="badge text-bg-success">&nbsp;</span> Thường</span>
+                <span><span class="badge text-bg-primary">★</span> VIP</span>
+                <span><span class="badge text-bg-danger">♥</span> Đôi / Đang giữ</span>
+                <span><span class="badge text-bg-warning text-dark">✓</span> Ghế bạn chọn</span>
+                <span><span class="badge text-bg-secondary">&times;</span> Đã bán</span>
             </div>
-        </div>
+        </section>
+
+        <!-- STEP 2: F&B COMBOS -->
+        <section id="wizardStep2" class="cr-card p-3 p-md-4 d-none" aria-label="Bước 2: Chọn bắp nước và combo">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="h4 fw-bold mb-1">Chọn bắp nước &amp; Combo</h2>
+                    <p class="small text-secondary mb-0">Thêm bắp nước ưu đãi để nhận nhanh tại quầy trước giờ chiếu.</p>
+                </div>
+                <button id="btnBackToStep1" type="button" class="btn btn-outline-secondary btn-sm cr-touch px-3">
+                    &larr; Đổi ghế
+                </button>
+            </div>
+
+            @if (!foodItems.Any())
+            {
+                <p class="text-secondary small">Hiện chưa có món bắp nước nào mở bán trực tuyến. Bạn có thể chuyển sang bước tiếp theo.</p>
+            }
+            else
+            {
+                <div id="foodItemsList" class="row g-3 mb-4">
+                    @foreach (var item in foodItems)
+                    {
+                        <div class="col-md-6">
+                            <div class="cr-card p-3 h-100 d-flex flex-column justify-content-between"
+                                 data-food-id="@item.Id"
+                                 data-food-name="@item.Name"
+                                 data-food-price="@item.Price">
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                        <span class="badge text-bg-secondary">@item.Category</span>
+                                        <strong style="color: var(--cr-brand);">@item.Price.ToString("N0") đ</strong>
+                                    </div>
+                                    <h3 class="h6 fw-bold mb-1">@item.Name</h3>
+                                    <p class="small text-secondary mb-0">@item.Description</p>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-end gap-2">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm cr-touch food-dec-btn"
+                                            data-food-id="@item.Id" aria-label="Giảm số lượng @item.Name">&minus;</button>
+                                    <span class="fw-bold text-center food-qty-text" data-food-qty="@item.Id" style="min-width: 28px;">0</span>
+                                    <button type="button" class="btn btn-outline-primary btn-sm cr-touch food-inc-btn"
+                                            data-food-id="@item.Id" aria-label="Tăng số lượng @item.Name">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+                <button id="btnSkipFood" type="button" class="btn btn-outline-secondary cr-touch px-4">
+                    Bỏ qua, không mua bắp nước
+                </button>
+                <button id="btnGoToStep3" type="button" class="btn btn-brand cr-touch px-4">
+                    Tiếp tục &rarr;
+                </button>
+            </div>
+        </section>
+
+        <!-- STEP 3: VOUCHER & ORDER REVIEW -->
+        <section id="wizardStep3" class="cr-card p-3 p-md-4 d-none" aria-label="Bước 3: Áp dụng ưu đãi và xác nhận đơn">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h2 class="h4 fw-bold mb-1">Ưu đãi &amp; Xác nhận đơn hàng</h2>
+                    <p class="small text-secondary mb-0">Nhập mã giảm giá (nếu có) và kiểm tra lại chi tiết vé trước khi thanh toán.</p>
+                </div>
+                <button id="btnBackToStep2" type="button" class="btn btn-outline-secondary btn-sm cr-touch px-3">
+                    &larr; Chọn lại bắp nước
+                </button>
+            </div>
+
+            <div class="mb-4">
+                <label for="voucherInput" class="form-label small fw-semibold">Mã ưu đãi / Voucher</label>
+                <div class="input-group">
+                    <input id="voucherInput" type="text" class="form-control cr-touch" placeholder="Nhập mã ưu đãi của bạn" />
+                    <button id="btnApplyVoucher" type="button" class="btn btn-outline-primary cr-touch px-4">Áp dụng</button>
+                </div>
+                <div id="voucherFeedback" class="small mt-2 d-none"></div>
+            </div>
+
+            <div class="p-3 rounded border mb-4" style="border-color: var(--cr-border) !important; background: var(--cr-bg-subtle);">
+                <div class="d-flex justify-content-between small mb-2">
+                    <span class="text-secondary">Tiền vé ghế (<span id="reviewSeatCodes">-</span>)</span>
+                    <strong id="reviewSeatSubtotal">0 đ</strong>
+                </div>
+                <div class="d-flex justify-content-between small mb-2">
+                    <span class="text-secondary">Bắp nước &amp; Combo</span>
+                    <strong id="reviewFoodSubtotal">0 đ</strong>
+                </div>
+                <div class="d-flex justify-content-between small mb-2 text-success">
+                    <span>Giảm giá ưu đãi</span>
+                    <strong id="reviewDiscount">-0 đ</strong>
+                </div>
+                <hr class="my-2" style="border-color: var(--cr-border);" />
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">Tổng thanh toán</span>
+                    <strong id="reviewFinalTotal" class="h5 mb-0" style="color: var(--cr-brand);">0 đ</strong>
+                </div>
+            </div>
+
+            <div class="d-grid d-sm-flex justify-content-sm-end">
+                <button id="btnCreateBooking" type="button" class="btn btn-brand btn-lg cr-touch px-5">
+                    Tiếp tục thanh toán &rarr;
+                </button>
+            </div>
+        </section>
+
+        <!-- STEP 4: PAYMENT -->
+        <section id="wizardStep4" class="cr-card p-3 p-md-4 d-none" aria-label="Bước 4: Thanh toán">
+            <h2 class="h4 fw-bold mb-1">Thanh toán đơn hàng</h2>
+            <p class="small text-secondary mb-3">
+                Mã đơn: <strong id="bookingCodeText" class="text-body"></strong> &bull;
+                Số tiền: <strong id="finalTotalText" style="color: var(--cr-brand);"></strong>
+            </p>
+
+            <div class="small fw-semibold mb-2">Chọn phương thức thanh toán</div>
+            <div class="d-flex flex-column gap-2 mb-4">
+                <label class="cr-pay-method">
+                    <input type="radio" name="paymentMethod" value="VietQR" class="form-check-input mt-0" checked />
+                    <span class="small">
+                        <strong class="d-block">Chuyển khoản VietQR Ngân hàng</strong>
+                        <span class="text-secondary">Quét mã QR ngân hàng, xác nhận vé tức thì</span>
+                    </span>
+                </label>
+                <label class="cr-pay-method">
+                    <input type="radio" name="paymentMethod" value="MoMo" class="form-check-input mt-0" />
+                    <span class="small">
+                        <strong class="d-block">Ví điện tử MoMo</strong>
+                        <span class="text-secondary">Thanh toán nhanh không mất phí giao dịch</span>
+                    </span>
+                </label>
+                <label class="cr-pay-method">
+                    <input type="radio" name="paymentMethod" value="ZaloPay" class="form-check-input mt-0" />
+                    <span class="small">
+                        <strong class="d-block">Ví điện tử ZaloPay</strong>
+                        <span class="text-secondary">Hỗ trợ liên kết ngân hàng nội địa</span>
+                    </span>
+                </label>
+                <label class="cr-pay-method">
+                    <input type="radio" name="paymentMethod" value="DomesticCard" class="form-check-input mt-0" />
+                    <span class="small">
+                        <strong class="d-block">Thẻ ATM nội địa / Napas</strong>
+                        <span class="text-secondary">Hỗ trợ hơn 40 ngân hàng tại Việt Nam</span>
+                    </span>
+                </label>
+                <label class="cr-pay-method">
+                    <input type="radio" name="paymentMethod" value="InternationalCard" class="form-check-input mt-0" />
+                    <span class="small">
+                        <strong class="d-block">Thẻ quốc tế Visa / Mastercard / JCB</strong>
+                        <span class="text-secondary">Bảo mật thanh toán 3D-Secure</span>
+                    </span>
+                </label>
+                @if (vnPayEnabled)
+                {
+                    <label class="cr-pay-method">
+                        <input type="radio" name="paymentMethod" value="VNPay" class="form-check-input mt-0" />
+                        <span class="small">
+                            <strong class="d-block">Cổng thanh toán VNPAY</strong>
+                            <span class="text-secondary">Chuyển hướng an toàn sang cổng VNPAY</span>
+                        </span>
+                    </label>
+                }
+            </div>
+
+            <div class="d-grid d-sm-flex justify-content-sm-end gap-2">
+                <button id="btnPayNow" type="button" class="btn btn-success btn-lg cr-touch px-5 fw-semibold">
+                    Thanh toán ngay
+                </button>
+            </div>
+        </section>
     </div>
 
+    <!-- Sticky Summary Sidebar -->
     <div class="col-lg-4">
-        <div class="cr-card p-4 sticky-top" style="top: 5.5rem;">
-            <h2 class="h5 fw-bold mb-3">Thông tin đặt vé</h2>
+        <aside class="cr-card p-4 sticky-top" style="top: 5.5rem;" aria-label="Tóm tắt đặt vé">
+            <h2 class="h5 fw-bold mb-3">Tóm tắt vé</h2>
 
             <div id="countdownBox" class="alert alert-warning py-2 small d-none" role="timer" aria-live="polite">
                 Ghế bạn chọn được giữ trong: <strong id="countdownText">08:00</strong>
             </div>
 
-            <div class="mb-3">
+            <div class="small mb-2">
+                <div class="text-secondary">Phim</div>
+                <div class="fw-semibold">@Model.MovieTitle</div>
+            </div>
+            <div class="small mb-3">
+                <div class="text-secondary">Suất chiếu</div>
+                <div>@Model.CinemaName · @Model.AuditoriumName</div>
+                <div class="text-secondary">@Model.StartsAt.ToLocalTime().ToString("dd/MM/yyyy · HH:mm")</div>
+            </div>
+
+            <hr style="border-color: var(--cr-border);" />
+
+            <div class="mb-2">
                 <div class="small text-secondary">Ghế đã chọn</div>
                 <div id="selectedSeatsText" class="fw-semibold">Chưa chọn ghế</div>
             </div>
 
-            <div class="mb-3">
-                <div class="small text-secondary">Tạm tính</div>
+            <div id="selectedFoodSummaryWrap" class="mb-2 d-none">
+                <div class="small text-secondary">Bắp nước</div>
+                <div id="selectedFoodSummary" class="small"></div>
+            </div>
+
+            <div class="mb-3 mt-3">
+                <div class="small text-secondary">Tổng cộng tạm tính</div>
                 <div id="subtotalText" class="h4 fw-bold mb-0" style="color: var(--cr-brand);">0 đ</div>
             </div>
 
-            <div class="d-grid gap-2 mb-3">
+            <div class="d-grid gap-2">
                 <button id="btnHoldSeats" type="button" class="btn btn-brand cr-touch" disabled>
                     Tiếp tục &amp; Giữ ghế (8 phút)
                 </button>
                 <button id="btnReleaseSeats" type="button" class="btn btn-outline-secondary btn-sm cr-touch d-none">
-                    Chọn lại ghế
+                    Hủy giữ ghế &amp; Chọn lại
                 </button>
             </div>
-
-            <div id="checkoutSection" class="border-top pt-3 d-none" style="border-color: var(--cr-border) !important;">
-                <div class="mb-3">
-                    <label for="voucherInput" class="form-label small mb-1">Mã ưu đãi (nếu có)</label>
-                    <input id="voucherInput" type="text" class="form-control cr-touch" placeholder="Nhập mã giảm giá" />
-                </div>
-                <div class="d-grid">
-                    <button id="btnCreateBooking" type="button" class="btn btn-outline-primary cr-touch fw-semibold">
-                        Xác nhận đơn hàng
-                    </button>
-                </div>
-            </div>
-
-            <div id="paymentSection" class="border-top pt-3 mt-3 d-none" style="border-color: var(--cr-border) !important;">
-                <div class="small text-secondary mb-1">Mã đơn hàng: <strong id="bookingCodeText" class="text-body"></strong></div>
-                <div class="small mb-3">Tổng thanh toán: <strong id="finalTotalText" style="color: var(--cr-brand);"></strong></div>
-
-                <div class="small fw-semibold mb-2">Chọn phương thức thanh toán</div>
-                <div class="d-flex flex-column gap-2 mb-3">
-                    <label class="cr-pay-method">
-                        <input type="radio" name="paymentMethod" value="qr" class="form-check-input mt-0" checked />
-                        <span class="small">
-                            <strong class="d-block">Chuyển khoản QR Ngân hàng</strong>
-                            <span class="text-secondary">Quét mã VietQR xác nhận ngay</span>
-                        </span>
-                    </label>
-                    <label class="cr-pay-method">
-                        <input type="radio" name="paymentMethod" value="wallet" class="form-check-input mt-0" />
-                        <span class="small">
-                            <strong class="d-block">Ví điện tử (MoMo / ZaloPay)</strong>
-                            <span class="text-secondary">Thanh toán nhanh không mất phí</span>
-                        </span>
-                    </label>
-                    <label class="cr-pay-method">
-                        <input type="radio" name="paymentMethod" value="card" class="form-check-input mt-0" />
-                        <span class="small">
-                            <strong class="d-block">Thẻ nội địa ATM / Quốc tế Visa, Master</strong>
-                            <span class="text-secondary">Bảo mật thanh toán 3D-Secure</span>
-                        </span>
-                    </label>
-                </div>
-
-                <div class="d-grid">
-                    <button id="btnPayNow" type="button" class="btn btn-success cr-touch fw-semibold">
-                        Thanh toán ngay
-                    </button>
-                </div>
-            </div>
-        </div>
+        </aside>
     </div>
 </div>
 

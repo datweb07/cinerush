@@ -10,6 +10,7 @@ public class Payment : BaseEntity
 
     public string Provider { get; private set; } = "MockGateway";
     public string ProviderTxId { get; private set; } = string.Empty;
+    public string PaymentMethod { get; private set; } = "VietQR";
     public PaymentStatus Status { get; private set; } = PaymentStatus.Pending;
     public decimal Amount { get; private set; }
 
@@ -18,7 +19,7 @@ public class Payment : BaseEntity
 
     private Payment() { }
 
-    public Payment(Guid bookingId, string provider, string providerTxId, decimal amount)
+    public Payment(Guid bookingId, string provider, string providerTxId, decimal amount, string paymentMethod = "VietQR")
     {
         if (string.IsNullOrWhiteSpace(provider))
             throw new DomainException("PAYMENT_PROVIDER_REQUIRED", "Payment provider is required.");
@@ -30,8 +31,21 @@ public class Payment : BaseEntity
         BookingId = bookingId;
         Provider = provider.Trim();
         ProviderTxId = providerTxId.Trim();
+        PaymentMethod = string.IsNullOrWhiteSpace(paymentMethod) ? "VietQR" : paymentMethod.Trim();
         Amount = amount;
         Status = PaymentStatus.Pending;
+    }
+
+    public void UpdatePaymentMethod(string provider, string paymentMethod, DateTimeOffset utcNow)
+    {
+        if (Status != PaymentStatus.Pending)
+            return;
+
+        if (!string.IsNullOrWhiteSpace(provider))
+            Provider = provider.Trim();
+        if (!string.IsNullOrWhiteSpace(paymentMethod))
+            PaymentMethod = paymentMethod.Trim();
+        Touch(utcNow);
     }
 
     public void MarkSucceeded(DateTimeOffset utcNow)

@@ -255,6 +255,70 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.ToTable("cinemas", (string)null);
                 });
 
+            modelBuilder.Entity("CineRush.Domain.Entities.FoodItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("category");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("image_url");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("price");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("sort_order");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_food_items");
+
+                    b.HasIndex("IsActive", "SortOrder", "Name")
+                        .HasDatabaseName("ix_food_items_active_sort_name");
+
+                    b.ToTable("food_items", (string)null);
+                });
+
             modelBuilder.Entity("CineRush.Domain.Entities.Genre", b =>
                 {
                     b.Property<int>("Id")
@@ -531,6 +595,61 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.ToTable("movie_reviews", (string)null);
                 });
 
+            modelBuilder.Entity("CineRush.Domain.Entities.OrderFoodItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("FoodItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("food_item_id");
+
+                    b.Property<string>("ItemNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("item_name_snapshot");
+
+                    b.Property<decimal>("LineTotal")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("line_total");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_food_items");
+
+                    b.HasIndex("BookingId")
+                        .HasDatabaseName("ix_order_food_items_booking_id");
+
+                    b.HasIndex("FoodItemId")
+                        .HasDatabaseName("ix_order_food_items_food_item_id");
+
+                    b.ToTable("order_food_items", (string)null);
+                });
+
             modelBuilder.Entity("CineRush.Domain.Entities.Payment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -554,6 +673,14 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("PaidAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("VietQR")
+                        .HasColumnName("payment_method");
 
                     b.Property<string>("Provider")
                         .IsRequired()
@@ -1349,6 +1476,27 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.Navigation("Movie");
                 });
 
+            modelBuilder.Entity("CineRush.Domain.Entities.OrderFoodItem", b =>
+                {
+                    b.HasOne("CineRush.Domain.Entities.Booking", "Booking")
+                        .WithMany("FoodItems")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_food_items_bookings_booking_id");
+
+                    b.HasOne("CineRush.Domain.Entities.FoodItem", "FoodItem")
+                        .WithMany()
+                        .HasForeignKey("FoodItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_food_items_food_items_food_item_id");
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("FoodItem");
+                });
+
             modelBuilder.Entity("CineRush.Domain.Entities.Payment", b =>
                 {
                     b.HasOne("CineRush.Domain.Entities.Booking", "Booking")
@@ -1532,6 +1680,8 @@ namespace CineRush.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("CineRush.Domain.Entities.Booking", b =>
                 {
+                    b.Navigation("FoodItems");
+
                     b.Navigation("Payments");
 
                     b.Navigation("ShowtimeSeats");

@@ -23,6 +23,8 @@ public class CineRushDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<ShowtimeSeat> ShowtimeSeats => Set<ShowtimeSeat>();
     public DbSet<ActiveSeatHold> ActiveSeatHolds => Set<ActiveSeatHold>();
     public DbSet<Voucher> Vouchers => Set<Voucher>();
+    public DbSet<FoodItem> FoodItems => Set<FoodItem>();
+    public DbSet<OrderFoodItem> OrderFoodItems => Set<OrderFoodItem>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Ticket> Tickets => Set<Ticket>();

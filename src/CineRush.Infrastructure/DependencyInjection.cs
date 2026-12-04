@@ -212,6 +212,7 @@ public static class DependencyInjection
         });
 
         services.Configure<BookingOptions>(configuration.GetSection(BookingOptions.SectionName));
+        services.Configure<VnPayOptions>(configuration.GetSection(VnPayOptions.SectionName));
         services.Configure<CloudinaryOptions>(configuration.GetSection(CloudinaryOptions.SectionName));
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
         services.Configure<RabbitMqOptions>(configuration.GetSection(RabbitMqOptions.SectionName));
@@ -263,6 +264,9 @@ public static class DependencyInjection
         services.AddScoped<ISeatHoldStrategy, PessimisticSeatHoldStrategy>();
         services.AddScoped<ISeatHoldStrategy, UniqueConstraintSeatHoldStrategy>();
         services.AddScoped<ISeatHoldStrategy, RedisLockSeatHoldStrategy>();
+        services.AddScoped<IFoodCatalogService, FoodCatalogService>();
+        services.AddScoped<IPaymentGateway, MockPaymentGateway>();
+        services.AddScoped<IPaymentGateway, VnPaySandboxPaymentGateway>();
         services.AddScoped<IBookingService, BookingService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITicketCheckInService, TicketCheckInService>();

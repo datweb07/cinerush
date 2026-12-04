@@ -25,6 +25,7 @@ public sealed class BookingService : IBookingService
     private readonly IBookingConfirmedPublisher _confirmedPublisher;
     private readonly IBookingPostConfirmationProcessor _postConfirmationProcessor;
     private readonly IRealtimeSeatNotifier _realtimeNotifier;
+    private readonly IEmailService _emailService;
     private readonly IValidator<HoldSeatsRequest> _holdValidator;
     private readonly IValidator<ReleaseSeatsRequest> _releaseValidator;
     private readonly IValidator<CreateBookingRequest> _createBookingValidator;
@@ -39,6 +40,7 @@ public sealed class BookingService : IBookingService
         IBookingConfirmedPublisher confirmedPublisher,
         IBookingPostConfirmationProcessor postConfirmationProcessor,
         IRealtimeSeatNotifier realtimeNotifier,
+        IEmailService emailService,
         IValidator<HoldSeatsRequest> holdValidator,
         IValidator<ReleaseSeatsRequest> releaseValidator,
         IValidator<CreateBookingRequest> createBookingValidator,
@@ -52,6 +54,7 @@ public sealed class BookingService : IBookingService
         _confirmedPublisher = confirmedPublisher;
         _postConfirmationProcessor = postConfirmationProcessor;
         _realtimeNotifier = realtimeNotifier;
+        _emailService = emailService;
         _holdValidator = holdValidator;
         _releaseValidator = releaseValidator;
         _createBookingValidator = createBookingValidator;
@@ -184,6 +187,26 @@ public sealed class BookingService : IBookingService
         }
     }
 
+    public async Task<PreviewVoucherResponse> PreviewVoucherAsync(
+        PreviewVoucherRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.VoucherCode))
+            throw new DomainException("VOUCHER_CODE_REQUIRED", "Vui lòng nhập mã ưu đãi.");
+
+        var normalizedCode = request.VoucherCode.Trim().ToUpperInvariant();
+        var voucher = await _db.Vouchers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(v => v.Code == normalizedCode, cancellationToken);
+
+        if (voucher is null)
+            throw new DomainException("VOUCHER_NOT_FOUND", $"Mã ưu đãi '{normalizedCode}' không tồn tại.");
+
+        var subtotal = Math.Max(0m, request.SubtotalAmount);
+        var discount = voucher.CalculateDiscount(subtotal, _clock.UtcNow);
+        return new PreviewVoucherResponse(normalizedCode, subtotal, discount, subtotal - discount);
+    }
+
     public async Task<BookingDetailDto> CreateBookingAsync(
         CreateBookingRequest request,
         Guid userId,
@@ -226,7 +249,34 @@ public sealed class BookingService : IBookingService
                 }
             }
 
-            var subtotal = seats.Sum(s => s.Price);
+            var seatSubtotal = seats.Sum(s => s.Price);
+            var orderFoodItems = new List<OrderFoodItem>();
+            decimal foodSubtotal = 0m;
+
+            if (request.FoodItems is { Count: > 0 })
+            {
+                var groupedFood = request.FoodItems
+                    .GroupBy(f => f.FoodItemId)
+                    .Select(g => new { FoodItemId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+                    .ToList();
+
+                var foodIds = groupedFood.Select(x => x.FoodItemId).ToArray();
+                var catalogItems = await _db.FoodItems
+                    .AsNoTracking()
+                    .Where(f => foodIds.Contains(f.Id) && f.IsActive)
+                    .ToDictionaryAsync(f => f.Id, cancellationToken);
+
+                if (catalogItems.Count != foodIds.Length)
+                    throw new DomainException("FOOD_ITEM_NOT_FOUND", "Một hoặc nhiều món bắp nước không còn phục vụ.");
+
+                foreach (var item in groupedFood)
+                {
+                    var food = catalogItems[item.FoodItemId];
+                    foodSubtotal += food.Price * item.Quantity;
+                }
+            }
+
+            var subtotal = seatSubtotal + foodSubtotal;
             decimal discount = 0m;
             Voucher? voucher = null;
 
@@ -248,6 +298,28 @@ public sealed class BookingService : IBookingService
             var booking = new Booking(bookingCode, userId, showtime.Id, subtotal, discount, expiresAt, voucher?.Id);
 
             _db.Bookings.Add(booking);
+
+            if (request.FoodItems is { Count: > 0 })
+            {
+                var groupedFood = request.FoodItems
+                    .GroupBy(f => f.FoodItemId)
+                    .Select(g => new { FoodItemId = g.Key, Quantity = g.Sum(x => x.Quantity) })
+                    .ToList();
+
+                var foodIds = groupedFood.Select(x => x.FoodItemId).ToArray();
+                var catalogItems = await _db.FoodItems
+                    .AsNoTracking()
+                    .Where(f => foodIds.Contains(f.Id) && f.IsActive)
+                    .ToDictionaryAsync(f => f.Id, cancellationToken);
+
+                foreach (var item in groupedFood)
+                {
+                    var food = catalogItems[item.FoodItemId];
+                    orderFoodItems.Add(new OrderFoodItem(booking.Id, food.Id, food.Name, food.Price, item.Quantity));
+                }
+
+                _db.OrderFoodItems.AddRange(orderFoodItems);
+            }
             foreach (var seat in seats)
             {
                 seat.AttachToBooking(booking.Id, userId, now);
@@ -292,6 +364,12 @@ public sealed class BookingService : IBookingService
             ?? throw new DomainException("PAYMENT_NOT_FOUND", "No payment record found for this booking.");
 
         var now = _clock.UtcNow;
+        if (!string.IsNullOrWhiteSpace(request.PaymentMethod))
+        {
+            latestPayment.UpdatePaymentMethod(latestPayment.Provider, request.PaymentMethod, now);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
         var statusString = request.Succeed ? "SUCCEEDED" : "FAILED";
         var signature = _signatureService.ComputeSignature(latestPayment.ProviderTxId, statusString, latestPayment.Amount, now);
 
@@ -508,6 +586,7 @@ public sealed class BookingService : IBookingService
             .Include(b => b.Showtime).ThenInclude(s => s.Movie)
             .Include(b => b.Showtime).ThenInclude(s => s.Auditorium).ThenInclude(a => a.Cinema)
             .Include(b => b.ShowtimeSeats).ThenInclude(ss => ss.Seat)
+            .Include(b => b.FoodItems)
             .Include(b => b.Payments)
             .Include(b => b.Tickets).ThenInclude(t => t.ShowtimeSeat).ThenInclude(ss => ss.Seat)
             .Where(b => b.UserId == userId)
@@ -518,6 +597,55 @@ public sealed class BookingService : IBookingService
         return bookings.Select(MapBooking).ToArray();
     }
 
+    public async Task ResendTicketEmailAsync(
+        Guid bookingId,
+        Guid userId,
+        bool isStaffOrAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var booking = await _db.Bookings
+            .AsNoTracking()
+            .Include(b => b.Showtime).ThenInclude(s => s.Movie)
+            .Include(b => b.Showtime).ThenInclude(s => s.Auditorium).ThenInclude(a => a.Cinema)
+            .Include(b => b.Tickets).ThenInclude(t => t.ShowtimeSeat).ThenInclude(ss => ss.Seat)
+            .FirstOrDefaultAsync(b => b.Id == bookingId, cancellationToken);
+
+        if (booking is null)
+            throw new DomainException("BOOKING_NOT_FOUND", "Không tìm thấy đơn đặt vé.");
+
+        if (!isStaffOrAdmin && booking.UserId != userId)
+            throw new DomainException("BOOKING_FORBIDDEN", "Bạn không có quyền gửi lại email cho đơn này.");
+
+        if (booking.Status != BookingStatus.Confirmed)
+            throw new DomainException("BOOKING_NOT_CONFIRMED", "Chỉ có thể gửi lại vé cho đơn hàng đã xác nhận.");
+
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == booking.UserId, cancellationToken);
+        if (user is null || string.IsNullOrWhiteSpace(user.Email))
+            throw new DomainException("USER_EMAIL_MISSING", "Không tìm thấy địa chỉ email nhận vé.");
+
+        var seatCodes = booking.Tickets
+            .Select(t => t.ShowtimeSeat?.Seat?.SeatCode ?? string.Empty)
+            .Where(c => !string.IsNullOrEmpty(c))
+            .OrderBy(c => c)
+            .ToArray();
+
+        var ticketCodes = booking.Tickets.Select(t => t.TicketCode).ToArray();
+
+        await _emailService.SendBookingConfirmationAsync(
+            new BookingConfirmationEmail(
+                user.Email,
+                user.FullName,
+                booking.BookingCode,
+                booking.Showtime.Movie.Title,
+                booking.Showtime.Auditorium.Cinema.Name,
+                booking.Showtime.Auditorium.Name,
+                booking.Showtime.StartsAt,
+                booking.TotalAmount,
+                seatCodes,
+                ticketCodes),
+            cancellationToken);
+    }
+
     private async Task<BookingDetailDto> LoadBookingDetailAsync(Guid bookingId, CancellationToken cancellationToken)
     {
         var booking = await _db.Bookings
@@ -525,6 +653,7 @@ public sealed class BookingService : IBookingService
             .Include(b => b.Showtime).ThenInclude(s => s.Movie)
             .Include(b => b.Showtime).ThenInclude(s => s.Auditorium).ThenInclude(a => a.Cinema)
             .Include(b => b.ShowtimeSeats).ThenInclude(ss => ss.Seat)
+            .Include(b => b.FoodItems)
             .Include(b => b.Payments)
             .Include(b => b.Tickets).ThenInclude(t => t.ShowtimeSeat).ThenInclude(ss => ss.Seat)
             .FirstOrDefaultAsync(b => b.Id == bookingId, cancellationToken);
@@ -540,7 +669,7 @@ public sealed class BookingService : IBookingService
         var latestPayment = booking.Payments
             .OrderByDescending(p => p.CreatedAt)
             .Select(p => new BookingPaymentDto(
-                p.Id, p.Provider, p.ProviderTxId, p.Status, p.Amount, p.PaidAt, p.RefundedAt))
+                p.Id, p.Provider, p.ProviderTxId, p.Status, p.Amount, p.PaidAt, p.RefundedAt, p.PaymentMethod))
             .FirstOrDefault();
 
         var seatCodes = booking.ShowtimeSeats
@@ -556,6 +685,15 @@ public sealed class BookingService : IBookingService
                 t.ShowtimeSeat?.Seat?.SeatCode ?? string.Empty,
                 t.Status,
                 t.QrImageUrl))
+            .ToArray();
+
+        var foodItems = booking.FoodItems
+            .Select(f => new BookingFoodItemDto(
+                f.FoodItemId,
+                f.ItemNameSnapshot,
+                f.UnitPrice,
+                f.Quantity,
+                f.LineTotal))
             .ToArray();
 
         return new BookingDetailDto(
@@ -575,7 +713,8 @@ public sealed class BookingService : IBookingService
             booking.CancelledAt,
             seatCodes,
             latestPayment,
-            tickets);
+            tickets,
+            foodItems);
     }
 
     private async Task NotifySeatsSafeAsync(

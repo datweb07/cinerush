@@ -35,5 +35,13 @@ public sealed class CreateBookingRequestValidator : AbstractValidator<CreateBook
 
         RuleFor(x => x.VoucherCode)
             .MaximumLength(50).When(x => !string.IsNullOrWhiteSpace(x.VoucherCode));
+
+        RuleForEach(x => x.FoodItems)
+            .ChildRules(item =>
+            {
+                item.RuleFor(f => f.FoodItemId).NotEmpty();
+                item.RuleFor(f => f.Quantity).InclusiveBetween(1, 20);
+            })
+            .When(x => x.FoodItems is not null);
     }
 }

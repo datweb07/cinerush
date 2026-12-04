@@ -47,14 +47,57 @@ public sealed record HoldSeatsResponse(
 public sealed record ReleaseSeatsRequest(
     IReadOnlyCollection<Guid> ShowtimeSeatIds);
 
+public sealed record FoodItemDto(
+    Guid Id,
+    string Name,
+    string Description,
+    string Category,
+    decimal Price,
+    string? ImageUrl);
+
+public sealed record BookingFoodItemRequest(
+    Guid FoodItemId,
+    int Quantity);
+
+public sealed record BookingFoodItemDto(
+    Guid FoodItemId,
+    string Name,
+    decimal UnitPrice,
+    int Quantity,
+    decimal LineTotal);
+
 public sealed record CreateBookingRequest(
     Guid ShowtimeId,
     IReadOnlyCollection<Guid> ShowtimeSeatIds,
-    string? VoucherCode);
+    string? VoucherCode,
+    IReadOnlyCollection<BookingFoodItemRequest>? FoodItems = null);
+
+public sealed record PreviewVoucherRequest(
+    string VoucherCode,
+    decimal SubtotalAmount);
+
+public sealed record PreviewVoucherResponse(
+    string VoucherCode,
+    decimal SubtotalAmount,
+    decimal DiscountAmount,
+    decimal FinalAmount);
 
 public sealed record CompleteMockPaymentRequest(
     Guid BookingId,
-    bool Succeed = true);
+    bool Succeed = true,
+    string? PaymentMethod = null);
+
+public sealed record CheckoutPaymentRequest(
+    Guid BookingId,
+    string PaymentMethod = "VietQR");
+
+public sealed record CheckoutPaymentResponse(
+    Guid BookingId,
+    string BookingCode,
+    string PaymentMethod,
+    bool RequiresRedirect,
+    string? RedirectUrl,
+    BookingDetailDto? Booking);
 
 public sealed record MockPaymentWebhookRequest(
     string ProviderTxId,
@@ -76,7 +119,8 @@ public sealed record BookingPaymentDto(
     PaymentStatus Status,
     decimal Amount,
     DateTimeOffset? PaidAt,
-    DateTimeOffset? RefundedAt);
+    DateTimeOffset? RefundedAt,
+    string PaymentMethod = "VietQR");
 
 public sealed record BookingDetailDto(
     Guid Id,
@@ -95,4 +139,5 @@ public sealed record BookingDetailDto(
     DateTimeOffset? CancelledAt,
     IReadOnlyCollection<string> SeatCodes,
     BookingPaymentDto? LatestPayment,
-    IReadOnlyCollection<BookingTicketDto> Tickets);
+    IReadOnlyCollection<BookingTicketDto> Tickets,
+    IReadOnlyCollection<BookingFoodItemDto>? FoodItems = null);

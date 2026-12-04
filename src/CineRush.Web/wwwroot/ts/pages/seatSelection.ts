@@ -1,52 +1,163 @@
-import { completePayment, createBooking, holdSeats, releaseSeats } from "../api/bookingApi";
+import {
+  checkoutPayment,
+  createBooking,
+  holdSeats,
+  previewVoucher,
+  releaseSeats,
+} from "../api/bookingApi";
 import { getFriendlyErrorMessage } from "../api/httpClient";
+import { showToast } from "../components/toast";
 import { SeatHubClient, type ConnectionStateLabel } from "../realtime/seatHubClient";
-import type { SeatStateChange } from "../types/seatMap";
+import type { BookingFoodItemRequest, SeatStateChange } from "../types/seatMap";
 import { formatVnd } from "../utils/format";
 
-function initSeatSelection(): void {
+interface PersistedWizardState {
+  step: number;
+  foodQty: Record<string, number>;
+  voucherCode: string;
+  discountAmount: number;
+  bookingId: string | null;
+  bookingCode: string | null;
+  finalTotal: number | null;
+  checkoutIdempotencyKey: string | null;
+}
+
+function initBookingWizard(): void {
   const root = document.getElementById("seatSelectionApp");
   if (!root) return;
 
   const showtimeId = root.dataset.showtimeId ?? "";
   const currentUserId = (root.dataset.currentUserId ?? "").toLowerCase();
   const initialHoldExpires = root.dataset.initialHoldExpires ?? "";
+  const storageKey = `cinerush_wizard_${showtimeId}`;
 
   const selectedIds = new Set<string>();
   const heldIds = new Set<string>();
+  const foodQty = new Map<string, number>();
+
+  let currentStep = 1;
   let holdExpiresAtMs: number | null = null;
   let countdownTimer: number | null = null;
   let currentBookingId: string | null = null;
+  let currentBookingCode: string | null = null;
+  let currentFinalTotal: number | null = null;
+  let appliedVoucherCode = "";
+  let appliedDiscountAmount = 0;
   let checkoutIdempotencyKey: string | null = null;
+  let zoomLevel = 1;
 
   const seatButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".seat-btn"));
   const seatById = new Map<string, HTMLButtonElement>(
     seatButtons.map((btn) => [btn.dataset.seatId ?? "", btn])
   );
+  const foodCards = Array.from(document.querySelectorAll<HTMLElement>("[data-food-id]"));
+  const foodMeta = new Map<string, { name: string; price: number }>();
+  for (const card of foodCards) {
+    const id = card.dataset.foodId ?? "";
+    if (!id || !card.dataset.foodName) continue;
+    foodMeta.set(id, {
+      name: card.dataset.foodName,
+      price: Number(card.dataset.foodPrice ?? 0),
+    });
+  }
+
+  const stepSections = [
+    document.getElementById("wizardStep1") as HTMLElement,
+    document.getElementById("wizardStep2") as HTMLElement,
+    document.getElementById("wizardStep3") as HTMLElement,
+    document.getElementById("wizardStep4") as HTMLElement,
+  ];
+  const stepIndicators = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-step-indicator]")
+  );
 
   const alertBox = document.getElementById("seatAlert") as HTMLDivElement;
+  const connectionBanner = document.getElementById("connectionBanner") as HTMLDivElement | null;
   const selectedText = document.getElementById("selectedSeatsText") as HTMLDivElement;
+  const selectedFoodSummaryWrap = document.getElementById(
+    "selectedFoodSummaryWrap"
+  ) as HTMLDivElement;
+  const selectedFoodSummary = document.getElementById("selectedFoodSummary") as HTMLDivElement;
   const subtotalText = document.getElementById("subtotalText") as HTMLDivElement;
   const btnHold = document.getElementById("btnHoldSeats") as HTMLButtonElement;
   const btnRelease = document.getElementById("btnReleaseSeats") as HTMLButtonElement;
-  const checkoutSection = document.getElementById("checkoutSection") as HTMLDivElement;
-  const paymentSection = document.getElementById("paymentSection") as HTMLDivElement;
   const countdownBox = document.getElementById("countdownBox") as HTMLDivElement;
   const countdownText = document.getElementById("countdownText") as HTMLElement;
-  const connectionBanner = document.getElementById("connectionBanner") as HTMLDivElement | null;
+
+  const zoomTarget = document.getElementById("seatGridZoomTarget") as HTMLElement | null;
+  const btnZoomIn = document.getElementById("btnZoomIn") as HTMLButtonElement | null;
+  const btnZoomOut = document.getElementById("btnZoomOut") as HTMLButtonElement | null;
+  const btnZoomReset = document.getElementById("btnZoomReset") as HTMLButtonElement | null;
+  const btnShareSeatMap = document.getElementById("btnShareSeatMap") as HTMLButtonElement | null;
+  const recommendCountSelect = document.getElementById(
+    "recommendCountSelect"
+  ) as HTMLSelectElement | null;
+  const btnRecommendSeats = document.getElementById(
+    "btnRecommendSeats"
+  ) as HTMLButtonElement | null;
+
+  const btnBackToStep1 = document.getElementById("btnBackToStep1") as HTMLButtonElement;
+  const btnSkipFood = document.getElementById("btnSkipFood") as HTMLButtonElement;
+  const btnGoToStep3 = document.getElementById("btnGoToStep3") as HTMLButtonElement;
+  const btnBackToStep2 = document.getElementById("btnBackToStep2") as HTMLButtonElement;
+
   const voucherInput = document.getElementById("voucherInput") as HTMLInputElement;
+  const btnApplyVoucher = document.getElementById("btnApplyVoucher") as HTMLButtonElement;
+  const voucherFeedback = document.getElementById("voucherFeedback") as HTMLDivElement;
+  const reviewSeatCodes = document.getElementById("reviewSeatCodes") as HTMLElement;
+  const reviewSeatSubtotal = document.getElementById("reviewSeatSubtotal") as HTMLElement;
+  const reviewFoodSubtotal = document.getElementById("reviewFoodSubtotal") as HTMLElement;
+  const reviewDiscount = document.getElementById("reviewDiscount") as HTMLElement;
+  const reviewFinalTotal = document.getElementById("reviewFinalTotal") as HTMLElement;
+
+  const btnCreateBooking = document.getElementById("btnCreateBooking") as HTMLButtonElement;
   const bookingCodeText = document.getElementById("bookingCodeText") as HTMLElement;
   const finalTotalText = document.getElementById("finalTotalText") as HTMLElement;
-  const btnCreateBooking = document.getElementById("btnCreateBooking") as HTMLButtonElement;
   const btnPayNow = document.getElementById("btnPayNow") as HTMLButtonElement;
 
+  function saveWizardState(): void {
+    try {
+      const state: PersistedWizardState = {
+        step: currentStep,
+        foodQty: Object.fromEntries(foodQty.entries()),
+        voucherCode: appliedVoucherCode,
+        discountAmount: appliedDiscountAmount,
+        bookingId: currentBookingId,
+        bookingCode: currentBookingCode,
+        finalTotal: currentFinalTotal,
+        checkoutIdempotencyKey,
+      };
+      window.sessionStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  function clearWizardState(): void {
+    try {
+      window.sessionStorage.removeItem(storageKey);
+    } catch {
+      // Ignore
+    }
+  }
+
+  function loadWizardState(): PersistedWizardState | null {
+    try {
+      const raw = window.sessionStorage.getItem(storageKey);
+      if (!raw) return null;
+      return JSON.parse(raw) as PersistedWizardState;
+    } catch {
+      return null;
+    }
+  }
+
   function showAlert(type: "success" | "danger" | "warning" | "info", message: string): void {
-    alertBox.className = `alert alert-${type} py-2 small`;
+    alertBox.className = `alert alert-${type} py-2 small mb-3`;
     alertBox.textContent = message;
   }
 
   function hideAlert(): void {
-    alertBox.className = "alert d-none py-2 small";
+    alertBox.className = "alert d-none py-2 small mb-3";
   }
 
   function setConnectionState(state: ConnectionStateLabel): void {
@@ -61,6 +172,37 @@ function initSeatSelection(): void {
       connectionBanner.textContent =
         "Mất kết nối cập nhật trực tiếp. Tải lại trang để xem trạng thái ghế mới nhất.";
     }
+  }
+
+  function setStep(step: number): void {
+    currentStep = Math.min(4, Math.max(1, step));
+    stepSections.forEach((sec, idx) => {
+      sec.classList.toggle("d-none", idx + 1 !== currentStep);
+    });
+    stepIndicators.forEach((el) => {
+      const num = Number(el.dataset.stepIndicator ?? 1);
+      el.classList.toggle("is-active", num === currentStep);
+      el.classList.toggle("is-done", num < currentStep);
+    });
+    btnHold.classList.toggle("d-none", currentStep > 1);
+    updateSummary();
+    saveWizardState();
+  }
+
+  function computeSeatSubtotal(): number {
+    return seatButtons
+      .filter((b) => selectedIds.has(b.dataset.seatId ?? ""))
+      .reduce((sum, b) => sum + Number(b.dataset.price ?? 0), 0);
+  }
+
+  function computeFoodSubtotal(): number {
+    let total = 0;
+    for (const [id, qty] of foodQty.entries()) {
+      if (qty <= 0) continue;
+      const meta = foodMeta.get(id);
+      if (meta) total += meta.price * qty;
+    }
+    return total;
   }
 
   function applySeatVisual(btn: HTMLButtonElement): void {
@@ -127,17 +269,45 @@ function initSeatSelection(): void {
 
   function updateSummary(): void {
     const chosen = seatButtons.filter((b) => selectedIds.has(b.dataset.seatId ?? ""));
-    selectedText.textContent = chosen.length
-      ? chosen.map((b) => b.dataset.seatCode ?? "").join(", ")
-      : "Chưa chọn ghế";
+    const codes = chosen.map((b) => b.dataset.seatCode ?? "").join(", ");
+    selectedText.textContent = chosen.length ? codes : "Chưa chọn ghế";
 
-    const total = chosen.reduce((sum, b) => sum + Number(b.dataset.price ?? 0), 0);
-    subtotalText.textContent = formatVnd(total);
+    const seatSub = computeSeatSubtotal();
+    const foodSub = computeFoodSubtotal();
+    const gross = seatSub + foodSub;
+    const discount = Math.min(appliedDiscountAmount, gross);
+    const finalTotal = Math.max(0, gross - discount);
 
+    const foodSummaryLines: string[] = [];
+    for (const [id, qty] of foodQty.entries()) {
+      if (qty <= 0) continue;
+      const meta = foodMeta.get(id);
+      if (meta) foodSummaryLines.push(`${meta.name} × ${qty}`);
+    }
+    selectedFoodSummaryWrap.classList.toggle("d-none", foodSummaryLines.length === 0);
+    selectedFoodSummary.textContent = foodSummaryLines.join(", ");
+
+    subtotalText.textContent = formatVnd(finalTotal);
     btnHold.disabled = selectedIds.size === 0;
-    const hasHeld = heldIds.size > 0;
-    btnRelease.classList.toggle("d-none", !hasHeld);
-    checkoutSection.classList.toggle("d-none", !hasHeld);
+    btnRelease.classList.toggle("d-none", heldIds.size === 0);
+
+    reviewSeatCodes.textContent = codes || "-";
+    reviewSeatSubtotal.textContent = formatVnd(seatSub);
+    reviewFoodSubtotal.textContent = formatVnd(foodSub);
+    reviewDiscount.textContent = `-${formatVnd(discount)}`;
+    reviewFinalTotal.textContent = formatVnd(finalTotal);
+
+    if (currentBookingCode) {
+      bookingCodeText.textContent = currentBookingCode;
+    }
+    if (currentFinalTotal !== null) {
+      finalTotalText.textContent = formatVnd(currentFinalTotal);
+    }
+
+    document.querySelectorAll<HTMLElement>("[data-food-qty]").forEach((el) => {
+      const id = el.dataset.foodQty ?? "";
+      el.textContent = String(foodQty.get(id) ?? 0);
+    });
   }
 
   function stopCountdown(): void {
@@ -182,9 +352,11 @@ function initSeatSelection(): void {
           }
         });
         heldIds.clear();
-        paymentSection.classList.add("d-none");
         currentBookingId = null;
-        updateSummary();
+        currentBookingCode = null;
+        currentFinalTotal = null;
+        clearWizardState();
+        setStep(1);
         showAlert("warning", "Thời gian giữ ghế đã hết. Vui lòng chọn lại ghế của bạn.");
       }
     };
@@ -235,15 +407,145 @@ function initSeatSelection(): void {
 
     if (heldIds.size === 0) {
       stopCountdown();
+      if (currentStep > 1) {
+        setStep(1);
+      }
     }
 
     if (anyMySeatLost) {
-      showAlert("info", "Sơ đồ ghế vừa cập nhật — một ghế bạn đang chọn đã có khách khác đặt.");
+      showAlert("info", "Sơ đồ ghế vừa cập nhật — một ghế bạn chọn đã có khách khác đặt.");
     }
 
     updateSummary();
   }
 
+  // Recommend best contiguous seats (center rows & center columns)
+  function recommendContiguousSeats(count: number): void {
+    const byRow = new Map<string, HTMLButtonElement[]>();
+    for (const btn of seatButtons) {
+      const row = btn.dataset.rowLabel ?? "";
+      const list = byRow.get(row) ?? [];
+      list.push(btn);
+      byRow.set(row, list);
+    }
+
+    const rowKeys = Array.from(byRow.keys()).sort();
+    const idealRowIndex = Math.floor(rowKeys.length * 0.6);
+
+    let bestScore = Number.POSITIVE_INFINITY;
+    let bestBlock: HTMLButtonElement[] = [];
+
+    rowKeys.forEach((rowKey, rowIdx) => {
+      const rowSeats = (byRow.get(rowKey) ?? []).sort(
+        (a, b) => Number(a.dataset.colNumber ?? 0) - Number(b.dataset.colNumber ?? 0)
+      );
+      const centerCol = (rowSeats.length + 1) / 2;
+
+      for (let i = 0; i <= rowSeats.length - count; i++) {
+        const block = rowSeats.slice(i, i + count);
+        const allFree = block.every((b) => {
+          const st = b.dataset.status ?? "Available";
+          const mine = b.dataset.heldByMe === "true";
+          return st === "Available" || mine;
+        });
+        if (!allFree) continue;
+
+        const blockCols = block.map((b) => Number(b.dataset.colNumber ?? 0));
+        let contiguous = true;
+        for (let k = 1; k < blockCols.length; k++) {
+          if (blockCols[k] !== blockCols[k - 1] + 1) {
+            contiguous = false;
+            break;
+          }
+        }
+        if (!contiguous) continue;
+
+        const avgCol = (blockCols[0] + blockCols[blockCols.length - 1]) / 2;
+        const score = Math.abs(rowIdx - idealRowIndex) * 2.5 + Math.abs(avgCol - centerCol);
+        if (score < bestScore) {
+          bestScore = score;
+          bestBlock = block;
+        }
+      }
+    });
+
+    if (bestBlock.length === 0) {
+      showAlert(
+        "warning",
+        `Không tìm thấy ${count} ghế liền nhau còn trống. Vui lòng chọn thủ công.`
+      );
+      return;
+    }
+
+    selectedIds.clear();
+    for (const b of seatButtons) {
+      if (b.dataset.heldByMe === "true") {
+        selectedIds.add(b.dataset.seatId ?? "");
+      }
+    }
+    for (const b of bestBlock) {
+      selectedIds.add(b.dataset.seatId ?? "");
+    }
+    seatButtons.forEach(applySeatVisual);
+    updateSummary();
+    showToast(
+      "Đã gợi ý ghế đẹp",
+      `Đề xuất ${bestBlock.map((b) => b.dataset.seatCode).join(", ")} ở khu vực trung tâm.`,
+      "success"
+    );
+  }
+
+  // Zoom controls
+  function applyZoom(): void {
+    if (!zoomTarget) return;
+    zoomTarget.style.transform = `scale(${zoomLevel})`;
+    if (btnZoomReset) {
+      btnZoomReset.textContent = `${Math.round(zoomLevel * 100)}%`;
+    }
+  }
+
+  btnZoomIn?.addEventListener("click", () => {
+    zoomLevel = Math.min(1.4, Number((zoomLevel + 0.15).toFixed(2)));
+    applyZoom();
+  });
+  btnZoomOut?.addEventListener("click", () => {
+    zoomLevel = Math.max(0.7, Number((zoomLevel - 0.15).toFixed(2)));
+    applyZoom();
+  });
+  btnZoomReset?.addEventListener("click", () => {
+    zoomLevel = 1;
+    applyZoom();
+  });
+
+  btnRecommendSeats?.addEventListener("click", () => {
+    hideAlert();
+    const count = Number(recommendCountSelect?.value ?? 2);
+    recommendContiguousSeats(Math.min(8, Math.max(1, count)));
+  });
+
+  btnShareSeatMap?.addEventListener("click", async () => {
+    const chosenCodes = seatButtons
+      .filter((b) => selectedIds.has(b.dataset.seatId ?? ""))
+      .map((b) => b.dataset.seatCode ?? "")
+      .filter(Boolean);
+    const url = new URL("/Bookings/ShareSeatMap", window.location.origin);
+    url.searchParams.set("showtimeId", showtimeId);
+    if (chosenCodes.length > 0) {
+      url.searchParams.set("seats", chosenCodes.join(","));
+    }
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      showToast(
+        "Đã sao chép liên kết",
+        "Gửi link này cho bạn bè để cùng xem sơ đồ ghế nhé!",
+        "success"
+      );
+    } catch {
+      showAlert("info", `Link chia sẻ: ${url.toString()}`);
+    }
+  });
+
+  // Hydrate initial seats held by current user + restore persisted wizard state
   for (const btn of seatButtons) {
     if (btn.dataset.heldByMe === "true") {
       const id = btn.dataset.seatId ?? "";
@@ -256,6 +558,25 @@ function initSeatSelection(): void {
     startCountdown(initialHoldExpires);
   }
 
+  const saved = loadWizardState();
+  if (saved && heldIds.size > 0) {
+    for (const [id, qty] of Object.entries(saved.foodQty ?? {})) {
+      if (qty > 0) foodQty.set(id, qty);
+    }
+    appliedVoucherCode = saved.voucherCode ?? "";
+    appliedDiscountAmount = saved.discountAmount ?? 0;
+    voucherInput.value = appliedVoucherCode;
+    currentBookingId = saved.bookingId;
+    currentBookingCode = saved.bookingCode;
+    currentFinalTotal = saved.finalTotal;
+    checkoutIdempotencyKey = saved.checkoutIdempotencyKey;
+    const restoredStep = saved.step === 4 && !currentBookingId ? 3 : saved.step;
+    setStep(restoredStep);
+  } else {
+    setStep(1);
+  }
+
+  // Seat clicks
   for (const btn of seatButtons) {
     btn.addEventListener("click", () => {
       if (btn.disabled) return;
@@ -276,6 +597,34 @@ function initSeatSelection(): void {
     });
   }
 
+  // Food stepper buttons
+  document.querySelectorAll<HTMLButtonElement>(".food-inc-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.foodId ?? "";
+      const next = Math.min(20, (foodQty.get(id) ?? 0) + 1);
+      foodQty.set(id, next);
+      appliedDiscountAmount = 0;
+      updateSummary();
+      saveWizardState();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>(".food-dec-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.foodId ?? "";
+      const next = Math.max(0, (foodQty.get(id) ?? 0) - 1);
+      if (next === 0) {
+        foodQty.delete(id);
+      } else {
+        foodQty.set(id, next);
+      }
+      appliedDiscountAmount = 0;
+      updateSummary();
+      saveWizardState();
+    });
+  });
+
+  // Step 1 -> Hold Seats -> Step 2
   btnHold.addEventListener("click", async () => {
     hideAlert();
     btnHold.disabled = true;
@@ -301,20 +650,22 @@ function initSeatSelection(): void {
     }
     checkoutIdempotencyKey = crypto.randomUUID();
     startCountdown(res.data.holdExpiresAt);
-    showAlert(
-      "success",
-      `Đã giữ ${res.data.showtimeSeatIds.length} ghế cho bạn trong 8 phút. Vui lòng hoàn tất thanh toán.`
+    showToast(
+      "Đã giữ ghế thành công",
+      `Ghế của bạn được giữ trong 8 phút. Tiếp tục chọn bắp nước hoặc thanh toán.`,
+      "success"
     );
-    updateSummary();
+    setStep(2);
   });
 
+  // Release seats -> back to Step 1
   btnRelease.addEventListener("click", async () => {
     if (heldIds.size === 0) return;
     hideAlert();
     const ids = Array.from(heldIds);
     const res = await releaseSeats(showtimeId, ids);
     if (!res.ok) {
-      showAlert("danger", getFriendlyErrorMessage(res.error, "Không thể bỏ giữ ghế."));
+      showAlert("danger", getFriendlyErrorMessage(res.error, "Không thể hủy giữ ghế."));
       return;
     }
 
@@ -329,54 +680,114 @@ function initSeatSelection(): void {
       }
     }
     stopCountdown();
-    paymentSection.classList.add("d-none");
     currentBookingId = null;
-    showAlert("info", "Đã hủy giữ ghế. Bạn có thể chọn ghế khác.");
-    updateSummary();
+    currentBookingCode = null;
+    currentFinalTotal = null;
+    appliedVoucherCode = "";
+    appliedDiscountAmount = 0;
+    foodQty.clear();
+    clearWizardState();
+    setStep(1);
+    showAlert("info", "Đã hủy giữ ghế. Bạn có thể chọn lại ghế khác.");
   });
 
+  btnBackToStep1.addEventListener("click", () => setStep(1));
+  btnSkipFood.addEventListener("click", () => {
+    foodQty.clear();
+    setStep(3);
+  });
+  btnGoToStep3.addEventListener("click", () => setStep(3));
+  btnBackToStep2.addEventListener("click", () => setStep(2));
+
+  // Step 3: Live Voucher Preview
+  btnApplyVoucher.addEventListener("click", async () => {
+    const code = voucherInput.value.trim();
+    if (!code) {
+      appliedVoucherCode = "";
+      appliedDiscountAmount = 0;
+      voucherFeedback.className = "small mt-2 d-none";
+      updateSummary();
+      saveWizardState();
+      return;
+    }
+
+    btnApplyVoucher.disabled = true;
+    const subtotal = computeSeatSubtotal() + computeFoodSubtotal();
+    const res = await previewVoucher(code, subtotal);
+    btnApplyVoucher.disabled = false;
+
+    if (!res.ok || !res.data) {
+      appliedVoucherCode = "";
+      appliedDiscountAmount = 0;
+      voucherFeedback.className = "small mt-2 text-danger";
+      voucherFeedback.textContent = getFriendlyErrorMessage(res.error, "Mã ưu đãi không hợp lệ.");
+      updateSummary();
+      saveWizardState();
+      return;
+    }
+
+    appliedVoucherCode = res.data.voucherCode;
+    appliedDiscountAmount = Number(res.data.discountAmount);
+    voucherFeedback.className = "small mt-2 text-success";
+    voucherFeedback.textContent = `Áp dụng thành công mã ${res.data.voucherCode}: giảm ${formatVnd(appliedDiscountAmount)}!`;
+    updateSummary();
+    saveWizardState();
+  });
+
+  // Step 3 -> Create Booking -> Step 4
   btnCreateBooking.addEventListener("click", async () => {
     hideAlert();
     if (!checkoutIdempotencyKey) {
       checkoutIdempotencyKey = crypto.randomUUID();
     }
-    const voucher = voucherInput.value.trim() || null;
+
+    const foodPayload: BookingFoodItemRequest[] = [];
+    for (const [foodItemId, quantity] of foodQty.entries()) {
+      if (quantity > 0) foodPayload.push({ foodItemId, quantity });
+    }
+
+    const voucherToUse = appliedVoucherCode || voucherInput.value.trim() || null;
 
     btnCreateBooking.disabled = true;
     const res = await createBooking(
       showtimeId,
       Array.from(heldIds),
-      voucher,
+      voucherToUse,
+      foodPayload,
       checkoutIdempotencyKey
     );
     btnCreateBooking.disabled = false;
 
     if (!res.ok || !res.data) {
-      showAlert("danger", getFriendlyErrorMessage(res.error, "Không thể xác nhận đơn đặt vé."));
+      showAlert("danger", getFriendlyErrorMessage(res.error, "Không thể tạo đơn đặt vé."));
       return;
     }
 
     currentBookingId = res.data.id;
-    bookingCodeText.textContent = res.data.bookingCode;
-    const discountNote =
-      Number(res.data.discountAmount) > 0
-        ? ` (Đã giảm ${formatVnd(Number(res.data.discountAmount))})`
-        : "";
-    finalTotalText.textContent = `${formatVnd(Number(res.data.totalAmount))}${discountNote}`;
-    paymentSection.classList.remove("d-none");
-    showAlert(
-      "info",
-      `Đã tạo đơn ${res.data.bookingCode}. Vui lòng chọn phương thức thanh toán bên dưới.`
-    );
+    currentBookingCode = res.data.bookingCode;
+    currentFinalTotal = Number(res.data.totalAmount);
+    appliedDiscountAmount = Number(res.data.discountAmount);
+    setStep(4);
   });
 
+  // Step 4 -> Pay via IPaymentGateway
   btnPayNow.addEventListener("click", async () => {
     if (!currentBookingId) return;
     hideAlert();
+
+    const selectedMethod =
+      document.querySelector<HTMLInputElement>('input[name="paymentMethod"]:checked')?.value ??
+      "VietQR";
+
     btnPayNow.disabled = true;
     btnPayNow.textContent = "Đang xử lý thanh toán...";
 
-    const res = await completePayment(currentBookingId, `pay-${currentBookingId}`);
+    const res = await checkoutPayment(
+      currentBookingId,
+      selectedMethod,
+      `pay-${currentBookingId}-${selectedMethod}`
+    );
+
     if (!res.ok || !res.data) {
       btnPayNow.disabled = false;
       btnPayNow.textContent = "Thanh toán ngay";
@@ -387,14 +798,16 @@ function initSeatSelection(): void {
       return;
     }
 
+    clearWizardState();
     stopCountdown();
-    showAlert(
-      "success",
-      `Đặt vé thành công! Mã đơn ${res.data.bookingCode}. Đang chuyển tới Vé của tôi...`
-    );
-    window.setTimeout(() => {
-      window.location.href = "/Bookings/MyBookings";
-    }, 1000);
+
+    if (res.data.requiresRedirect && res.data.redirectUrl) {
+      window.location.href = res.data.redirectUrl;
+      return;
+    }
+
+    showToast("Đặt vé thành công!", `Mã đơn ${res.data.bookingCode} đã được xác nhận.`, "success");
+    window.location.href = `/Bookings/Confirmation/${encodeURIComponent(res.data.bookingId)}`;
   });
 
   const hubClient = new SeatHubClient(
@@ -415,4 +828,4 @@ function initSeatSelection(): void {
   updateSummary();
 }
 
-document.addEventListener("DOMContentLoaded", initSeatSelection);
+document.addEventListener("DOMContentLoaded", initBookingWizard);

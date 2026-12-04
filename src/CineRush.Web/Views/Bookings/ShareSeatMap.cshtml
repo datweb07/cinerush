@@ -1,0 +1,81 @@
+@using CineRush.Application.Bookings.DTOs
+@using CineRush.Domain.Enums
+@using CineRush.Web.Models
+@model ShowtimeSeatMapDto
+@{
+    ViewData["Title"] = $"Sơ đồ ghế — {Model.MovieTitle}";
+    var rows = Model.Seats.GroupBy(s => s.RowLabel).OrderBy(g => g.Key);
+    var highlightedRaw = (ViewData["HighlightedSeats"] as string) ?? string.Empty;
+    var highlighted = highlightedRaw
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem(Model.MovieTitle, Url.Action("Details", "Movies", new { id = Model.MovieId })),
+        new BreadcrumbItem("Xem sơ đồ ghế")
+    };
+}
+
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+<div class="cr-card p-3 p-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <span class="badge text-bg-info mb-1">Chế độ xem cùng bạn bè</span>
+            <h1 class="h4 fw-bold mb-1">@Model.MovieTitle</h1>
+            <div class="small text-secondary">
+                @Model.CinemaName &bull; @Model.AuditoriumName &bull; @Model.StartsAt.ToLocalTime().ToString("dddd, dd/MM/yyyy · HH:mm")
+            </div>
+        </div>
+        <a asp-action="SelectSeats" asp-route-showtimeId="@Model.ShowtimeId" class="btn btn-brand cr-touch px-4">
+            Đặt vé suất này
+        </a>
+    </div>
+
+    @if (highlighted.Any())
+    {
+        <div class="alert alert-info py-2 small">
+            Bạn của bạn đang đề xuất ghế: <strong>@string.Join(", ", highlighted.OrderBy(x => x))</strong>
+        </div>
+    }
+
+    <div class="cr-screen-arc" aria-hidden="true">Màn hình</div>
+
+    <div class="cr-seat-scroll">
+        <div class="d-flex flex-column gap-2 align-items-center mb-4">
+            @foreach (var row in rows)
+            {
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fw-bold small text-secondary text-center" style="width: 22px;">@row.Key</span>
+                    @foreach (var seat in row.OrderBy(s => s.ColNumber))
+                    {
+                        var isHighlighted = highlighted.Contains(seat.SeatCode);
+                        var btnClass = seat.EffectiveStatus switch
+                        {
+                            ShowtimeSeatStatus.Sold => "btn-secondary",
+                            ShowtimeSeatStatus.Held => "btn-danger",
+                            _ when isHighlighted => "btn-warning text-dark",
+                            _ when seat.SeatType == SeatType.Vip => "btn-outline-primary",
+                            _ when seat.SeatType == SeatType.Couple => "btn-outline-danger seat-btn-couple",
+                            _ => "btn-outline-success"
+                        };
+                        <span class="btn btn-sm seat-btn disabled @btnClass d-inline-flex align-items-center justify-content-center"
+                              title="Ghế @seat.SeatCode - @seat.Price.ToString("N0") đ">
+                            @seat.SeatCode
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-center gap-3 small text-secondary border-top pt-3" style="border-color: var(--cr-border) !important;">
+        <span><span class="badge text-bg-success">&nbsp;</span> Còn trống</span>
+        <span><span class="badge text-bg-primary">★</span> VIP</span>
+        <span><span class="badge text-bg-warning text-dark">✓</span> Ghế bạn bè gợi ý</span>
+        <span><span class="badge text-bg-danger">&nbsp;</span> Đang giữ</span>
+        <span><span class="badge text-bg-secondary">&times;</span> Đã bán</span>
+    </div>
+</div>

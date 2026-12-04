@@ -89,4 +89,33 @@ public sealed class BookingsApiController : ControllerBase
         var booking = await _bookingService.CancelBookingAsync(bookingId, _currentUser.UserId.Value, isAdmin, cancellationToken);
         return Ok(booking);
     }
+
+    /// <summary>
+    /// Previews voucher discount for a given subtotal without redeeming the voucher.
+    /// </summary>
+    [HttpPost("preview-voucher")]
+    [EnableRateLimiting(RateLimitPolicies.ApiGlobal)]
+    [ProducesResponseType(typeof(PreviewVoucherResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<PreviewVoucherResponse>> PreviewVoucher(
+        [FromBody] PreviewVoucherRequest request,
+        CancellationToken cancellationToken)
+    {
+        var preview = await _bookingService.PreviewVoucherAsync(request, cancellationToken);
+        return Ok(preview);
+    }
+
+    [HttpPost("{bookingId:guid}/resend-email")]
+    [EnableRateLimiting(RateLimitPolicies.BookingWrite)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ResendTicketEmail(Guid bookingId, CancellationToken cancellationToken)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return Unauthorized();
+
+        var isStaffOrAdmin = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Staff);
+        await _bookingService.ResendTicketEmailAsync(bookingId, _currentUser.UserId.Value, isStaffOrAdmin, cancellationToken);
+        return NoContent();
+    }
 }
