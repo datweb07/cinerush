@@ -72,6 +72,10 @@
                             <a class="nav-link cr-nav-link @(currentController == "Movies" ? "active" : "")"
                                asp-area="" asp-controller="Movies" asp-action="Index">Phim</a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link cr-nav-link @(currentController == "Cinemas" ? "active" : "")"
+                               asp-area="" asp-controller="Cinemas" asp-action="Index">Rạp chiếu</a>
+                        </li>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
@@ -183,7 +187,7 @@
                         <li><a asp-controller="Movies" asp-action="Index" asp-route-status="NowShowing">Phim đang chiếu</a></li>
                         <li><a asp-controller="Movies" asp-action="Index" asp-route-status="ComingSoon">Phim sắp chiếu</a></li>
                         <li><a asp-controller="Home" asp-action="Index" asp-fragment="promotions">Ưu đãi &amp; Khuyến mãi</a></li>
-                        <li><a asp-controller="Home" asp-action="Index" asp-fragment="cinemas">Hệ thống rạp</a></li>
+                        <li><a asp-controller="Cinemas" asp-action="Index">Hệ thống rạp</a></li>
                     </ul>
                 </div>
 

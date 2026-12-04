@@ -1,0 +1,78 @@
+@using CineRush.Application.Cinemas
+@using CineRush.Web.Models
+@model IReadOnlyCollection<CinemaListItemDto>
+@{
+    ViewData["Title"] = "Hệ thống rạp chiếu";
+    ViewData["MetaDescription"] = "Khám phá hệ thống cụm rạp CineRush trên toàn quốc: địa chỉ, giờ mở cửa, bản đồ chỉ đường và lịch chiếu hôm nay.";
+    var selectedCity = ViewData["SelectedCity"] as string;
+    var cities = ViewBag.Cities as IReadOnlyCollection<string> ?? Array.Empty<string>();
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Hệ thống rạp")
+    };
+}
+
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="cr-section-title mb-1">Hệ thống rạp CineRush</h1>
+        <p class="text-secondary small mb-0">@Model.Count cụm rạp đang hoạt động</p>
+    </div>
+
+    @if (cities.Count > 1)
+    {
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-action="Index" class="btn btn-sm cr-touch px-3 @(string.IsNullOrWhiteSpace(selectedCity) ? "btn-brand" : "btn-outline-secondary")">
+                Tất cả thành phố
+            </a>
+            @foreach (var city in cities)
+            {
+                <a asp-action="Index" asp-route-city="@city"
+                   class="btn btn-sm cr-touch px-3 @(string.Equals(selectedCity, city, StringComparison.OrdinalIgnoreCase) ? "btn-brand" : "btn-outline-secondary")">
+                    @city
+                </a>
+            }
+        </div>
+    }
+</div>
+
+@if (!Model.Any())
+{
+    <partial name="Partials/_EmptyState"
+             model='new EmptyStateViewModel("Chưa có cụm rạp nào", "Danh sách cụm rạp đang được cập nhật.")' />
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var cinema in Model)
+        {
+            <div class="col-md-6 col-lg-4">
+                <article class="cr-cinema-card d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h2 class="h5 fw-bold mb-0">@cinema.Name</h2>
+                            <span class="badge text-bg-secondary">@cinema.AuditoriumCount phòng chiếu</span>
+                        </div>
+                        <div class="small text-secondary mb-2">@cinema.City</div>
+                        <ul class="list-unstyled small text-secondary d-flex flex-column gap-1 mb-3">
+                            <li><strong>Địa chỉ:</strong> @cinema.Address</li>
+                            <li><strong>Giờ mở cửa:</strong> @cinema.OpeningHours</li>
+                            @if (!string.IsNullOrWhiteSpace(cinema.Phone))
+                            {
+                                <li><strong>Hotline:</strong> @cinema.Phone</li>
+                            }
+                            <li><strong>Suất sắp chiếu:</strong> @cinema.UpcomingShowtimeCount suất</li>
+                        </ul>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <a asp-action="Details" asp-route-id="@cinema.Id" class="btn btn-brand btn-sm cr-touch px-3">
+                            Xem lịch chiếu &amp; Bản đồ
+                        </a>
+                    </div>
+                </article>
+            </div>
+        }
+    </div>
+}

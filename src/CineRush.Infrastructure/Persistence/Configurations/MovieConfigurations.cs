@@ -22,6 +22,11 @@ public sealed class MovieConfiguration : IEntityTypeConfiguration<Movie>
         builder.Property(x => x.PosterUrl).HasMaxLength(500);
         builder.Property(x => x.PosterPublicId).HasMaxLength(255);
         builder.Property(x => x.RatingLabel).HasMaxLength(16).IsRequired();
+        builder.Property(x => x.BackdropUrl).HasMaxLength(500);
+        builder.Property(x => x.TrailerUrl).HasMaxLength(500);
+        builder.Property(x => x.Language).HasMaxLength(80).HasDefaultValue("Tiếng Anh - Phụ đề Việt").IsRequired();
+        builder.Property(x => x.Format).HasMaxLength(60).HasDefaultValue("2D").IsRequired();
+        builder.Property(x => x.IsFeatured).HasDefaultValue(false).IsRequired();
 
         // PostgreSQL Full-Text Search generated column + GIN index (shadow property keeps Domain EF/Npgsql-free)
         builder.Property<NpgsqlTsVector>("SearchVector")

@@ -12,7 +12,10 @@ public sealed record MovieSummaryDto(
     MovieStatus Status,
     string RatingLabel,
     string? PosterUrl,
-    IReadOnlyCollection<string> Genres);
+    IReadOnlyCollection<string> Genres,
+    string Language = "Tiếng Anh - Phụ đề Việt",
+    string Format = "2D",
+    bool IsFeatured = false);
 
 public sealed record ShowtimeSummaryDto(
     Guid Id,
@@ -40,7 +43,30 @@ public sealed record MovieDetailDto(
     string RatingLabel,
     string? PosterUrl,
     IReadOnlyCollection<string> Genres,
-    IReadOnlyCollection<ShowtimeSummaryDto> UpcomingShowtimes);
+    IReadOnlyCollection<ShowtimeSummaryDto> UpcomingShowtimes,
+    string? BackdropUrl = null,
+    string? TrailerUrl = null,
+    string Language = "Tiếng Anh - Phụ đề Việt",
+    string Format = "2D",
+    bool IsFeatured = false);
+
+public sealed record MovieSuggestionDto(
+    Guid Id,
+    string Title,
+    string Slug,
+    string? PosterUrl,
+    string RatingLabel,
+    int DurationMinutes,
+    DateOnly ReleaseDate,
+    string Format);
+
+public sealed record MovieGenreOptionDto(string Name, string Slug);
+
+public sealed record MovieFilterOptionsDto(
+    IReadOnlyCollection<MovieGenreOptionDto> Genres,
+    IReadOnlyCollection<string> Ratings,
+    IReadOnlyCollection<string> Languages,
+    IReadOnlyCollection<string> Formats);
 
 public sealed record PagedResult<T>(
     IReadOnlyCollection<T> Items,
@@ -73,7 +99,10 @@ public sealed record FeaturedMovieDto(
     DateOnly ReleaseDate,
     string RatingLabel,
     string? PosterUrl,
-    IReadOnlyCollection<string> Genres);
+    IReadOnlyCollection<string> Genres,
+    string? BackdropUrl = null,
+    string? TrailerUrl = null,
+    string Format = "2D");
 
 public sealed record HomeCinemaDto(
     Guid Id,

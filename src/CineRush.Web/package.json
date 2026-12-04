@@ -8,8 +8,8 @@
     "lint": "eslint wwwroot/ts wwwroot/js/site.js",
     "format": "prettier --write \"wwwroot/ts/**/*.ts\" \"wwwroot/js/site.js\"",
     "format:check": "prettier --check \"wwwroot/ts/**/*.ts\" \"wwwroot/js/site.js\"",
-    "build": "esbuild wwwroot/ts/pages/home.ts wwwroot/ts/pages/seatSelection.ts wwwroot/ts/pages/staffScanner.ts wwwroot/ts/realtime/notificationClient.ts --bundle --format=iife --sourcemap --minify --outdir=wwwroot/js/dist",
-    "watch": "esbuild wwwroot/ts/pages/home.ts wwwroot/ts/pages/seatSelection.ts wwwroot/ts/pages/staffScanner.ts wwwroot/ts/realtime/notificationClient.ts --bundle --format=iife --sourcemap --outdir=wwwroot/js/dist --watch"
+    "build": "esbuild wwwroot/ts/pages/home.ts wwwroot/ts/pages/moviesCatalog.ts wwwroot/ts/pages/movieDetail.ts wwwroot/ts/pages/seatSelection.ts wwwroot/ts/pages/staffScanner.ts wwwroot/ts/realtime/notificationClient.ts --bundle --format=iife --sourcemap --minify --outdir=wwwroot/js/dist",
+    "watch": "esbuild wwwroot/ts/pages/home.ts wwwroot/ts/pages/moviesCatalog.ts wwwroot/ts/pages/movieDetail.ts wwwroot/ts/pages/seatSelection.ts wwwroot/ts/pages/staffScanner.ts wwwroot/ts/realtime/notificationClient.ts --bundle --format=iife --sourcemap --outdir=wwwroot/js/dist --watch"
   },
   "dependencies": {
     "@microsoft/signalr": "^8.0.7",

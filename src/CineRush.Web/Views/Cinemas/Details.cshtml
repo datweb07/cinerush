@@ -1,0 +1,151 @@
+@using CineRush.Application.Cinemas
+@using CineRush.Web.Infrastructure
+@using CineRush.Web.Models
+@model CinemaDetailDto
+@{
+    ViewData["Title"] = Model.Name;
+    var selectedDate = ViewData["SelectedDate"] as DateOnly?;
+    var mapEmbedUrl = MediaEmbedHelper.BuildOpenStreetMapEmbedUrl(Model.Latitude, Model.Longitude);
+    var mapDirectUrl = MediaEmbedHelper.BuildOpenStreetMapDirectUrl(Model.Latitude, Model.Longitude);
+    var today = DateOnly.FromDateTime(DateTime.Now);
+    var dateChoices = Enumerable.Range(0, 7).Select(offset => today.AddDays(offset)).ToArray();
+
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Hệ thống rạp", Url.Action("Index", "Cinemas")),
+        new BreadcrumbItem(Model.Name)
+    };
+}
+
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+<section class="cr-card p-4 mb-4">
+    <div class="row g-4 align-items-stretch">
+        <div class="col-lg-6 d-flex flex-column justify-content-between">
+            <div>
+                <span class="badge text-bg-danger mb-2">@Model.City</span>
+                <h1 class="h2 fw-bold mb-3">@Model.Name</h1>
+                <dl class="row small gy-2 mb-3">
+                    <dt class="col-sm-4 text-secondary">Địa chỉ</dt>
+                    <dd class="col-sm-8 mb-0">@Model.Address</dd>
+                    <dt class="col-sm-4 text-secondary">Giờ mở cửa</dt>
+                    <dd class="col-sm-8 mb-0">@Model.OpeningHours</dd>
+                    @if (!string.IsNullOrWhiteSpace(Model.Phone))
+                    {
+                        <dt class="col-sm-4 text-secondary">Hotline rạp</dt>
+                        <dd class="col-sm-8 mb-0">@Model.Phone</dd>
+                    }
+                    <dt class="col-sm-4 text-secondary">Phòng chiếu</dt>
+                    <dd class="col-sm-8 mb-0">@string.Join(" · ", Model.AuditoriumNames)</dd>
+                </dl>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(mapDirectUrl))
+            {
+                <div>
+                    <a href="@mapDirectUrl" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm cr-touch px-3">
+                        Mở bản đồ chỉ đường &rarr;
+                    </a>
+                </div>
+            }
+        </div>
+
+        <div class="col-lg-6">
+            @if (!string.IsNullOrWhiteSpace(mapEmbedUrl))
+            {
+                <div class="ratio ratio-16x9 rounded-3 overflow-hidden border" style="border-color: var(--cr-border-strong) !important;">
+                    <iframe src="@mapEmbedUrl"
+                            title="Bản đồ vị trí @Model.Name"
+                            loading="lazy"
+                            referrerpolicy="no-referrer-when-downgrade"></iframe>
+                </div>
+            }
+            else
+            {
+                <div class="cr-empty-state h-100 d-flex flex-column justify-content-center">
+                    <div class="fw-semibold mb-1">@Model.Name</div>
+                    <div class="small text-secondary">@Model.Address</div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<section aria-labelledby="headingCinemaShowtimes">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+        <h2 id="headingCinemaShowtimes" class="cr-section-title mb-0">Lịch chiếu tại rạp</h2>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Chọn ngày xem lịch chiếu">
+        <a asp-action="Details" asp-route-id="@Model.Id"
+           class="btn btn-sm cr-touch px-3 @(selectedDate is null ? "btn-brand" : "btn-outline-secondary")">
+            Tất cả ngày
+        </a>
+        @foreach (var d in dateChoices)
+        {
+            var isSelected = selectedDate == d;
+            var label = d == today ? $"Hôm nay ({d:dd/MM})" : d.ToString("ddd dd/MM");
+            <a asp-action="Details" asp-route-id="@Model.Id" asp-route-date="@d.ToString("yyyy-MM-dd")"
+               class="btn btn-sm cr-touch px-3 @(isSelected ? "btn-brand" : "btn-outline-secondary")">
+                @label
+            </a>
+        }
+    </div>
+
+    @if (!Model.Movies.Any())
+    {
+        <partial name="Partials/_EmptyState"
+                 model='new EmptyStateViewModel("Chưa có suất chiếu", "Không tìm thấy suất chiếu cho ngày bạn chọn. Hãy thử chọn ngày khác hoặc xem tất cả ngày.", "Xem tất cả ngày", Url.Action("Details", "Cinemas", new { id = Model.Id }))' />
+    }
+    else
+    {
+        <div class="d-flex flex-column gap-3">
+            @foreach (var m in Model.Movies)
+            {
+                var posterSrc = ImageUrlHelper.Optimize(m.PosterUrl, 320);
+                <article class="cr-card p-3 p-md-4">
+                    <div class="row g-3 align-items-start">
+                        <div class="col-4 col-sm-3 col-md-2">
+                            <a href="/phim/@m.MovieSlug" class="d-block cr-movie-poster-wrap rounded overflow-hidden">
+                                @if (!string.IsNullOrWhiteSpace(posterSrc))
+                                {
+                                    <img src="@posterSrc" alt="Poster @m.MovieTitle" class="w-100 h-100 object-fit-cover" loading="lazy" />
+                                }
+                                else
+                                {
+                                    <div class="cr-poster-fallback p-2">
+                                        <div class="small fw-bold">@m.MovieTitle</div>
+                                    </div>
+                                }
+                            </a>
+                        </div>
+                        <div class="col-8 col-sm-9 col-md-10">
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <partial name="Partials/_AgeRatingBadge" model="m.RatingLabel" />
+                                <span class="badge text-bg-secondary">@m.Format</span>
+                                <span class="small text-secondary">@m.DurationMinutes phút</span>
+                            </div>
+                            <h3 class="h5 fw-bold mb-3">
+                                <a href="/phim/@m.MovieSlug" class="text-decoration-none text-body">@m.MovieTitle</a>
+                            </h3>
+                            <div class="d-flex flex-wrap gap-2">
+                                @foreach (var st in m.Showtimes)
+                                {
+                                    var localTime = st.StartsAt.ToLocalTime();
+                                    <a asp-controller="Bookings" asp-action="SelectSeats" asp-route-showtimeId="@st.Id"
+                                       class="cr-showtime-chip">
+                                        <span class="fw-bold">@localTime.ToString("dd/MM · HH:mm")</span>
+                                        <span class="small text-secondary">
+                                            @st.AuditoriumName &bull; Còn @st.AvailableSeats/@st.TotalSeats &bull; @st.BasePrice.ToString("N0") đ
+                                        </span>
+                                    </a>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>

@@ -110,7 +110,11 @@ public sealed class DatabaseSeeder
                 148,
                 today.AddDays(-14),
                 MovieStatus.NowShowing,
-                "T13"),
+                "T13",
+                trailerUrl: "https://www.youtube.com/watch?v=zSWdZVtXT7E",
+                language: "Tiếng Anh - Phụ đề Việt",
+                format: "IMAX",
+                isFeatured: true),
             new Movie(
                 "Saigon Midnight Drift",
                 "saigon-midnight-drift",
@@ -120,7 +124,11 @@ public sealed class DatabaseSeeder
                 118,
                 today.AddDays(-7),
                 MovieStatus.NowShowing,
-                "T16"),
+                "T16",
+                trailerUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                language: "Tiếng Việt - Phụ đề Anh",
+                format: "2D",
+                isFeatured: true),
             new Movie(
                 "Echoes of the Glass City",
                 "echoes-of-the-glass-city",
@@ -130,7 +138,11 @@ public sealed class DatabaseSeeder
                 126,
                 today.AddDays(-3),
                 MovieStatus.NowShowing,
-                "T16"),
+                "T16",
+                trailerUrl: "https://www.youtube.com/watch?v=EXeTwQWrcwY",
+                language: "Tiếng Hàn - Phụ đề Việt",
+                format: "Dolby",
+                isFeatured: true),
             new Movie(
                 "Cloud Whiskers: Sky Express",
                 "cloud-whiskers-sky-express",
@@ -140,7 +152,11 @@ public sealed class DatabaseSeeder
                 98,
                 today.AddDays(-10),
                 MovieStatus.NowShowing,
-                "P"),
+                "P",
+                trailerUrl: "https://www.youtube.com/watch?v=ByXuk9QqQkk",
+                language: "Tiếng Nhật - Lồng tiếng Việt",
+                format: "3D",
+                isFeatured: false),
             new Movie(
                 "Quantum Heist 2099",
                 "quantum-heist-2099",
@@ -150,7 +166,11 @@ public sealed class DatabaseSeeder
                 134,
                 today.AddDays(21),
                 MovieStatus.ComingSoon,
-                "T13")
+                "T13",
+                trailerUrl: "https://www.youtube.com/watch?v=YoHD9XEInc0",
+                language: "Tiếng Anh - Phụ đề Việt",
+                format: "IMAX",
+                isFeatured: false)
         };
 
         await _db.Movies.AddRangeAsync(movies, cancellationToken);
@@ -171,8 +191,22 @@ public sealed class DatabaseSeeder
         };
         await _db.MovieGenres.AddRangeAsync(movieGenres, cancellationToken);
 
-        var cinema1 = new Cinema("CineRush District 1", "Ho Chi Minh City", "123 Nguyen Hue, District 1");
-        var cinema2 = new Cinema("CineRush Thu Duc", "Ho Chi Minh City", "240 Vo Van Ngan, Thu Duc City");
+        var cinema1 = new Cinema(
+            "CineRush District 1",
+            "TP. Hồ Chí Minh",
+            "123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh",
+            phone: "1900 6868 (nhánh 1)",
+            latitude: 10.7745,
+            longitude: 106.7037,
+            openingHours: "08:00 - 23:30");
+        var cinema2 = new Cinema(
+            "CineRush Thủ Đức",
+            "TP. Hồ Chí Minh",
+            "240 Võ Văn Ngân, TP. Thủ Đức, TP. Hồ Chí Minh",
+            phone: "1900 6868 (nhánh 2)",
+            latitude: 10.8505,
+            longitude: 106.7627,
+            openingHours: "08:30 - 23:30");
         await _db.Cinemas.AddRangeAsync([cinema1, cinema2], cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 

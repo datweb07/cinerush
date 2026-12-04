@@ -29,15 +29,37 @@ public sealed class MoviesController : Controller
         MovieStatus? status = null,
         string? search = null,
         string? genre = null,
+        string? ratingLabel = null,
+        string? language = null,
+        string? format = null,
+        string? sortBy = null,
         int page = 1,
         CancellationToken cancellationToken = default)
     {
         ViewData["SelectedStatus"] = status;
         ViewData["Search"] = search;
         ViewData["Genre"] = genre;
+        ViewData["RatingLabel"] = ratingLabel;
+        ViewData["Language"] = language;
+        ViewData["Format"] = format;
+        ViewData["SortBy"] = sortBy;
+
+        ViewBag.FilterOptions = await _catalogService.GetFilterOptionsAsync(cancellationToken);
+
+        // When default sort ("newest" / null) and page == 1, also supply initial keyset cursor for "Xem thêm"
+        var useKeysetLoadMore = string.IsNullOrWhiteSpace(sortBy) && page <= 1;
+        if (useKeysetLoadMore)
+        {
+            var cursorPage = await _catalogService.GetMoviesByCursorAsync(
+                status, search, genre, null, 12, cancellationToken: cancellationToken,
+                ratingLabel: ratingLabel, language: language, format: format);
+            ViewData["NextCursor"] = cursorPage.NextCursor;
+            ViewData["HasMore"] = cursorPage.HasMore;
+        }
 
         var result = await _catalogService.GetMoviesAsync(
-            status, search, genre, page, 12, cancellationToken: cancellationToken);
+            status, search, genre, page, 12, cancellationToken: cancellationToken,
+            ratingLabel: ratingLabel, language: language, format: format, sortBy: sortBy);
         return View(result);
     }
 
@@ -45,8 +67,16 @@ public sealed class MoviesController : Controller
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken = default)
     {
         var movie = await _catalogService.GetMovieDetailAsync(id, cancellationToken: cancellationToken);
-        ViewBag.Reviews = await _reviewService.GetMovieReviewsAsync(id, cancellationToken);
-        return View(movie);
+        ViewBag.Reviews = await _reviewService.GetMovieReviewsAsync(movie.Id, cancellationToken);
+        return View("Details", movie);
+    }
+
+    [HttpGet("/phim/{slug}")]
+    public async Task<IActionResult> DetailsBySlug(string slug, CancellationToken cancellationToken = default)
+    {
+        var movie = await _catalogService.GetMovieDetailBySlugAsync(slug, cancellationToken: cancellationToken);
+        ViewBag.Reviews = await _reviewService.GetMovieReviewsAsync(movie.Id, cancellationToken);
+        return View("Details", movie);
     }
 
     [HttpPost]

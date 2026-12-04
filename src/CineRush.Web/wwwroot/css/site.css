@@ -130,3 +130,54 @@
   border-color: var(--cr-border-strong);
   box-shadow: var(--cr-shadow-md);
 }
+
+/* Autocomplete Dropdown (Movies Search) */
+.cr-suggest-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 1050;
+  background-color: var(--cr-surface-elevated);
+  border: 1px solid var(--cr-border-strong);
+  border-radius: var(--cr-radius-md);
+  box-shadow: var(--cr-shadow-lg);
+  overflow: hidden;
+}
+
+.cr-suggest-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  color: var(--cr-text);
+  text-decoration: none;
+  border-bottom: 1px solid var(--cr-border);
+  transition: background-color 0.12s ease;
+}
+
+.cr-suggest-item:last-child {
+  border-bottom: 0;
+}
+
+.cr-suggest-item:hover,
+.cr-suggest-item.is-active {
+  background-color: var(--cr-surface-hover);
+  color: var(--cr-text);
+}
+
+/* Movie Detail Backdrop Hero */
+.cr-detail-hero {
+  position: relative;
+  border-radius: var(--cr-radius-xl);
+  overflow: hidden;
+  background: linear-gradient(135deg, #121726 0%, #1d1020 55%, #0b0e14 100%);
+  border: 1px solid var(--cr-border);
+  box-shadow: var(--cr-shadow-lg);
+}
+
+.cr-detail-hero-inner {
+  position: relative;
+  z-index: 2;
+}
+

@@ -25,8 +25,7 @@ public sealed class MoviesApiController : ControllerBase
     }
 
     /// <summary>
-    /// Lists movies with Offset pagination, Redis Cache-Aside, Output Cache, and selectable search mode (FtsTrgm vs NaiveLike).
-    /// Pass header 'X-Cache-Bypass: true' or '?bypassCache=true' for before/after benchmarks.
+    /// Lists movies with Offset pagination, Redis Cache-Aside, Output Cache, filters, sorting, and FTS+pg_trgm search.
     /// </summary>
     [HttpGet]
     [AllowAnonymous]
@@ -40,13 +39,18 @@ public sealed class MoviesApiController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12,
         [FromQuery] bool bypassCache = false,
+        [FromQuery] string? ratingLabel = null,
+        [FromQuery] string? language = null,
+        [FromQuery] string? format = null,
+        [FromQuery] string? sortBy = null,
         CancellationToken cancellationToken = default)
     {
         var bypass = bypassCache || IsBypassHeaderSet();
         Response.Headers["X-Cache-Mode"] = bypass ? "bypass" : "cache-aside";
 
         var result = await _catalogService.GetMoviesAsync(
-            status, search, genre, page, pageSize, mode, bypass, cancellationToken);
+            status, search, genre, page, pageSize, mode, bypass, cancellationToken,
+            ratingLabel, language, format, sortBy);
         return Ok(result);
     }
 
@@ -65,14 +69,43 @@ public sealed class MoviesApiController : ControllerBase
         [FromQuery] string? cursor = null,
         [FromQuery] int pageSize = 12,
         [FromQuery] bool bypassCache = false,
+        [FromQuery] string? ratingLabel = null,
+        [FromQuery] string? language = null,
+        [FromQuery] string? format = null,
         CancellationToken cancellationToken = default)
     {
         var bypass = bypassCache || IsBypassHeaderSet();
         Response.Headers["X-Cache-Mode"] = bypass ? "bypass" : "cache-aside";
 
         var result = await _catalogService.GetMoviesByCursorAsync(
-            status, search, genre, cursor, pageSize, mode, bypass, cancellationToken);
+            status, search, genre, cursor, pageSize, mode, bypass, cancellationToken,
+            ratingLabel, language, format);
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Autocomplete movie suggestions powered by PostgreSQL FTS + pg_trgm GIN indexes and Redis cache-aside.
+    /// </summary>
+    [HttpGet("suggest")]
+    [AllowAnonymous]
+    [OutputCache(PolicyName = OutputCachePolicyNames.MoviesCatalog)]
+    [ProducesResponseType(typeof(IReadOnlyCollection<MovieSuggestionDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyCollection<MovieSuggestionDto>>> SuggestMovies(
+        [FromQuery] string? q,
+        [FromQuery] int limit = 6,
+        CancellationToken cancellationToken = default)
+    {
+        var suggestions = await _catalogService.SuggestMoviesAsync(q ?? string.Empty, limit, cancellationToken);
+        return Ok(suggestions);
+    }
+
+    [HttpGet("filters")]
+    [AllowAnonymous]
+    [OutputCache(PolicyName = OutputCachePolicyNames.MoviesCatalog)]
+    [ProducesResponseType(typeof(MovieFilterOptionsDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MovieFilterOptionsDto>> GetFilterOptions(CancellationToken cancellationToken = default)
+    {
+        return Ok(await _catalogService.GetFilterOptionsAsync(cancellationToken));
     }
 
     [HttpGet("{movieId:guid}")]
@@ -89,6 +122,23 @@ public sealed class MoviesApiController : ControllerBase
         Response.Headers["X-Cache-Mode"] = bypass ? "bypass" : "cache-aside";
 
         var detail = await _catalogService.GetMovieDetailAsync(movieId, bypass, cancellationToken);
+        return Ok(detail);
+    }
+
+    [HttpGet("by-slug/{slug}")]
+    [AllowAnonymous]
+    [OutputCache(PolicyName = OutputCachePolicyNames.MovieDetail)]
+    [ProducesResponseType(typeof(MovieDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<MovieDetailDto>> GetMovieDetailBySlug(
+        string slug,
+        [FromQuery] bool bypassCache = false,
+        CancellationToken cancellationToken = default)
+    {
+        var bypass = bypassCache || IsBypassHeaderSet();
+        Response.Headers["X-Cache-Mode"] = bypass ? "bypass" : "cache-aside";
+
+        var detail = await _catalogService.GetMovieDetailBySlugAsync(slug, bypass, cancellationToken);
         return Ok(detail);
     }
 

@@ -16,6 +16,11 @@ public class Movie : BaseEntity
     public string? PosterUrl { get; private set; }
     public string? PosterPublicId { get; private set; }
     public string RatingLabel { get; private set; } = "P";
+    public string? BackdropUrl { get; private set; }
+    public string? TrailerUrl { get; private set; }
+    public string Language { get; private set; } = "Tiếng Anh - Phụ đề Việt";
+    public string Format { get; private set; } = "2D";
+    public bool IsFeatured { get; private set; }
 
     public ICollection<MovieGenre> MovieGenres { get; private set; } = new List<MovieGenre>();
     public ICollection<Showtime> Showtimes { get; private set; } = new List<Showtime>();
@@ -34,7 +39,12 @@ public class Movie : BaseEntity
         MovieStatus status,
         string ratingLabel = "P",
         string? posterUrl = null,
-        string? posterPublicId = null)
+        string? posterPublicId = null,
+        string? backdropUrl = null,
+        string? trailerUrl = null,
+        string? language = null,
+        string? format = null,
+        bool isFeatured = false)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new DomainException("MOVIE_TITLE_REQUIRED", "Movie title is required.");
@@ -54,6 +64,29 @@ public class Movie : BaseEntity
         RatingLabel = string.IsNullOrWhiteSpace(ratingLabel) ? "P" : ratingLabel.Trim();
         PosterUrl = posterUrl;
         PosterPublicId = posterPublicId;
+        BackdropUrl = string.IsNullOrWhiteSpace(backdropUrl) ? null : backdropUrl.Trim();
+        TrailerUrl = string.IsNullOrWhiteSpace(trailerUrl) ? null : trailerUrl.Trim();
+        Language = string.IsNullOrWhiteSpace(language) ? "Tiếng Anh - Phụ đề Việt" : language.Trim();
+        Format = string.IsNullOrWhiteSpace(format) ? "2D" : format.Trim();
+        IsFeatured = isFeatured;
+    }
+
+    public void UpdateMediaAndMetadata(
+        string? backdropUrl,
+        string? trailerUrl,
+        string? language,
+        string? format,
+        bool isFeatured,
+        DateTimeOffset utcNow)
+    {
+        BackdropUrl = string.IsNullOrWhiteSpace(backdropUrl) ? null : backdropUrl.Trim();
+        TrailerUrl = string.IsNullOrWhiteSpace(trailerUrl) ? null : trailerUrl.Trim();
+        if (!string.IsNullOrWhiteSpace(language))
+            Language = language.Trim();
+        if (!string.IsNullOrWhiteSpace(format))
+            Format = format.Trim();
+        IsFeatured = isFeatured;
+        Touch(utcNow);
     }
 
     public void UpdatePoster(string? posterUrl, string? posterPublicId, DateTimeOffset utcNow)

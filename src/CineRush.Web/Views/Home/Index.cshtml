@@ -17,7 +17,7 @@
         @foreach (var movie in Model.FeaturedMovies)
         {
             var isFirst = slideIndex == 0;
-            var backdropSrc = ImageUrlHelper.Optimize(movie.PosterUrl, 1280);
+            var backdropSrc = ImageUrlHelper.Optimize(movie.BackdropUrl ?? movie.PosterUrl, 1280);
             var posterSrc = ImageUrlHelper.Optimize(movie.PosterUrl, 480);
             <div class="cr-hero-slide @(isFirst ? "is-active" : "")" aria-hidden="@(!isFirst ? "true" : "false")">
                 @if (!string.IsNullOrWhiteSpace(backdropSrc))
@@ -44,11 +44,11 @@
                                     : movie.Synopsis)
                             </p>
                             <div class="d-flex flex-wrap gap-2">
-                                <a asp-controller="Movies" asp-action="Details" asp-route-id="@movie.Id"
+                                <a href="/phim/@movie.Slug"
                                    class="btn btn-brand btn-lg cr-touch px-4">
                                     Mua vé ngay
                                 </a>
-                                <a asp-controller="Movies" asp-action="Details" asp-route-id="@movie.Id"
+                                <a href="/phim/@movie.Slug"
                                    class="btn btn-outline-light btn-lg cr-touch px-4">
                                     Xem chi tiết
                                 </a>
@@ -260,6 +260,9 @@
     <section id="cinemas" class="mb-4" aria-labelledby="headingCinemas">
         <div class="cr-section-header">
             <h2 id="headingCinemas" class="cr-section-title">Hệ thống rạp CineRush</h2>
+            <a asp-controller="Cinemas" asp-action="Index" class="btn btn-link text-decoration-none fw-semibold px-0">
+                Xem tất cả rạp &rarr;
+            </a>
         </div>
 
         <div class="row g-3 g-md-4">
@@ -275,9 +278,9 @@
                             <div class="small text-secondary mb-1">@cinema.City</div>
                             <p class="small text-secondary mb-3">@cinema.Address</p>
                         </div>
-                        <a asp-controller="Movies" asp-action="Index" asp-route-status="@MovieStatus.NowShowing"
+                        <a asp-controller="Cinemas" asp-action="Details" asp-route-id="@cinema.Id"
                            class="btn btn-outline-primary btn-sm align-self-start cr-touch px-3">
-                            Xem lịch chiếu
+                            Xem lịch chiếu &amp; Bản đồ
                         </a>
                     </div>
                 </div>

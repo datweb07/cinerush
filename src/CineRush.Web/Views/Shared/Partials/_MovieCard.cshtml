@@ -32,6 +32,10 @@
 
         <div class="position-absolute top-0 start-0 p-2 d-flex gap-1">
             <partial name="Partials/_AgeRatingBadge" model="Model.RatingLabel" />
+            @if (!string.IsNullOrWhiteSpace(Model.Format))
+            {
+                <span class="badge text-bg-dark bg-opacity-75 fw-semibold">@Model.Format</span>
+            }
         </div>
 
         @if (isComingSoon)
@@ -40,7 +44,7 @@
         }
 
         <div class="cr-movie-overlay">
-            <a asp-controller="Movies" asp-action="Details" asp-route-id="@Model.Id"
+            <a href="/phim/@Model.Slug"
                class="btn btn-brand btn-sm w-100 cr-touch">
                 @(isComingSoon ? "Xem thông tin" : "Mua vé ngay")
             </a>
@@ -49,7 +53,7 @@
 
     <div class="cr-movie-body">
         <h3 class="cr-movie-title">
-            <a asp-controller="Movies" asp-action="Details" asp-route-id="@Model.Id">@Model.Title</a>
+            <a href="/phim/@Model.Slug">@Model.Title</a>
         </h3>
         <div class="small text-secondary mb-1 text-truncate" title="@string.Join(", ", Model.Genres)">
             @(Model.Genres.Any() ? string.Join(" · ", Model.Genres) : "Điện ảnh")
@@ -58,7 +62,7 @@
             <span>@Model.DurationMinutes phút</span>
             <span>Khởi chiếu @Model.ReleaseDate.ToString("dd/MM/yyyy")</span>
         </div>
-        <a asp-controller="Movies" asp-action="Details" asp-route-id="@Model.Id"
+        <a href="/phim/@Model.Slug"
            class="btn @(isComingSoon ? "btn-outline-secondary" : "btn-outline-primary") btn-sm mt-auto cr-touch">
             @(isComingSoon ? "Chi tiết phim" : "Xem lịch chiếu")
         </a>

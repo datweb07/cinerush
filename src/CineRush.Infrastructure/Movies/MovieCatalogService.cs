@@ -17,6 +17,7 @@ public sealed class MovieCatalogService : IMovieCatalogService
     private const string CatalogNamespace = "movies";
     private static readonly TimeSpan CatalogCacheTtl = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan DetailCacheTtl = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan SuggestCacheTtl = TimeSpan.FromSeconds(60);
 
     private readonly CineRushDbContext _db;
     private readonly IDateTimeProvider _clock;
@@ -40,24 +41,36 @@ public sealed class MovieCatalogService : IMovieCatalogService
         int pageSize = 12,
         MovieSearchMode searchMode = MovieSearchMode.FtsTrgm,
         bool bypassCache = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? ratingLabel = null,
+        string? language = null,
+        string? format = null,
+        string? sortBy = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 50);
 
         if (bypassCache)
         {
-            return await QueryMoviesOffsetAsync(status, search, genreSlug, page, pageSize, searchMode, cancellationToken);
+            return await QueryMoviesOffsetAsync(
+                status, search, genreSlug, ratingLabel, language, format, sortBy, page, pageSize, searchMode, cancellationToken);
         }
 
         var version = await _cache.GetNamespaceVersionAsync(CatalogNamespace, cancellationToken);
         var normalizedSearch = (search ?? string.Empty).Trim().ToLowerInvariant();
         var normalizedGenre = (genreSlug ?? string.Empty).Trim().ToLowerInvariant();
-        var cacheKey = $"cinerush:movies:v{version}:offset:{status}:{normalizedGenre}:{searchMode}:{normalizedSearch}:p{page}:s{pageSize}";
+        var normalizedRating = (ratingLabel ?? string.Empty).Trim().ToUpperInvariant();
+        var normalizedLang = (language ?? string.Empty).Trim().ToLowerInvariant();
+        var normalizedFormat = (format ?? string.Empty).Trim().ToLowerInvariant();
+        var normalizedSort = (sortBy ?? string.Empty).Trim().ToLowerInvariant();
+
+        var cacheKey =
+            $"cinerush:movies:v{version}:offset:{status}:{normalizedGenre}:{normalizedRating}:{normalizedLang}:{normalizedFormat}:{normalizedSort}:{searchMode}:{normalizedSearch}:p{page}:s{pageSize}";
 
         return await _cache.GetOrCreateAsync(
             cacheKey,
-            ct => QueryMoviesOffsetAsync(status, search, genreSlug, page, pageSize, searchMode, ct),
+            ct => QueryMoviesOffsetAsync(
+                status, search, genreSlug, ratingLabel, language, format, sortBy, page, pageSize, searchMode, ct),
             CatalogCacheTtl,
             cancellationToken);
     }
@@ -70,23 +83,33 @@ public sealed class MovieCatalogService : IMovieCatalogService
         int pageSize = 12,
         MovieSearchMode searchMode = MovieSearchMode.FtsTrgm,
         bool bypassCache = false,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? ratingLabel = null,
+        string? language = null,
+        string? format = null)
     {
         pageSize = Math.Clamp(pageSize, 1, 50);
 
         if (bypassCache)
         {
-            return await QueryMoviesCursorAsync(status, search, genreSlug, cursor, pageSize, searchMode, cancellationToken);
+            return await QueryMoviesCursorAsync(
+                status, search, genreSlug, ratingLabel, language, format, cursor, pageSize, searchMode, cancellationToken);
         }
 
         var version = await _cache.GetNamespaceVersionAsync(CatalogNamespace, cancellationToken);
         var normalizedSearch = (search ?? string.Empty).Trim().ToLowerInvariant();
         var normalizedGenre = (genreSlug ?? string.Empty).Trim().ToLowerInvariant();
-        var cacheKey = $"cinerush:movies:v{version}:cursor:{status}:{normalizedGenre}:{searchMode}:{normalizedSearch}:c{cursor ?? "first"}:s{pageSize}";
+        var normalizedRating = (ratingLabel ?? string.Empty).Trim().ToUpperInvariant();
+        var normalizedLang = (language ?? string.Empty).Trim().ToLowerInvariant();
+        var normalizedFormat = (format ?? string.Empty).Trim().ToLowerInvariant();
+
+        var cacheKey =
+            $"cinerush:movies:v{version}:cursor:{status}:{normalizedGenre}:{normalizedRating}:{normalizedLang}:{normalizedFormat}:{searchMode}:{normalizedSearch}:c{cursor ?? "first"}:s{pageSize}";
 
         return await _cache.GetOrCreateAsync(
             cacheKey,
-            ct => QueryMoviesCursorAsync(status, search, genreSlug, cursor, pageSize, searchMode, ct),
+            ct => QueryMoviesCursorAsync(
+                status, search, genreSlug, ratingLabel, language, format, cursor, pageSize, searchMode, ct),
             CatalogCacheTtl,
             cancellationToken);
     }
@@ -111,6 +134,97 @@ public sealed class MovieCatalogService : IMovieCatalogService
             cancellationToken);
     }
 
+    public async Task<MovieDetailDto> GetMovieDetailBySlugAsync(
+        string slug,
+        bool bypassCache = false,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedSlug = (slug ?? string.Empty).Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(normalizedSlug))
+            throw new DomainException("MOVIE_NOT_FOUND", "Movie not found.");
+
+        if (bypassCache)
+        {
+            var id = await ResolveMovieIdBySlugAsync(normalizedSlug, cancellationToken);
+            return await QueryMovieDetailAsync(id, cancellationToken);
+        }
+
+        var version = await _cache.GetNamespaceVersionAsync(CatalogNamespace, cancellationToken);
+        var cacheKey = $"cinerush:movies:v{version}:slug:{normalizedSlug}";
+
+        return await _cache.GetOrCreateAsync(
+            cacheKey,
+            async ct =>
+            {
+                var id = await ResolveMovieIdBySlugAsync(normalizedSlug, ct);
+                return await QueryMovieDetailAsync(id, ct);
+            },
+            DetailCacheTtl,
+            cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<MovieSuggestionDto>> SuggestMoviesAsync(
+        string query,
+        int limit = 6,
+        CancellationToken cancellationToken = default)
+    {
+        var term = (query ?? string.Empty).Trim();
+        if (term.Length < 2)
+            return Array.Empty<MovieSuggestionDto>();
+
+        limit = Math.Clamp(limit, 1, 10);
+        var version = await _cache.GetNamespaceVersionAsync(CatalogNamespace, cancellationToken);
+        var cacheKey = $"cinerush:movies:v{version}:suggest:{term.ToLowerInvariant()}:{limit}";
+
+        return await _cache.GetOrCreateAsync(
+            cacheKey,
+            ct => QuerySuggestionsAsync(term, limit, ct),
+            SuggestCacheTtl,
+            cancellationToken);
+    }
+
+    public async Task<MovieFilterOptionsDto> GetFilterOptionsAsync(CancellationToken cancellationToken = default)
+    {
+        var version = await _cache.GetNamespaceVersionAsync(CatalogNamespace, cancellationToken);
+        var cacheKey = $"cinerush:movies:v{version}:filter-options";
+
+        return await _cache.GetOrCreateAsync(
+            cacheKey,
+            async ct =>
+            {
+                var genres = await _db.Genres
+                    .AsNoTracking()
+                    .OrderBy(g => g.Name)
+                    .Select(g => new MovieGenreOptionDto(g.Name, g.Slug))
+                    .ToListAsync(ct);
+
+                var ratings = await _db.Movies
+                    .AsNoTracking()
+                    .Select(m => m.RatingLabel)
+                    .Distinct()
+                    .OrderBy(r => r)
+                    .ToListAsync(ct);
+
+                var languages = await _db.Movies
+                    .AsNoTracking()
+                    .Select(m => m.Language)
+                    .Distinct()
+                    .OrderBy(l => l)
+                    .ToListAsync(ct);
+
+                var formats = await _db.Movies
+                    .AsNoTracking()
+                    .Select(m => m.Format)
+                    .Distinct()
+                    .OrderBy(f => f)
+                    .ToListAsync(ct);
+
+                return new MovieFilterOptionsDto(genres, ratings, languages, formats);
+            },
+            CatalogCacheTtl,
+            cancellationToken);
+    }
+
     public async Task<HomePageDataDto> GetHomePageDataAsync(CancellationToken cancellationToken = default)
     {
         var version = await _cache.GetNamespaceVersionAsync(CatalogNamespace, cancellationToken);
@@ -123,6 +237,48 @@ public sealed class MovieCatalogService : IMovieCatalogService
             cancellationToken);
     }
 
+    private async Task<Guid> ResolveMovieIdBySlugAsync(string normalizedSlug, CancellationToken cancellationToken)
+    {
+        var movieId = await _db.Movies
+            .AsNoTracking()
+            .Where(m => m.Slug == normalizedSlug)
+            .Select(m => (Guid?)m.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!movieId.HasValue)
+            throw new DomainException("MOVIE_NOT_FOUND", "Movie not found.");
+
+        return movieId.Value;
+    }
+
+    private async Task<IReadOnlyCollection<MovieSuggestionDto>> QuerySuggestionsAsync(
+        string term,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        return await _db.Movies
+            .AsNoTracking()
+            .Where(m =>
+                m.Status != MovieStatus.Archived &&
+                (EF.Property<NpgsqlTsVector>(m, "SearchVector")
+                     .Matches(EF.Functions.PlainToTsQuery("simple", term)) ||
+                 EF.Functions.TrigramsAreSimilar(m.Title, term) ||
+                 EF.Functions.ILike(m.Title, $"%{term}%")))
+            .OrderByDescending(m => m.Status == MovieStatus.NowShowing)
+            .ThenByDescending(m => m.ReleaseDate)
+            .Take(limit)
+            .Select(m => new MovieSuggestionDto(
+                m.Id,
+                m.Title,
+                m.Slug,
+                m.PosterUrl,
+                m.RatingLabel,
+                m.DurationMinutes,
+                m.ReleaseDate,
+                m.Format))
+            .ToListAsync(cancellationToken);
+    }
+
     private async Task<HomePageDataDto> QueryHomePageDataAsync(CancellationToken cancellationToken)
     {
         var now = _clock.UtcNow;
@@ -130,7 +286,8 @@ public sealed class MovieCatalogService : IMovieCatalogService
         var featured = await _db.Movies
             .AsNoTracking()
             .Where(m => m.Status == MovieStatus.NowShowing)
-            .OrderByDescending(m => m.ReleaseDate)
+            .OrderByDescending(m => m.IsFeatured)
+            .ThenByDescending(m => m.ReleaseDate)
             .ThenByDescending(m => m.Id)
             .Take(4)
             .Select(m => new FeaturedMovieDto(
@@ -143,7 +300,10 @@ public sealed class MovieCatalogService : IMovieCatalogService
                 m.ReleaseDate,
                 m.RatingLabel,
                 m.PosterUrl,
-                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray()))
+                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray(),
+                m.BackdropUrl,
+                m.TrailerUrl,
+                m.Format))
             .ToListAsync(cancellationToken);
 
         var nowShowing = await _db.Movies
@@ -162,7 +322,10 @@ public sealed class MovieCatalogService : IMovieCatalogService
                 m.Status,
                 m.RatingLabel,
                 m.PosterUrl,
-                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray()))
+                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray(),
+                m.Language,
+                m.Format,
+                m.IsFeatured))
             .ToListAsync(cancellationToken);
 
         var comingSoon = await _db.Movies
@@ -181,7 +344,10 @@ public sealed class MovieCatalogService : IMovieCatalogService
                 m.Status,
                 m.RatingLabel,
                 m.PosterUrl,
-                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray()))
+                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray(),
+                m.Language,
+                m.Format,
+                m.IsFeatured))
             .ToListAsync(cancellationToken);
 
         var popular = await _db.Movies
@@ -203,7 +369,10 @@ public sealed class MovieCatalogService : IMovieCatalogService
                 m.Status,
                 m.RatingLabel,
                 m.PosterUrl,
-                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray()))
+                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray(),
+                m.Language,
+                m.Format,
+                m.IsFeatured))
             .ToListAsync(cancellationToken);
 
         var activePromotions = await _db.Vouchers
@@ -248,17 +417,21 @@ public sealed class MovieCatalogService : IMovieCatalogService
         MovieStatus? status,
         string? search,
         string? genreSlug,
+        string? ratingLabel,
+        string? language,
+        string? format,
+        string? sortBy,
         int page,
         int pageSize,
         MovieSearchMode searchMode,
         CancellationToken cancellationToken)
     {
-        var query = BuildFilteredQuery(status, search, genreSlug, searchMode);
+        var query = BuildFilteredQuery(status, search, genreSlug, ratingLabel, language, format, searchMode);
         var totalCount = await query.CountAsync(cancellationToken);
 
-        var items = await query
-            .OrderByDescending(m => m.ReleaseDate)
-            .ThenByDescending(m => m.Id)
+        var ordered = ApplySort(query, sortBy);
+
+        var items = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(m => new MovieSummaryDto(
@@ -271,7 +444,10 @@ public sealed class MovieCatalogService : IMovieCatalogService
                 m.Status,
                 m.RatingLabel,
                 m.PosterUrl,
-                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray()))
+                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray(),
+                m.Language,
+                m.Format,
+                m.IsFeatured))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<MovieSummaryDto>(items, page, pageSize, totalCount);
@@ -281,12 +457,15 @@ public sealed class MovieCatalogService : IMovieCatalogService
         MovieStatus? status,
         string? search,
         string? genreSlug,
+        string? ratingLabel,
+        string? language,
+        string? format,
         string? cursor,
         int pageSize,
         MovieSearchMode searchMode,
         CancellationToken cancellationToken)
     {
-        var query = BuildFilteredQuery(status, search, genreSlug, searchMode);
+        var query = BuildFilteredQuery(status, search, genreSlug, ratingLabel, language, format, searchMode);
 
         if (TryDecodeCursor(cursor, out var cursorDate, out var cursorId))
         {
@@ -310,7 +489,10 @@ public sealed class MovieCatalogService : IMovieCatalogService
                 m.Status,
                 m.RatingLabel,
                 m.PosterUrl,
-                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray()))
+                m.MovieGenres.Select(mg => mg.Genre.Name).ToArray(),
+                m.Language,
+                m.Format,
+                m.IsFeatured))
             .ToListAsync(cancellationToken);
 
         var hasMore = fetched.Count > pageSize;
@@ -365,13 +547,21 @@ public sealed class MovieCatalogService : IMovieCatalogService
             movie.RatingLabel,
             movie.PosterUrl,
             movie.MovieGenres.Select(mg => mg.Genre.Name).ToArray(),
-            showtimes);
+            showtimes,
+            movie.BackdropUrl,
+            movie.TrailerUrl,
+            movie.Language,
+            movie.Format,
+            movie.IsFeatured);
     }
 
     private IQueryable<Movie> BuildFilteredQuery(
         MovieStatus? status,
         string? search,
         string? genreSlug,
+        string? ratingLabel,
+        string? language,
+        string? format,
         MovieSearchMode searchMode)
     {
         var query = _db.Movies.AsNoTracking().AsQueryable();
@@ -409,8 +599,35 @@ public sealed class MovieCatalogService : IMovieCatalogService
             query = query.Where(m => m.MovieGenres.Any(mg => mg.Genre.Slug == slug));
         }
 
+        if (!string.IsNullOrWhiteSpace(ratingLabel))
+        {
+            var normalizedRating = ratingLabel.Trim().ToUpperInvariant();
+            query = query.Where(m => m.RatingLabel.ToUpper() == normalizedRating);
+        }
+
+        if (!string.IsNullOrWhiteSpace(language))
+        {
+            var langTerm = language.Trim();
+            query = query.Where(m => EF.Functions.ILike(m.Language, $"%{langTerm}%"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(format))
+        {
+            var formatTerm = format.Trim();
+            query = query.Where(m => EF.Functions.ILike(m.Format, $"%{formatTerm}%"));
+        }
+
         return query;
     }
+
+    private static IOrderedQueryable<Movie> ApplySort(IQueryable<Movie> query, string? sortBy) =>
+        (sortBy ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            "title_asc" => query.OrderBy(m => m.Title).ThenByDescending(m => m.Id),
+            "release_asc" => query.OrderBy(m => m.ReleaseDate).ThenByDescending(m => m.Id),
+            "duration_desc" => query.OrderByDescending(m => m.DurationMinutes).ThenByDescending(m => m.Id),
+            _ => query.OrderByDescending(m => m.ReleaseDate).ThenByDescending(m => m.Id)
+        };
 
     private static string EncodeCursor(DateOnly releaseDate, Guid id)
     {

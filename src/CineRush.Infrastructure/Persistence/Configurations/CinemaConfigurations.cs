@@ -15,6 +15,11 @@ public sealed class CinemaConfiguration : IEntityTypeConfiguration<Cinema>
         builder.Property(x => x.Name).HasMaxLength(150).IsRequired();
         builder.Property(x => x.City).HasMaxLength(100).IsRequired();
         builder.Property(x => x.Address).HasMaxLength(300).IsRequired();
+        builder.Property(x => x.Phone).HasMaxLength(40);
+        builder.Property(x => x.ImageUrl).HasMaxLength(500);
+        builder.Property(x => x.OpeningHours).HasMaxLength(120).HasDefaultValue("08:00 - 23:30").IsRequired();
+        builder.HasIndex(x => new { x.IsActive, x.City, x.Name })
+            .HasDatabaseName("ix_cinemas_active_city_name");
     }
 }
 
