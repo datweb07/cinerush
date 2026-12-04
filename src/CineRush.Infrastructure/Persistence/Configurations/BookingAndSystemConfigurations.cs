@@ -68,6 +68,7 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         builder.Property(x => x.Provider).HasMaxLength(50).IsRequired();
         builder.Property(x => x.ProviderTxId).HasMaxLength(120).IsRequired();
+        builder.Property(x => x.PaymentMethod).HasMaxLength(40).HasDefaultValue("VietQR").IsRequired();
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(x => x.Amount).HasPrecision(12, 2);
 
@@ -172,5 +173,51 @@ public sealed class ActiveSeatHoldConfiguration : IEntityTypeConfiguration<Activ
             .WithMany()
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class FoodItemConfiguration : IEntityTypeConfiguration<FoodItem>
+{
+    public void Configure(EntityTypeBuilder<FoodItem> builder)
+    {
+        builder.ToTable("food_items");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.Name).HasMaxLength(150).IsRequired();
+        builder.Property(x => x.Description).HasMaxLength(500).IsRequired();
+        builder.Property(x => x.Category).HasMaxLength(60).IsRequired();
+        builder.Property(x => x.Price).HasPrecision(12, 2);
+        builder.Property(x => x.ImageUrl).HasMaxLength(500);
+        builder.Property(x => x.IsActive).HasDefaultValue(true).IsRequired();
+        builder.Property(x => x.SortOrder).HasDefaultValue(0).IsRequired();
+
+        builder.HasIndex(x => new { x.IsActive, x.SortOrder, x.Name })
+            .HasDatabaseName("ix_food_items_active_sort_name");
+    }
+}
+
+public sealed class OrderFoodItemConfiguration : IEntityTypeConfiguration<OrderFoodItem>
+{
+    public void Configure(EntityTypeBuilder<OrderFoodItem> builder)
+    {
+        builder.ToTable("order_food_items");
+        builder.HasKey(x => x.Id);
+
+        builder.Property(x => x.ItemNameSnapshot).HasMaxLength(150).IsRequired();
+        builder.Property(x => x.UnitPrice).HasPrecision(12, 2);
+        builder.Property(x => x.LineTotal).HasPrecision(12, 2);
+
+        builder.HasOne(x => x.Booking)
+            .WithMany(b => b.FoodItems)
+            .HasForeignKey(x => x.BookingId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(x => x.FoodItem)
+            .WithMany()
+            .HasForeignKey(x => x.FoodItemId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => x.BookingId)
+            .HasDatabaseName("ix_order_food_items_booking_id");
     }
 }

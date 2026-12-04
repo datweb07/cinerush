@@ -26,6 +26,7 @@ public class Booking : BaseEntity
     public DateTimeOffset? CancelledAt { get; private set; }
 
     public ICollection<ShowtimeSeat> ShowtimeSeats { get; private set; } = new List<ShowtimeSeat>();
+    public ICollection<OrderFoodItem> FoodItems { get; private set; } = new List<OrderFoodItem>();
     public ICollection<Payment> Payments { get; private set; } = new List<Payment>();
     public ICollection<Ticket> Tickets { get; private set; } = new List<Ticket>();
 

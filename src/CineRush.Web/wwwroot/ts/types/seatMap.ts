@@ -21,6 +21,18 @@ export interface HoldSeatsResponse {
   subtotalAmount: number;
 }
 
+export interface BookingFoodItemRequest {
+  foodItemId: string;
+  quantity: number;
+}
+
+export interface PreviewVoucherResponse {
+  voucherCode: string;
+  subtotalAmount: number;
+  discountAmount: number;
+  finalAmount: number;
+}
+
 export interface BookingDetailDto {
   id: string;
   bookingCode: string;
@@ -29,6 +41,15 @@ export interface BookingDetailDto {
   discountAmount: number;
   totalAmount: number;
   expiresAt: string;
+}
+
+export interface CheckoutPaymentResponse {
+  bookingId: string;
+  bookingCode: string;
+  paymentMethod: string;
+  requiresRedirect: boolean;
+  redirectUrl: string | null;
+  booking: BookingDetailDto | null;
 }
 
 export interface BookingRealtimeNotification {

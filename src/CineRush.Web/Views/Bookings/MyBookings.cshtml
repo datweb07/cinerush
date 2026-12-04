@@ -88,9 +88,13 @@ else
 
                 <div class="small mb-3">
                     <strong>Ghế:</strong> @string.Join(", ", booking.SeatCodes)
+                    @if (booking.FoodItems is { Count: > 0 })
+                    {
+                        <span class="ms-3"><strong>Bắp nước:</strong> @string.Join(", ", booking.FoodItems.Select(f => $"{f.Name} x{f.Quantity}"))</span>
+                    }
                     @if (booking.LatestPayment is not null)
                     {
-                        <span class="ms-3"><strong>Thanh toán:</strong> @TranslatePaymentStatus(booking.LatestPayment.Status)</span>
+                        <span class="ms-3"><strong>Thanh toán:</strong> @TranslatePaymentStatus(booking.LatestPayment.Status) (@booking.LatestPayment.PaymentMethod)</span>
                     }
                 </div>
 
@@ -129,13 +133,18 @@ else
                     </div>
                 }
 
-                @if (booking.Status is BookingStatus.Pending or BookingStatus.Confirmed)
-                {
-                    <form asp-action="Cancel" asp-route-id="@booking.Id" method="post" class="d-inline"
-                          onsubmit="return confirm('Bạn có chắc muốn hủy đơn vé này? Ghế sẽ được mở lại cho khách khác.');">
-                        <button type="submit" class="btn btn-outline-danger btn-sm cr-touch px-3">Hủy vé</button>
-                    </form>
-                }
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-action="Confirmation" asp-route-id="@booking.Id" class="btn btn-outline-primary btn-sm cr-touch px-3">
+                        Chi tiết vé &amp; Tải PDF
+                    </a>
+                    @if (booking.Status is BookingStatus.Pending or BookingStatus.Confirmed)
+                    {
+                        <form asp-action="Cancel" asp-route-id="@booking.Id" method="post" class="d-inline"
+                              onsubmit="return confirm('Bạn có chắc muốn hủy đơn vé này? Ghế sẽ được mở lại cho khách khác.');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm cr-touch px-3">Hủy vé</button>
+                        </form>
+                    }
+                </div>
             </article>
         }
     </div>

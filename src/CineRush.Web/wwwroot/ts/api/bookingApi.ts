@@ -1,6 +1,12 @@
 import { apiRequest } from "./httpClient";
 import type { ApiResponse } from "../types/api";
-import type { BookingDetailDto, HoldSeatsResponse } from "../types/seatMap";
+import type {
+  BookingDetailDto,
+  BookingFoodItemRequest,
+  CheckoutPaymentResponse,
+  HoldSeatsResponse,
+  PreviewVoucherResponse,
+} from "../types/seatMap";
 
 export function holdSeats(
   showtimeId: string,
@@ -22,10 +28,21 @@ export function releaseSeats(showtimeId: string, seatIds: string[]): Promise<Api
   });
 }
 
+export function previewVoucher(
+  voucherCode: string,
+  subtotalAmount: number
+): Promise<ApiResponse<PreviewVoucherResponse>> {
+  return apiRequest<PreviewVoucherResponse>("/api/v1/bookings/preview-voucher", {
+    method: "POST",
+    body: { voucherCode, subtotalAmount },
+  });
+}
+
 export function createBooking(
   showtimeId: string,
   seatIds: string[],
   voucherCode: string | null,
+  foodItems: BookingFoodItemRequest[],
   idempotencyKey: string
 ): Promise<ApiResponse<BookingDetailDto>> {
   return apiRequest<BookingDetailDto>("/api/v1/bookings", {
@@ -35,17 +52,19 @@ export function createBooking(
       showtimeId,
       showtimeSeatIds: seatIds,
       voucherCode,
+      foodItems: foodItems.length > 0 ? foodItems : null,
     },
   });
 }
 
-export function completePayment(
+export function checkoutPayment(
   bookingId: string,
+  paymentMethod: string,
   idempotencyKey: string
-): Promise<ApiResponse<BookingDetailDto>> {
-  return apiRequest<BookingDetailDto>("/api/v1/payments/mock/complete", {
+): Promise<ApiResponse<CheckoutPaymentResponse>> {
+  return apiRequest<CheckoutPaymentResponse>("/api/v1/payments/checkout", {
     method: "POST",
     headers: { "Idempotency-Key": idempotencyKey },
-    body: { bookingId, succeed: true },
+    body: { bookingId, paymentMethod },
   });
 }

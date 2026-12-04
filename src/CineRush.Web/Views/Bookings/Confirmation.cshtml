@@ -1,0 +1,172 @@
+@using CineRush.Application.Bookings.DTOs
+@using CineRush.Domain.Enums
+@using CineRush.Web.Models
+@model BookingDetailDto
+@{
+    ViewData["Title"] = $"Vé điện tử — {Model.BookingCode}";
+    var isConfirmed = Model.Status == BookingStatus.Confirmed;
+    var hasPendingQr = isConfirmed && Model.Tickets.Any(t => string.IsNullOrWhiteSpace(t.QrImageUrl));
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Vé của tôi", Url.Action("MyBookings", "Bookings")),
+        new BreadcrumbItem(Model.BookingCode)
+    };
+
+    static string FriendlyMethod(string? method) => (method ?? "VietQR") switch
+    {
+        "MoMo" => "Ví MoMo",
+        "ZaloPay" => "Ví ZaloPay",
+        "DomesticCard" => "Thẻ ATM nội địa",
+        "InternationalCard" => "Thẻ quốc tế Visa/Master",
+        "VNPay" => "Cổng VNPAY",
+        _ => "Chuyển khoản VietQR"
+    };
+}
+
+<div class="d-print-none">
+    <partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+</div>
+
+@if (TempData["SuccessMessage"] is string okMsg)
+{
+    <div class="alert alert-success py-2 small d-print-none">@okMsg</div>
+}
+@if (TempData["ErrorMessage"] is string errMsg)
+{
+    <div class="alert alert-danger py-2 small d-print-none">@errMsg</div>
+}
+
+<div id="ticketConfirmationApp"
+     data-booking-id="@Model.Id"
+     data-has-pending-qr="@hasPendingQr.ToString().ToLowerInvariant()">
+    <div class="cr-card p-4 p-md-5 mb-4 cr-printable-ticket">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+            <div>
+                <span class="badge @(isConfirmed ? "text-bg-success" : "text-bg-warning text-dark") mb-2 px-3 py-2">
+                    @(isConfirmed ? "Đặt vé thành công" : "Đang xử lý đơn hàng")
+                </span>
+                <h1 class="h3 fw-bold mb-1">@Model.MovieTitle</h1>
+                <div class="small text-secondary">
+                    @Model.CinemaName &bull; @Model.AuditoriumName &bull;
+                    <strong>@Model.ShowtimeStartsAt.ToLocalTime().ToString("dddd, dd/MM/yyyy · HH:mm")</strong>
+                </div>
+            </div>
+            <div class="text-sm-end">
+                <div class="small text-secondary">Mã đặt vé</div>
+                <div class="h4 fw-bold mb-0"><code>@Model.BookingCode</code></div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4 small">
+            <div class="col-sm-6 col-md-3">
+                <div class="text-secondary">Ghế đã đặt</div>
+                <div class="fw-bold fs-6">@string.Join(", ", Model.SeatCodes)</div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div class="text-secondary">Phương thức thanh toán</div>
+                <div class="fw-semibold">@FriendlyMethod(Model.LatestPayment?.PaymentMethod)</div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div class="text-secondary">Ưu đãi giảm giá</div>
+                <div class="fw-semibold text-success">@Model.DiscountAmount.ToString("N0") đ</div>
+            </div>
+            <div class="col-sm-6 col-md-3">
+                <div class="text-secondary">Tổng thanh toán</div>
+                <div class="fw-bold fs-5" style="color: var(--cr-brand);">@Model.TotalAmount.ToString("N0") đ</div>
+            </div>
+        </div>
+
+        @if (Model.FoodItems is { Count: > 0 })
+        {
+            <div class="p-3 rounded border mb-4 small" style="border-color: var(--cr-border) !important; background: var(--cr-bg-subtle);">
+                <div class="fw-semibold mb-2">Bắp nước &amp; Combo đi kèm (nhận tại quầy F&amp;B)</div>
+                <ul class="list-unstyled mb-0 d-flex flex-column gap-1">
+                    @foreach (var f in Model.FoodItems)
+                    {
+                        <li class="d-flex justify-content-between">
+                            <span>@f.Name &times; @f.Quantity</span>
+                            <strong>@f.LineTotal.ToString("N0") đ</strong>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <h2 class="h5 fw-bold mb-3">Vé điện tử QR (Xuất trình tại cổng soát vé)</h2>
+
+        @if (hasPendingQr)
+        {
+            <div class="alert alert-info py-2 small d-print-none">
+                Hệ thống đang tạo mã QR cho vé của bạn, trang sẽ tự động cập nhật trong giây lát...
+            </div>
+        }
+
+        <div class="row g-3">
+            @foreach (var ticket in Model.Tickets)
+            {
+                <div class="col-md-6">
+                    <div class="cr-ticket-card p-3 d-flex flex-column flex-sm-row align-items-center gap-3"
+                         data-ticket-card
+                         data-movie-title="@Model.MovieTitle"
+                         data-cinema="@Model.CinemaName — @Model.AuditoriumName"
+                         data-showtime="@Model.ShowtimeStartsAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")"
+                         data-booking-code="@Model.BookingCode"
+                         data-ticket-code="@ticket.TicketCode"
+                         data-seat-code="@ticket.SeatCode"
+                         data-qr-url="@ticket.QrImageUrl">
+                        @if (!string.IsNullOrWhiteSpace(ticket.QrImageUrl))
+                        {
+                            <img src="@ticket.QrImageUrl"
+                                 alt="Mã QR vé @ticket.TicketCode"
+                                 class="bg-white p-2 rounded shadow-sm"
+                                 style="width: 148px; height: 148px;" />
+                        }
+                        else
+                        {
+                            <div class="bg-secondary-subtle text-secondary small d-flex align-items-center justify-content-center rounded text-center p-2"
+                                 style="width: 148px; height: 148px;">
+                                Đang tạo mã QR...
+                            </div>
+                        }
+
+                        <div class="flex-grow-1 text-center text-sm-start">
+                            <div class="small text-secondary">Ghế ngồi</div>
+                            <div class="h4 fw-bold mb-1">@ticket.SeatCode</div>
+                            <div class="small mb-2">Mã vé: <code>@ticket.TicketCode</code></div>
+                            @if (!string.IsNullOrWhiteSpace(ticket.QrImageUrl))
+                            {
+                                <button type="button"
+                                        class="btn btn-outline-primary btn-sm d-print-none"
+                                        data-download-ticket-png>
+                                    Lưu ảnh vé (PNG)
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center d-print-none">
+        <div class="d-flex flex-wrap gap-2">
+            <button id="btnPrintTicket" type="button" class="btn btn-brand cr-touch px-4">
+                In / Lưu PDF vé
+            </button>
+            @if (isConfirmed)
+            {
+                <form asp-action="ResendTicketEmail" asp-route-id="@Model.Id" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-outline-primary cr-touch px-4">Gửi lại email vé</button>
+                </form>
+            }
+        </div>
+        <a asp-action="MyBookings" class="btn btn-outline-secondary cr-touch px-4">
+            Xem tất cả Vé của tôi
+        </a>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/dist/pages/ticketConfirmation.js" asp-append-version="true" defer></script>
+}

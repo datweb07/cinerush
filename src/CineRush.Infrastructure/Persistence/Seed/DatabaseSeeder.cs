@@ -33,6 +33,7 @@ public sealed class DatabaseSeeder
         await SeedUsersAsync();
         await SeedCatalogAndShowtimesAsync(cancellationToken);
         await SeedVouchersAsync(cancellationToken);
+        await SeedFoodItemsAsync(cancellationToken);
     }
 
     private async Task SeedRolesAsync()
@@ -295,5 +296,25 @@ public sealed class DatabaseSeeder
         await _db.Vouchers.AddRangeAsync(vouchers, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         _logger.LogInformation("Seeded {Count} sample vouchers.", vouchers.Length);
+    }
+
+    private async Task SeedFoodItemsAsync(CancellationToken cancellationToken)
+    {
+        if (await _db.FoodItems.AnyAsync(cancellationToken))
+            return;
+
+        var items = new[]
+        {
+            new FoodItem("Combo Solo", "1 Bắp ngọt cỡ lớn + 1 Nước ngọt tươi cỡ lớn", "Combo", 89_000m, sortOrder: 1),
+            new FoodItem("Combo Couple", "1 Bắp phô mai/caramel lớn + 2 Nước ngọt tươi cỡ lớn", "Combo", 139_000m, sortOrder: 2),
+            new FoodItem("Combo Gia Đình", "2 Bắp lớn + 4 Nước ngọt lớn + 1 Snack khoai tây", "Combo", 249_000m, sortOrder: 3),
+            new FoodItem("Bắp Rang Bơ Caramel (Lớn)", "Bắp rang nóng giòn phủ sốt caramel thơm béo", "Bắp rang", 55_000m, sortOrder: 4),
+            new FoodItem("Nước Ngọt Tươi (Lớn)", "Coca-Cola / Sprite / Fanta mát lạnh ly lớn", "Nước uống", 35_000m, sortOrder: 5),
+            new FoodItem("Nước Suối Tinh Khiết", "Chai 500ml ướp lạnh", "Nước uống", 20_000m, sortOrder: 6)
+        };
+
+        await _db.FoodItems.AddRangeAsync(items, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("Seeded {Count} F&B food/combo items.", items.Length);
     }
 }

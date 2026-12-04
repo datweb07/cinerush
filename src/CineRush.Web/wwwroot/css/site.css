@@ -181,3 +181,69 @@
   z-index: 2;
 }
 
+/* Booking Wizard Stepper */
+.cr-wizard-steps .cr-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--cr-border-strong);
+  background: var(--cr-surface);
+  color: var(--cr-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cr-wizard-steps .cr-step-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--cr-surface-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+}
+
+.cr-wizard-steps .cr-step-pill.is-active {
+  border-color: var(--cr-brand);
+  background: var(--cr-brand-soft);
+  color: var(--cr-text);
+}
+
+.cr-wizard-steps .cr-step-pill.is-active .cr-step-num {
+  background: var(--cr-brand);
+  color: #ffffff;
+}
+
+.cr-wizard-steps .cr-step-pill.is-done {
+  border-color: #198754;
+  color: #75b798;
+}
+
+.cr-seat-zoom-target {
+  transform-origin: top center;
+  transition: transform 0.15s ease;
+}
+
+/* Clean Print / PDF E-Ticket */
+@media print {
+  header,
+  footer,
+  .d-print-none {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .cr-printable-ticket {
+    border: 1px solid #cccccc !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
+
+
