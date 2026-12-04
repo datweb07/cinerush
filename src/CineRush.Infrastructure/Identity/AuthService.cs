@@ -6,6 +6,7 @@ using CineRush.Domain.Constants;
 using CineRush.Domain.Entities;
 using CineRush.Infrastructure.Persistence;
 using FluentValidation;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -19,6 +20,7 @@ public sealed class AuthService : IAuthService
     private readonly CineRushDbContext _db;
     private readonly IJwtTokenService _jwtTokenService;
     private readonly IDateTimeProvider _clock;
+    private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly IValidator<RegisterRequest> _registerValidator;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<RefreshTokenRequest> _refreshValidator;
@@ -31,6 +33,7 @@ public sealed class AuthService : IAuthService
         CineRushDbContext db,
         IJwtTokenService jwtTokenService,
         IDateTimeProvider clock,
+        IHttpContextAccessor httpContextAccessor,
         IValidator<RegisterRequest> registerValidator,
         IValidator<LoginRequest> loginValidator,
         IValidator<RefreshTokenRequest> refreshValidator,
@@ -42,6 +45,7 @@ public sealed class AuthService : IAuthService
         _db = db;
         _jwtTokenService = jwtTokenService;
         _clock = clock;
+        _httpContextAccessor = httpContextAccessor;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
         _refreshValidator = refreshValidator;
@@ -154,7 +158,8 @@ public sealed class AuthService : IAuthService
         var (newRawRefresh, newRefreshHash, newRefreshExpiresAt) = _jwtTokenService.GenerateRefreshToken();
 
         storedToken.Revoke(now, replacedByTokenHash: newRefreshHash);
-        _db.RefreshTokens.Add(new RefreshToken(user.Id, newRefreshHash, newRefreshExpiresAt));
+        var (deviceInfo, ipAddress) = CaptureClientMetadata();
+        _db.RefreshTokens.Add(new RefreshToken(user.Id, newRefreshHash, newRefreshExpiresAt, deviceInfo, ipAddress));
         await _db.SaveChangesAsync(cancellationToken);
 
         return new AuthTokenResponse(
@@ -198,7 +203,8 @@ public sealed class AuthService : IAuthService
         var (accessToken, accessExpiresAt) = _jwtTokenService.GenerateAccessToken(user, roles);
         var (rawRefreshToken, refreshTokenHash, refreshExpiresAt) = _jwtTokenService.GenerateRefreshToken();
 
-        _db.RefreshTokens.Add(new RefreshToken(user.Id, refreshTokenHash, refreshExpiresAt));
+        var (deviceInfo, ipAddress) = CaptureClientMetadata();
+        _db.RefreshTokens.Add(new RefreshToken(user.Id, refreshTokenHash, refreshExpiresAt, deviceInfo, ipAddress));
         await _db.SaveChangesAsync(cancellationToken);
 
         return new AuthTokenResponse(
@@ -224,5 +230,19 @@ public sealed class AuthService : IAuthService
         {
             await _db.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    private (string? DeviceInfo, string? IpAddress) CaptureClientMetadata()
+    {
+        var ctx = _httpContextAccessor.HttpContext;
+        if (ctx is null)
+            return (null, null);
+
+        var ua = ctx.Request.Headers.UserAgent.FirstOrDefault();
+        var device = string.IsNullOrWhiteSpace(ua)
+            ? "Trình duyệt / Ứng dụng"
+            : ua.Length > 180 ? ua[..180] : ua;
+        var ip = ctx.Connection.RemoteIpAddress?.ToString();
+        return (device, ip);
     }
 }

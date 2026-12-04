@@ -1,5 +1,6 @@
 using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Common.Interfaces;
+using CineRush.Application.Notifications;
 using CineRush.Domain.Entities;
 using CineRush.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,7 @@ public sealed class BookingPostConfirmationProcessor : IBookingPostConfirmationP
     private readonly IImageStorageService _imageStorage;
     private readonly IEmailService _emailService;
     private readonly IRealtimeSeatNotifier _realtimeNotifier;
+    private readonly INotificationService _notificationService;
     private readonly IDateTimeProvider _clock;
     private readonly IQueueMetricsTracker _queueMetrics;
     private readonly ILogger<BookingPostConfirmationProcessor> _logger;
@@ -32,6 +34,7 @@ public sealed class BookingPostConfirmationProcessor : IBookingPostConfirmationP
         IImageStorageService imageStorage,
         IEmailService emailService,
         IRealtimeSeatNotifier realtimeNotifier,
+        INotificationService notificationService,
         IDateTimeProvider clock,
         IQueueMetricsTracker queueMetrics,
         ILogger<BookingPostConfirmationProcessor> logger)
@@ -41,6 +44,7 @@ public sealed class BookingPostConfirmationProcessor : IBookingPostConfirmationP
         _imageStorage = imageStorage;
         _emailService = emailService;
         _realtimeNotifier = realtimeNotifier;
+        _notificationService = notificationService;
         _clock = clock;
         _queueMetrics = queueMetrics;
         _logger = logger;
@@ -145,6 +149,14 @@ public sealed class BookingPostConfirmationProcessor : IBookingPostConfirmationP
         // 4. Push realtime SignalR notification that QR e-tickets are ready
         try
         {
+            await _notificationService.CreateAsync(
+                booking.UserId,
+                "TicketsReady",
+                "Vé điện tử QR đã sẵn sàng",
+                $"Mã QR cho phim {booking.Showtime.Movie.Title} ({booking.BookingCode}) đã sẵn sàng sử dụng.",
+                $"/Bookings/Confirmation/{booking.Id}",
+                cancellationToken);
+
             await _realtimeNotifier.NotifyUserBookingAsync(
                 booking.UserId,
                 new BookingRealtimeNotification(

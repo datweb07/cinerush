@@ -29,6 +29,7 @@ public class CineRushDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
 
@@ -42,6 +43,8 @@ public class CineRushDbContext : IdentityDbContext<ApplicationUser, IdentityRole
         {
             b.ToTable("users");
             b.Property(u => u.FullName).HasMaxLength(150).IsRequired();
+            b.Property(u => u.AvatarUrl).HasMaxLength(500);
+            b.Property(u => u.AvatarPublicId).HasMaxLength(255);
         });
         builder.Entity<IdentityRole<Guid>>().ToTable("roles");
         builder.Entity<IdentityUserRole<Guid>>().ToTable("user_roles");

@@ -1,0 +1,70 @@
+@model IReadOnlyCollection<UserSessionViewModel>
+@{
+    ViewData["Title"] = "Quản lý phiên đăng nhập";
+}
+
+<partial name="Partials/_AccountNav" />
+
+@if (TempData["SuccessMessage"] is string okMsg)
+{
+    <div class="alert alert-success py-2 small">@okMsg</div>
+}
+
+<div class="cr-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h5 fw-bold mb-1">Phiên đăng nhập &amp; Thiết bị</h1>
+            <p class="small text-secondary mb-0">Theo dõi các phiên đăng nhập gần đây và thu hồi ngay nếu thấy thiết bị lạ.</p>
+        </div>
+        <form asp-action="RevokeAllSessions" method="post" onsubmit="return confirm('Đăng xuất khỏi tất cả các thiết bị khác?');">
+            <button type="submit" class="btn btn-outline-danger btn-sm cr-touch px-3">Đăng xuất tất cả thiết bị khác</button>
+        </form>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <p class="small text-secondary mb-0">Hiện chỉ có phiên trình duyệt hiện tại đang hoạt động.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+                <thead>
+                    <tr>
+                        <th>Thiết bị / Trình duyệt</th>
+                        <th>Địa chỉ IP</th>
+                        <th>Đăng nhập lúc</th>
+                        <th>Hết hạn</th>
+                        <th>Trạng thái</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model)
+                    {
+                        <tr>
+                            <td class="text-truncate" style="max-width: 280px;" title="@s.DeviceInfo">@s.DeviceInfo</td>
+                            <td><code>@s.IpAddress</code></td>
+                            <td>@s.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@s.ExpiresAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>
+                                <span class="badge @(s.IsActive ? "text-bg-success" : "text-bg-secondary")">
+                                    @(s.IsActive ? "Đang hoạt động" : "Đã kết thúc")
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                @if (s.IsActive)
+                                {
+                                    <form asp-action="RevokeSession" method="post">
+                                        <input type="hidden" name="sessionId" value="@s.Id" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Thu hồi</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -43,9 +43,18 @@ public sealed class HttpEmailService : IEmailService
 
     public async Task SendBookingConfirmationAsync(BookingConfirmationEmail email, CancellationToken cancellationToken = default)
     {
-        var subject = $"[CineRush] Your Tickets for {email.MovieTitle} ({email.BookingCode})";
+        var subject = $"[CineRush] Vé điện tử phim {email.MovieTitle} ({email.BookingCode})";
         var html = BuildHtml(email);
+        await SendTransactionalEmailAsync(email.ToEmail, email.CustomerName, subject, html, cancellationToken);
+    }
 
+    public async Task SendTransactionalEmailAsync(
+        string toEmail,
+        string toName,
+        string subject,
+        string htmlBody,
+        CancellationToken cancellationToken = default)
+    {
         if (string.IsNullOrWhiteSpace(_options.ApiKey) ||
             string.Equals(_options.Provider, "LogOnly", StringComparison.OrdinalIgnoreCase))
         {
@@ -54,21 +63,19 @@ public sealed class HttpEmailService : IEmailService
                 await Task.Delay(_options.SimulatedHttpDelayMs, cancellationToken);
             }
 
-            _logger.LogInformation(
-                "Email [LogOnly] To={ToEmail}, Subject={Subject}, Booking={BookingCode}, Seats={Seats}",
-                email.ToEmail, subject, email.BookingCode, string.Join(",", email.SeatCodes));
+            _logger.LogInformation("Email [LogOnly] Subject={Subject}", subject);
             return;
         }
 
         if (string.Equals(_options.Provider, "Resend", StringComparison.OrdinalIgnoreCase))
         {
-            await SendViaResendAsync(email.ToEmail, subject, html, cancellationToken);
+            await SendViaResendAsync(toEmail, subject, htmlBody, cancellationToken);
             return;
         }
 
         if (string.Equals(_options.Provider, "Brevo", StringComparison.OrdinalIgnoreCase))
         {
-            await SendViaBrevoAsync(email.ToEmail, email.CustomerName, subject, html, cancellationToken);
+            await SendViaBrevoAsync(toEmail, toName, subject, htmlBody, cancellationToken);
             return;
         }
 

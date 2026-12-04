@@ -4,9 +4,11 @@
 @model IReadOnlyCollection<BookingDetailDto>
 @{
     ViewData["Title"] = "Vé của tôi";
+    var selectedStatus = ViewData["SelectedStatus"] as BookingStatus?;
     var breadcrumbs = new[]
     {
         new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Tài khoản", Url.Action("Profile", "Account")),
         new BreadcrumbItem("Vé của tôi")
     };
 
@@ -38,7 +40,40 @@
 
 <partial name="Partials/_Breadcrumb" model="breadcrumbs" />
 
-<h1 class="cr-section-title mb-4">Vé của tôi</h1>
+<div class="row g-4">
+    <div class="col-lg-3">
+        <partial name="Partials/_AccountNav" />
+    </div>
+    <div class="col-lg-9">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h1 class="cr-section-title mb-0">Vé của tôi</h1>
+            <a asp-controller="Home" asp-action="Privacy" asp-fragment="cancellation" class="small text-decoration-none">
+                Xem chính sách hủy &amp; hoàn vé
+            </a>
+        </div>
+
+        <ul class="nav nav-pills gap-2 mb-4" role="tablist" aria-label="Lọc đơn đặt vé theo trạng thái">
+            <li class="nav-item">
+                <a class="nav-link cr-touch @(selectedStatus is null ? "active" : "")"
+                   asp-action="MyBookings">Tất cả</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link cr-touch @(selectedStatus == BookingStatus.Confirmed ? "active" : "")"
+                   asp-action="MyBookings" asp-route-status="@BookingStatus.Confirmed">Đã xác nhận</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link cr-touch @(selectedStatus == BookingStatus.Pending ? "active" : "")"
+                   asp-action="MyBookings" asp-route-status="@BookingStatus.Pending">Chờ thanh toán</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link cr-touch @(selectedStatus == BookingStatus.Cancelled ? "active" : "")"
+                   asp-action="MyBookings" asp-route-status="@BookingStatus.Cancelled">Đã hủy</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link cr-touch @(selectedStatus == BookingStatus.Expired ? "active" : "")"
+                   asp-action="MyBookings" asp-route-status="@BookingStatus.Expired">Hết hạn</a>
+            </li>
+        </ul>
 
 @if (TempData["SuccessMessage"] is string successMsg)
 {
@@ -52,7 +87,7 @@
 @if (!Model.Any())
 {
     <partial name="Partials/_EmptyState"
-             model='new EmptyStateViewModel("Bạn chưa có vé nào", "Hãy chọn bộ phim yêu thích và đặt chỗ ngồi đẹp nhất ngay hôm nay!", "Khám phá phim đang chiếu", Url.Action("Index", "Movies"))' />
+             model='new EmptyStateViewModel("Không có đơn vé nào phù hợp", "Hãy chọn bộ phim yêu thích và đặt chỗ ngồi đẹp nhất ngay hôm nay!", "Khám phá phim đang chiếu", Url.Action("Index", "Movies"))' />
 }
 else
 {
@@ -66,6 +101,8 @@ else
                 BookingStatus.Cancelled => "text-bg-secondary",
                 _ => "text-bg-dark"
             };
+            var cancelCutoffUtc = booking.ShowtimeStartsAt.AddHours(-2);
+            var canCancelByTime = DateTimeOffset.UtcNow <= cancelCutoffUtc;
             <article class="cr-card p-3 p-md-4">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                     <div>
@@ -97,6 +134,25 @@ else
                         <span class="ms-3"><strong>Thanh toán:</strong> @TranslatePaymentStatus(booking.LatestPayment.Status) (@booking.LatestPayment.PaymentMethod)</span>
                     }
                 </div>
+
+                @if (booking.Status == BookingStatus.Confirmed)
+                {
+                    <div class="small text-secondary border rounded px-3 py-2 mb-3">
+                        @if (canCancelByTime)
+                        {
+                            <span>
+                                <strong>Chính sách hủy vé:</strong> Hỗ trợ hủy &amp; hoàn 100% (@booking.TotalAmount.ToString("N0") đ) trước
+                                <strong>@cancelCutoffUtc.ToLocalTime().ToString("HH:mm dd/MM/yyyy")</strong> (2 giờ trước suất chiếu).
+                            </span>
+                        }
+                        else
+                        {
+                            <span>
+                                <strong>Chính sách hủy vé:</strong> Đã qua hạn hủy miễn phí (2 giờ trước suất chiếu), vé không còn hỗ trợ hoàn tiền trực tuyến.
+                            </span>
+                        }
+                    </div>
+                }
 
                 @if (booking.Tickets.Any())
                 {
@@ -139,9 +195,15 @@ else
                     </a>
                     @if (booking.Status is BookingStatus.Pending or BookingStatus.Confirmed)
                     {
+                        var confirmMsg = booking.Status == BookingStatus.Confirmed
+                            ? $"Bạn có chắc muốn hủy đơn vé {booking.BookingCode}? Dự kiến hoàn {booking.TotalAmount:N0} đ theo chính sách hủy trước 2 giờ."
+                            : $"Bạn có chắc muốn hủy đơn vé {booking.BookingCode}? Ghế đang giữ sẽ được mở lại cho khách khác.";
                         <form asp-action="Cancel" asp-route-id="@booking.Id" method="post" class="d-inline"
-                              onsubmit="return confirm('Bạn có chắc muốn hủy đơn vé này? Ghế sẽ được mở lại cho khách khác.');">
-                            <button type="submit" class="btn btn-outline-danger btn-sm cr-touch px-3">Hủy vé</button>
+                              onsubmit="return confirm('@confirmMsg');">
+                            <button type="submit" class="btn btn-outline-danger btn-sm cr-touch px-3"
+                                    disabled="@(booking.Status == BookingStatus.Confirmed && !canCancelByTime)">
+                                Hủy vé
+                            </button>
                         </form>
                     }
                 </div>
@@ -149,3 +211,5 @@ else
         }
     </div>
 }
+    </div>
+</div>

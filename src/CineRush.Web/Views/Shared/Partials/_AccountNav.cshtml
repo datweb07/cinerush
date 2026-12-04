@@ -1,0 +1,28 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+}
+<div class="cr-card p-2 px-3 mb-4">
+    <ul class="nav cr-admin-nav small gap-1">
+        <li class="nav-item">
+            <a class="nav-link @(currentController == "Account" && currentAction == "Profile" ? "active" : "")"
+               asp-controller="Account" asp-action="Profile">Hồ sơ cá nhân</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentController == "Bookings" && currentAction == "MyBookings" ? "active" : "")"
+               asp-controller="Bookings" asp-action="MyBookings">Lịch sử đặt vé</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentController == "Notifications" ? "active" : "")"
+               asp-controller="Notifications" asp-action="Index">Thông báo</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentController == "Account" && currentAction == "ChangePassword" ? "active" : "")"
+               asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentController == "Account" && currentAction == "Sessions" ? "active" : "")"
+               asp-controller="Account" asp-action="Sessions">Phiên đăng nhập</a>
+        </li>
+    </ul>
+</div>

@@ -1,3 +1,5 @@
+using System.Net.Http.Headers;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using CineRush.Application.Admin;
@@ -6,6 +8,7 @@ using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Cinemas;
 using CineRush.Application.Common.Interfaces;
 using CineRush.Application.Movies.Interfaces;
+using CineRush.Application.Notifications;
 using CineRush.Application.Reviews;
 using CineRush.Application.Staff;
 using CineRush.Domain.Constants;
@@ -18,13 +21,16 @@ using CineRush.Infrastructure.Email;
 using CineRush.Infrastructure.Identity;
 using CineRush.Infrastructure.Messaging;
 using CineRush.Infrastructure.Movies;
+using CineRush.Infrastructure.Notifications;
 using CineRush.Infrastructure.Persistence;
 using CineRush.Infrastructure.Persistence.Seed;
 using CineRush.Infrastructure.Reviews;
 using CineRush.Infrastructure.Services;
 using CineRush.Infrastructure.Staff;
 using CineRush.Infrastructure.Storage;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -124,7 +130,7 @@ public static class DependencyInjection
         services.Configure<JwtSettings>(jwtSection);
         var jwtSettings = jwtSection.Get<JwtSettings>() ?? new JwtSettings();
 
-        services
+        var authBuilder = services
             .AddAuthentication(options =>
             {
                 options.DefaultScheme = AuthSchemes.Smart;
@@ -204,6 +210,42 @@ public static class DependencyInjection
                 };
             });
 
+        var googleClientId = configuration["Authentication:Google:ClientId"];
+        var googleClientSecret = configuration["Authentication:Google:ClientSecret"];
+        if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
+        {
+            authBuilder.AddOAuth("Google", "Google", options =>
+            {
+                options.ClientId = googleClientId;
+                options.ClientSecret = googleClientSecret;
+                options.CallbackPath = "/signin-google";
+                options.SignInScheme = IdentityConstants.ExternalScheme;
+                options.AuthorizationEndpoint = "https://accounts.google.com/o/oauth2/v2/auth";
+                options.TokenEndpoint = "https://oauth2.googleapis.com/token";
+                options.UserInformationEndpoint = "https://www.googleapis.com/oauth2/v2/userinfo";
+                options.Scope.Add("openid");
+                options.Scope.Add("profile");
+                options.Scope.Add("email");
+                options.ClaimActions.MapJsonKey(ClaimTypes.NameIdentifier, "id");
+                options.ClaimActions.MapJsonKey(ClaimTypes.Name, "name");
+                options.ClaimActions.MapJsonKey(ClaimTypes.Email, "email");
+                options.ClaimActions.MapJsonKey("picture", "picture");
+                options.Events = new OAuthEvents
+                {
+                    OnCreatingTicket = async ctx =>
+                    {
+                        using var request = new HttpRequestMessage(HttpMethod.Get, ctx.Options.UserInformationEndpoint);
+                        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ctx.AccessToken);
+                        using var response = await ctx.Backchannel.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ctx.HttpContext.RequestAborted);
+                        response.EnsureSuccessStatusCode();
+                        using var userDoc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ctx.HttpContext.RequestAborted));
+                        ctx.RunClaimActions(userDoc.RootElement);
+                    }
+                };
+            });
+        }
+
         services.AddAuthorization(options =>
         {
             options.AddPolicy(AuthPolicies.RequireAdmin, policy => policy.RequireRole(AppRoles.Admin));
@@ -258,6 +300,7 @@ public static class DependencyInjection
 
         services.AddScoped<IMovieCatalogService, MovieCatalogService>();
         services.AddScoped<ICinemaCatalogService, CinemaCatalogService>();
+        services.AddScoped<INotificationService, NotificationService>();
         services.AddSingleton<IPaymentSignatureService, HmacPaymentSignatureService>();
         services.TryAddScoped<IRealtimeSeatNotifier, NullRealtimeSeatNotifier>();
         services.AddScoped<ISeatHoldStrategy, OptimisticSeatHoldStrategy>();
