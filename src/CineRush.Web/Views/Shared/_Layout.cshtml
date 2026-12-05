@@ -8,6 +8,8 @@
     var pageTitle = ViewData["Title"]?.ToString();
     var fullTitle = string.IsNullOrWhiteSpace(pageTitle) ? $"{brand.Name} — {brand.Tagline}" : $"{pageTitle} | {brand.Name}";
     var metaDescription = ViewData["MetaDescription"]?.ToString() ?? $"{brand.Name} — Hệ thống rạp chiếu phim hiện đại, đặt vé trực tuyến nhanh chóng, chọn ghế trực quan và nhiều ưu đãi hấp dẫn.";
+    var canonicalUrl = $"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path}";
+    var ogImage = ViewData["OgImage"]?.ToString() ?? $"{Context.Request.Scheme}://{Context.Request.Host}/images/poster-placeholder.svg";
 }
 <!DOCTYPE html>
 <html lang="vi" data-bs-theme="dark">
@@ -15,7 +17,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="@metaDescription" />
+    <meta name="theme-color" content="#e50914" />
+    <link rel="canonical" href="@canonicalUrl" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta property="og:site_name" content="@brand.Name" />
+    <meta property="og:type" content="@(ViewData["OgType"]?.ToString() ?? "website")" />
+    <meta property="og:title" content="@fullTitle" />
+    <meta property="og:description" content="@metaDescription" />
+    <meta property="og:url" content="@canonicalUrl" />
+    <meta property="og:image" content="@ogImage" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@fullTitle" />
+    <meta name="twitter:description" content="@metaDescription" />
+    <meta name="twitter:image" content="@ogImage" />
     <title>@fullTitle</title>
+    @await RenderSectionAsync("StructuredData", required: false)
     <script>
         (function () {
             try {
@@ -284,6 +300,18 @@
             </div>
         </div>
     </footer>
+
+    <div id="cookieConsentBanner" class="position-fixed bottom-0 start-0 end-0 p-3 d-none" style="z-index: 1060;">
+        <div class="container">
+            <div class="cr-card p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 shadow-lg">
+                <div class="small text-secondary">
+                    CineRush sử dụng cookie thiết yếu để duy trì phiên đăng nhập, giữ ghế và cá nhân hóa trải nghiệm đặt vé của bạn.
+                    <a href="/trang/bao-mat" class="text-decoration-none">Tìm hiểu thêm</a>.
+                </div>
+                <button id="btnAcceptCookies" type="button" class="btn btn-brand btn-sm cr-touch px-3">Đồng ý</button>
+            </div>
+        </div>
+    </div>
 
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" defer></script>
     <script src="~/js/site.js" asp-append-version="true" defer></script>

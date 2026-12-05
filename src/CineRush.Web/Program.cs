@@ -102,6 +102,7 @@ public class Program
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation()
                     .AddMeter(CineRushMetrics.MeterName)
+                    .AddMeter(CineRush.Infrastructure.Observability.CineRushBusinessMetrics.MeterName)
                     .AddPrometheusExporter();
 
                 if (!string.IsNullOrWhiteSpace(otlpEndpoint))
@@ -150,6 +151,8 @@ public class Program
             options.AddPolicy(OutputCachePolicyNames.MovieDetail, new BypassableOutputCachePolicy(TimeSpan.FromSeconds(30), "movies"));
         });
 
+        builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+
         builder.Services.AddProblemDetails(options =>
         {
             options.CustomizeProblemDetails = ctx =>
@@ -179,8 +182,35 @@ public class Program
 
         var app = builder.Build();
 
-        // Force registration of custom OpenTelemetry observable gauges at startup
+        // Force registration of custom OpenTelemetry observable gauges & business meters at startup
         _ = app.Services.GetRequiredService<CineRushMetrics>();
+        _ = app.Services.GetRequiredService<CineRush.Infrastructure.Observability.CineRushBusinessMetrics>();
+
+        var supportedCultures = new[] { "vi-VN", "en-US" };
+        app.UseRequestLocalization(new RequestLocalizationOptions()
+            .SetDefaultCulture("vi-VN")
+            .AddSupportedCultures(supportedCultures)
+            .AddSupportedUICultures(supportedCultures));
+
+        app.Use(async (context, next) =>
+        {
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            context.Response.Headers["X-Frame-Options"] = "DENY";
+            context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+            context.Response.Headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()";
+            if (!context.Request.Path.StartsWithSegments("/swagger"))
+            {
+                context.Response.Headers["Content-Security-Policy"] =
+                    "default-src 'self'; " +
+                    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " +
+                    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+                    "font-src 'self' https://fonts.gstatic.com data:; " +
+                    "img-src 'self' data: blob: https:; " +
+                    "frame-src 'self' https://www.youtube-nocookie.com https://www.openstreetmap.org; " +
+                    "connect-src 'self' ws: wss:;";
+            }
+            await next();
+        });
 
         app.UseForwardedHeaders();
         app.UseMiddleware<CorrelationIdMiddleware>();

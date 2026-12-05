@@ -17,7 +17,9 @@ using CineRush.Application.Reviews;
 using CineRush.Application.Staff;
 using CineRush.Domain.Constants;
 using CineRush.Infrastructure.Admin;
+using CineRush.Infrastructure.BackgroundJobs;
 using CineRush.Infrastructure.Bookings;
+using CineRush.Infrastructure.Observability;
 using CineRush.Infrastructure.Bookings.Strategies;
 using CineRush.Infrastructure.Caching;
 using CineRush.Infrastructure.Cinemas;
@@ -288,6 +290,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
 
         services.AddSingleton<ICacheMetricsTracker, CacheMetricsTracker>();
+        services.AddSingleton<CineRushBusinessMetrics>();
         services.AddSingleton<ICacheService, RedisCacheAsideService>();
 
         services.AddSingleton<IQrCodeGenerator, PngQrCodeGenerator>();
@@ -328,6 +331,7 @@ public static class DependencyInjection
         services.AddScoped<IStaffOperationsService, StaffOperationsService>();
         services.AddScoped<ISeatHoldSweeper, SeatHoldSweeper>();
         services.AddHostedService<SeatHoldSweeperHostedService>();
+        services.AddHostedService<CinemaMaintenanceHostedService>();
 
         services.AddScoped<DatabaseSeeder>();
 
