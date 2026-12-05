@@ -1,0 +1,47 @@
+@using CineRush.Application.Admin
+@model IReadOnlyCollection<ContactMessageDto>
+@{
+    ViewData["Title"] = "Hộp thư liên hệ";
+}
+
+<partial name="_AdminNav" />
+
+<h1 class="h4 fw-bold mb-3">Hộp thư liên hệ khách hàng</h1>
+
+@if (!Model.Any())
+{
+    <div class="cr-card p-4 text-center text-secondary small">Chưa có thư liên hệ nào từ khách hàng.</div>
+}
+else
+{
+    <div class="d-flex flex-column gap-3">
+        @foreach (var c in Model)
+        {
+            <div class="cr-card p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div>
+                        <span class="badge @(c.Status == "New" ? "text-bg-warning text-dark" : "text-bg-success") me-2">@c.Status</span>
+                        <strong>@c.Subject</strong>
+                        <span class="small text-secondary ms-2">@c.FullName (@c.Email)</span>
+                    </div>
+                    <span class="small text-secondary">@c.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                </div>
+                <p class="small mb-2">@c.Message</p>
+                @if (!string.IsNullOrWhiteSpace(c.AdminReply))
+                {
+                    <div class="small text-success border-start border-success border-3 ps-2">
+                        <strong>Đã phản hồi (@c.RepliedAt?.ToLocalTime().ToString("dd/MM HH:mm")):</strong> @c.AdminReply
+                    </div>
+                }
+                else
+                {
+                    <form asp-action="ReplyContact" method="post" class="d-flex gap-2 mt-2">
+                        <input type="hidden" name="id" value="@c.Id" />
+                        <input name="reply" class="form-control form-control-sm" placeholder="Nhập nội dung phản hồi (gửi email trực tiếp)..." required />
+                        <button type="submit" class="btn btn-brand btn-sm text-nowrap">Gửi phản hồi</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+}

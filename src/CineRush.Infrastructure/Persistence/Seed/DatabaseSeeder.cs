@@ -35,6 +35,7 @@ public sealed class DatabaseSeeder
         await SeedCatalogAndShowtimesAsync(cancellationToken);
         await SeedVouchersAsync(cancellationToken);
         await SeedFoodItemsAsync(cancellationToken);
+        await SeedCmsAndSettingsAsync(cancellationToken);
     }
 
     private async Task SeedRolesAsync()
@@ -335,5 +336,54 @@ public sealed class DatabaseSeeder
         await _db.MembershipTiers.AddRangeAsync(tiers, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         _logger.LogInformation("Seeded {Count} membership tiers.", tiers.Length);
+    }
+
+    private async Task SeedCmsAndSettingsAsync(CancellationToken cancellationToken)
+    {
+        if (!await _db.CmsPages.AnyAsync(cancellationToken))
+        {
+            await _db.CmsPages.AddRangeAsync(
+            [
+                new CmsPage("gioi-thieu", "Giới thiệu CineRush",
+                    "CineRush là hệ thống rạp chiếu phim hiện đại mang đến trải nghiệm điện ảnh chuẩn quốc tế với phòng chiếu IMAX, Dolby Atmos cùng dịch vụ đặt vé trực tuyến nhanh chóng và tiện lợi."),
+                new CmsPage("dieu-khoan", "Điều khoản sử dụng",
+                    "Khách hàng vui lòng xuất trình mã QR vé điện tử tại cửa soát vé trước giờ chiếu ít nhất 15 phút. Vé đã qua giờ chiếu không hỗ trợ hoàn/đổi."),
+                new CmsPage("bao-mat", "Chính sách bảo mật",
+                    "CineRush cam kết bảo vệ thông tin cá nhân của khách hàng, chỉ sử dụng cho mục đích xác nhận vé, tích điểm thành viên và hỗ trợ chăm sóc khách hàng."),
+                new CmsPage("chinh-sach-huy-ve", "Chính sách hủy & hoàn vé",
+                    "Hỗ trợ hủy và hoàn 100% giá trị đơn vé trực tuyến trước giờ chiếu ít nhất 2 giờ. Sau thời điểm này, vé không thể hủy trực tuyến.")
+            ], cancellationToken);
+        }
+
+        if (!await _db.Faqs.AnyAsync(cancellationToken))
+        {
+            await _db.Faqs.AddRangeAsync(
+            [
+                new FaqItem("Đặt vé", "Tôi có thể giữ ghế trong bao lâu trước khi thanh toán?",
+                    "Hệ thống giữ ghế tối đa 8 phút để bạn hoàn tất chọn bắp nước và thanh toán. Sau thời gian này, ghế sẽ tự động mở lại.", 1),
+                new FaqItem("Hủy & Hoàn vé", "Chính sách hủy vé và hoàn tiền như thế nào?",
+                    "Bạn có thể hủy vé trực tiếp tại mục 'Vé của tôi' trước giờ chiếu tối thiểu 2 giờ để được hoàn 100% giá trị đơn.", 2),
+                new FaqItem("Thành viên", "Điểm thưởng thành viên được tính ra sao?",
+                    "Mỗi 10.000đ chi tiêu được tích 1 điểm nhân với hệ số hạng thành viên (từ x1.0 đến x2.0). Điểm có thể đổi lấy voucher giảm giá trực tiếp.", 3),
+                new FaqItem("Tại rạp", "Tôi có cần in vé giấy khi đến rạp không?",
+                    "Không cần. Bạn chỉ cần xuất trình mã QR vé điện tử trong mục 'Vé của tôi' hoặc email xác nhận tại cổng soát vé.", 4)
+            ], cancellationToken);
+        }
+
+        if (!await _db.SystemSettings.AnyAsync(cancellationToken))
+        {
+            await _db.SystemSettings.AddRangeAsync(
+            [
+                new SystemSetting("Booking.SeatHoldMinutes", "8", "Booking", "Thời gian giữ ghế tạm thời (phút)"),
+                new SystemSetting("Booking.CancellationNoticeHours", "2", "Booking", "Hạn hủy vé trước giờ chiếu (giờ)"),
+                new SystemSetting("Feature.EnableLoyalty", "true", "FeatureFlags", "Bật chương trình tích & đổi điểm thành viên"),
+                new SystemSetting("Feature.EnableFoodOrdering", "true", "FeatureFlags", "Cho phép đặt bắp nước/combo cùng vé"),
+                new SystemSetting("Reviews.RequireConfirmedBooking", "false", "Reviews", "Chỉ cho phép khách đã mua vé gửi đánh giá"),
+                new SystemSetting("Brand.Hotline", "1900 6868", "Brand", "Số hotline chăm sóc khách hàng"),
+                new SystemSetting("Brand.SupportEmail", "hotro@cinerush.vn", "Brand", "Email hỗ trợ khách hàng")
+            ], cancellationToken);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
     }
 }

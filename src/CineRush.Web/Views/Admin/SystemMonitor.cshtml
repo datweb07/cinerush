@@ -64,10 +64,24 @@
     </div>
 </div>
 
-<div class="cr-card">
+<div class="cr-card mb-4">
     <div class="card-header px-4 py-3 fw-semibold small">Biểu đồ tỉ lệ trúng Cache (%) &amp; Kết nối đang hoạt động</div>
     <div class="card-body p-4">
         <canvas id="livePerfChart" height="90"></canvas>
+    </div>
+</div>
+
+<div class="cr-card">
+    <div class="card-header px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold small">Hàng đợi lỗi (Dead-Letter Queue — DLQ)</span>
+        <div class="d-flex gap-2">
+            <button id="btnRefreshDlq" type="button" class="btn btn-outline-secondary btn-sm">Kiểm tra DLQ</button>
+            <button id="btnReplayDlq" type="button" class="btn btn-brand btn-sm">Replay DLQ</button>
+        </div>
+    </div>
+    <div class="card-body p-3">
+        <div id="dlqStatusMsg" class="small text-secondary mb-2">Nhấn "Kiểm tra DLQ" để xem các bản tin lỗi trong RabbitMQ DLQ.</div>
+        <div id="dlqListContainer" class="table-responsive"></div>
     </div>
 </div>
 
@@ -136,6 +150,40 @@
 
             poll();
             setInterval(poll, 3000);
+
+            async function loadDlq() {
+                const statusEl = document.getElementById('dlqStatusMsg');
+                const container = document.getElementById('dlqListContainer');
+                statusEl.textContent = 'Đang kiểm tra hàng đợi DLQ...';
+                try {
+                    const res = await fetch('/api/v1/system/dlq?maxCount=20', { credentials: 'same-origin' });
+                    if (!res.ok) { statusEl.textContent = 'Không thể đọc DLQ.'; return; }
+                    const data = await res.json();
+                    statusEl.textContent = `Transport: ${data.transportMode} · Tổng bản tin trong DLQ: ${data.totalMessages}`;
+                    if (!data.messages || data.messages.length === 0) {
+                        container.innerHTML = '<div class="small text-secondary">DLQ hiện đang trống.</div>';
+                        return;
+                    }
+                    const rows = data.messages.map(m =>
+                        `<tr><td><code>${m.messageId}</code></td><td>${m.retryCount}</td><td class="small text-break">${m.payloadPreview}</td></tr>`
+                    ).join('');
+                    container.innerHTML = `<table class="table table-sm small mb-0"><thead><tr><th>Message ID</th><th>Retries</th><th>Payload</th></tr></thead><tbody>${rows}</tbody></table>`;
+                } catch {
+                    statusEl.textContent = 'Lỗi kết nối khi kiểm tra DLQ.';
+                }
+            }
+
+            document.getElementById('btnRefreshDlq')?.addEventListener('click', loadDlq);
+            document.getElementById('btnReplayDlq')?.addEventListener('click', async () => {
+                if (!confirm('Xác nhận đẩy lại tối đa 20 bản tin từ DLQ về hàng đợi chính?')) return;
+                const statusEl = document.getElementById('dlqStatusMsg');
+                const res = await fetch('/api/v1/system/dlq/replay?maxCount=20', { method: 'POST', credentials: 'same-origin' });
+                if (res.ok) {
+                    const r = await res.json();
+                    statusEl.textContent = r.message;
+                    await loadDlq();
+                }
+            });
         })();
     </script>
 }

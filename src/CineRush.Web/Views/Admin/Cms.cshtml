@@ -1,0 +1,145 @@
+@using CineRush.Application.Admin
+@{
+    ViewData["Title"] = "Quản lý CMS, Banner & FAQ";
+    var banners = ViewBag.Banners as IReadOnlyCollection<BannerDto> ?? Array.Empty<BannerDto>();
+    var pages = ViewBag.Pages as IReadOnlyCollection<CmsPageDto> ?? Array.Empty<CmsPageDto>();
+    var faqs = ViewBag.Faqs as IReadOnlyCollection<FaqItemDto> ?? Array.Empty<FaqItemDto>();
+}
+
+<partial name="_AdminNav" />
+
+<h1 class="h4 fw-bold mb-4">Quản lý nội dung (CMS, Banner &amp; FAQ)</h1>
+
+<!-- Banners -->
+<section class="cr-card p-3 mb-4">
+    <h2 class="h6 fw-bold mb-3">1. Banner quảng bá</h2>
+    <form asp-action="CreateBanner" method="post" class="row g-2 align-items-end mb-3">
+        <div class="col-md-3">
+            <label class="form-label small mb-1">Tiêu đề</label>
+            <input name="title" class="form-control form-control-sm" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small mb-1">URL ảnh</label>
+            <input name="imageUrl" class="form-control form-control-sm" placeholder="https://..." required />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Liên kết</label>
+            <input name="linkUrl" class="form-control form-control-sm" placeholder="/Movies" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Vị trí</label>
+            <select name="placement" class="form-select form-select-sm">
+                <option value="Hero">Hero</option>
+                <option value="Promo">Khuyến mãi</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-brand btn-sm">Thêm banner</button>
+        </div>
+    </form>
+
+    @if (banners.Any())
+    {
+        <table class="table table-sm small align-middle mb-0">
+            <thead><tr><th>Tiêu đề</th><th>Vị trí</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+            <tbody>
+                @foreach (var b in banners)
+                {
+                    <tr>
+                        <td class="fw-semibold">@b.Title</td>
+                        <td>@b.Placement</td>
+                        <td><span class="badge @(b.IsActive ? "text-bg-success" : "text-bg-secondary")">@(b.IsActive ? "Hiển thị" : "Ẩn")</span></td>
+                        <td class="text-end text-nowrap">
+                            <form asp-action="ToggleBanner" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@b.Id" />
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">@(b.IsActive ? "Ẩn" : "Hiện")</button>
+                            </form>
+                            <form asp-action="DeleteBanner" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@b.Id" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+<!-- Static CMS Pages -->
+<section class="cr-card p-3 mb-4">
+    <h2 class="h6 fw-bold mb-3">2. Trang tĩnh (Giới thiệu, Điều khoản, Bảo mật, Hủy vé)</h2>
+    <div class="row g-3">
+        @foreach (var p in pages)
+        {
+            <div class="col-lg-6">
+                <form asp-action="SaveCmsPage" method="post" class="border rounded p-3 h-100">
+                    <input type="hidden" name="slug" value="@p.Slug" />
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <code>/trang/@p.Slug</code>
+                        <a href="/trang/@p.Slug" target="_blank" class="small text-decoration-none">Xem trang ↗</a>
+                    </div>
+                    <div class="mb-2">
+                        <input name="title" value="@p.Title" class="form-control form-control-sm fw-semibold" required />
+                    </div>
+                    <div class="mb-2">
+                        <textarea name="content" rows="4" class="form-control form-control-sm">@p.Content</textarea>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label class="form-check small m-0">
+                            <input type="checkbox" class="form-check-input" name="isPublished" value="true" checked="@p.IsPublished" /> Công khai
+                        </label>
+                        <button type="submit" class="btn btn-outline-primary btn-sm">Lưu trang</button>
+                    </div>
+                </form>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- FAQs -->
+<section class="cr-card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">3. Câu hỏi thường gặp (FAQ)</h2>
+        <a href="/faq" target="_blank" class="small text-decoration-none">Xem trang FAQ ↗</a>
+    </div>
+    <form asp-action="CreateFaq" method="post" class="row g-2 align-items-end mb-3">
+        <div class="col-md-2">
+            <label class="form-label small mb-1">Nhóm</label>
+            <input name="category" value="Đặt vé" class="form-control form-control-sm" required />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small mb-1">Câu hỏi</label>
+            <input name="question" class="form-control form-control-sm" required />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small mb-1">Câu trả lời</label>
+            <input name="answer" class="form-control form-control-sm" required />
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-brand btn-sm">Thêm FAQ</button>
+        </div>
+    </form>
+
+    <table class="table table-sm small align-middle mb-0">
+        <thead><tr><th>Nhóm</th><th>Câu hỏi</th><th class="text-end">Thao tác</th></tr></thead>
+        <tbody>
+            @foreach (var f in faqs)
+            {
+                <tr>
+                    <td><span class="badge text-bg-secondary">@f.Category</span></td>
+                    <td>
+                        <div class="fw-semibold">@f.Question</div>
+                        <div class="text-secondary">@f.Answer</div>
+                    </td>
+                    <td class="text-end">
+                        <form asp-action="DeleteFaq" method="post" class="d-inline">
+                            <input type="hidden" name="id" value="@f.Id" />
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</section>

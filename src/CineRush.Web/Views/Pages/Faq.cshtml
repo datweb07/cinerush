@@ -1,0 +1,53 @@
+@using CineRush.Application.Admin
+@using CineRush.Web.Models
+@model IReadOnlyCollection<FaqItemDto>
+@{
+    ViewData["Title"] = "Câu hỏi thường gặp (FAQ)";
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Câu hỏi thường gặp")
+    };
+    var grouped = Model.GroupBy(f => f.Category).ToArray();
+}
+
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="cr-section-title mb-1">Câu hỏi thường gặp</h1>
+        <p class="small text-secondary mb-0">Giải đáp nhanh các thắc mắc về đặt vé, hủy vé, điểm thưởng và dịch vụ tại rạp.</p>
+    </div>
+    <a href="/lien-he" class="btn btn-brand btn-sm cr-touch px-3">Cần hỗ trợ thêm? Liên hệ</a>
+</div>
+
+@if (!grouped.Any())
+{
+    <div class="cr-card p-4 text-center text-secondary small">Nội dung FAQ đang được cập nhật.</div>
+}
+else
+{
+    var idx = 0;
+    foreach (var grp in grouped)
+    {
+        <h2 class="h5 fw-bold mt-4 mb-3">@grp.Key</h2>
+        <div class="accordion mb-3" id="faqAccordion_@idx">
+            @foreach (var item in grp)
+            {
+                var collapseId = $"faqCollapse_{item.Id:N}";
+                <div class="accordion-item">
+                    <h3 class="accordion-header">
+                        <button class="accordion-button collapsed fw-semibold" type="button"
+                                data-bs-toggle="collapse" data-bs-target="#@collapseId" aria-expanded="false">
+                            @item.Question
+                        </button>
+                    </h3>
+                    <div id="@collapseId" class="accordion-collapse collapse" data-bs-parent="#faqAccordion_@idx">
+                        <div class="accordion-body small lh-lg">@item.Answer</div>
+                    </div>
+                </div>
+            }
+        </div>
+        idx++;
+    }
+}

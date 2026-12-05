@@ -1,0 +1,103 @@
+@using CineRush.Application.Admin
+@using CineRush.Application.Bookings.DTOs
+@using CineRush.Domain.Enums
+@model ShowtimeSeatMapDto?
+@{
+    ViewData["Title"] = "Bán vé tại quầy (POS)";
+    var showtimes = ViewBag.Showtimes as IReadOnlyCollection<StaffShowtimeCheckInStatDto> ?? Array.Empty<StaffShowtimeCheckInStatDto>();
+}
+
+<div class="cr-card p-2 px-3 mb-4">
+    <ul class="nav cr-admin-nav small gap-1">
+        <li class="nav-item">
+            <a class="nav-link" asp-controller="Staff" asp-action="CheckIn">Soát vé QR</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link active" asp-controller="Staff" asp-action="Pos">Bán vé tại quầy (POS)</a>
+        </li>
+    </ul>
+</div>
+
+@if (TempData["SuccessMessage"] is string ok)
+{
+    <div class="alert alert-success py-2 small">@ok</div>
+}
+@if (TempData["ErrorMessage"] is string err)
+{
+    <div class="alert alert-danger py-2 small">@err</div>
+}
+
+<div class="cr-card p-3 mb-4">
+    <form asp-action="Pos" method="get" class="row g-2 align-items-end">
+        <div class="col-md-9">
+            <label for="posShowtimeSelect" class="form-label small fw-semibold mb-1">Chọn suất chiếu hôm nay</label>
+            <select id="posShowtimeSelect" name="showtimeId" class="form-select cr-touch" onchange="this.form.submit()">
+                @foreach (var s in showtimes)
+                {
+                    <option value="@s.ShowtimeId" selected="@(Model?.ShowtimeId == s.ShowtimeId)">
+                        @s.StartsAt.ToLocalTime().ToString("dd/MM HH:mm") — @s.MovieTitle (@s.CinemaName · @s.AuditoriumName) [Còn @(s.TotalSeats - s.SoldSeats)/@s.TotalSeats ghế]
+                    </option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3 d-grid">
+            <button type="submit" class="btn btn-outline-primary cr-touch">Tải sơ đồ ghế</button>
+        </div>
+    </form>
+</div>
+
+@if (Model is null)
+{
+    <div class="cr-card p-4 text-center text-secondary small">Không có suất chiếu nào đang mở bán hôm nay.</div>
+}
+else
+{
+    <form asp-action="PosSell" method="post" class="cr-card p-4">
+        <input type="hidden" name="showtimeId" value="@Model.ShowtimeId" />
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h1 class="h5 fw-bold mb-0">@Model.MovieTitle</h1>
+                <div class="small text-secondary">@Model.CinemaName · @Model.AuditoriumName · @Model.StartsAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+            </div>
+            <span class="badge text-bg-info">Chọn ghế trống rồi xuất vé ngay</span>
+        </div>
+
+        <div class="d-flex flex-column gap-2 mb-4">
+            @foreach (var rowGroup in Model.Seats.GroupBy(s => s.RowLabel).OrderBy(g => g.Key))
+            {
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="fw-bold small text-secondary" style="width: 24px;">@rowGroup.Key</span>
+                    @foreach (var seat in rowGroup.OrderBy(s => s.ColNumber))
+                    {
+                        var isAvail = seat.EffectiveStatus == ShowtimeSeatStatus.Available;
+                        <label class="btn btn-sm @(isAvail ? "btn-outline-light" : "btn-secondary disabled opacity-50") cr-touch" style="min-width: 58px;">
+                            @if (isAvail)
+                            {
+                                <input type="checkbox" class="form-check-input me-1" name="showtimeSeatIds" value="@seat.ShowtimeSeatId" />
+                            }
+                            @seat.SeatCode
+                        </label>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="row g-2 align-items-end border-top pt-3">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Hình thức thanh toán tại quầy</label>
+                <select name="paymentMethod" class="form-select cr-touch">
+                    <option value="POS-Cash">Tiền mặt (Cash)</option>
+                    <option value="POS-Card">Quẹt thẻ (POS Card)</option>
+                    <option value="POS-QR">Chuyển khoản QR tại quầy</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Mã ưu đãi (nếu có)</label>
+                <input name="voucherCode" class="form-control cr-touch text-uppercase" placeholder="WELCOME20..." />
+            </div>
+            <div class="col-md-4 d-grid">
+                <button type="submit" class="btn btn-brand cr-touch">Thanh toán &amp; Xuất vé QR</button>
+            </div>
+        </div>
+    </form>
+}
