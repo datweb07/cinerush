@@ -186,11 +186,39 @@
     window.addEventListener("pageshow", clearSlowNotice);
   }
 
+  function initCookieConsent() {
+    const banner = document.getElementById("cookieConsentBanner");
+    const btn = document.getElementById("btnAcceptCookies");
+    if (!banner || !btn) return;
+    try {
+      if (localStorage.getItem("cinerush_cookie_consent") === "1") return;
+      banner.classList.remove("d-none");
+      btn.addEventListener("click", () => {
+        localStorage.setItem("cinerush_cookie_consent", "1");
+        banner.classList.add("d-none");
+      });
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function registerPwaServiceWorker() {
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {
+          // Non-fatal
+        });
+      });
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initThemeToggle();
     initHeroSlider();
     initPromoCopyButtons();
     initTooltips();
     initColdStartIndicator();
+    initCookieConsent();
+    registerPwaServiceWorker();
   });
 })();

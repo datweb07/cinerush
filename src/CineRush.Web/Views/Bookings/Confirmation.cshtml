@@ -156,6 +156,9 @@
             </button>
             @if (isConfirmed)
             {
+                <a asp-action="Calendar" asp-route-id="@Model.Id" class="btn btn-outline-secondary cr-touch px-3">
+                    Thêm vào lịch (.ics)
+                </a>
                 <form asp-action="ResendTicketEmail" asp-route-id="@Model.Id" method="post" class="d-inline">
                     <button type="submit" class="btn btn-outline-primary cr-touch px-4">Gửi lại email vé</button>
                 </form>

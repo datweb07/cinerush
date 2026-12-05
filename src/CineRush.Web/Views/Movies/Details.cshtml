@@ -5,6 +5,14 @@
 @model MovieDetailDto
 @{
     ViewData["Title"] = Model.Title;
+    ViewData["OgType"] = "video.movie";
+    ViewData["MetaDescription"] = !string.IsNullOrWhiteSpace(Model.Synopsis)
+        ? (Model.Synopsis.Length > 155 ? Model.Synopsis[..155] + "…" : Model.Synopsis)
+        : $"Đặt vé xem phim {Model.Title} ({Model.DurationMinutes} phút) tại hệ thống rạp CineRush.";
+    if (!string.IsNullOrWhiteSpace(Model.PosterUrl))
+    {
+        ViewData["OgImage"] = Model.PosterUrl;
+    }
     ViewData["MetaDescription"] = $"Xem lịch chiếu, trailer và đặt vé phim {Model.Title} ({Model.DurationMinutes} phút, {Model.RatingLabel}) tại CineRush.";
     var reviewsSummary = ViewBag.Reviews as MovieReviewsSummaryDto;
     var posterSrc = ImageUrlHelper.Optimize(Model.PosterUrl, 480);
@@ -321,6 +329,34 @@
         </div>
     </div>
 </div>
+
+@section StructuredData {
+    @{
+        var jsonLdObj = new Dictionary<string, object?>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "Movie",
+            ["name"] = Model.Title,
+            ["description"] = Model.Synopsis,
+            ["image"] = Model.PosterUrl,
+            ["director"] = new Dictionary<string, object?> { ["@type"] = "Person", ["name"] = Model.Director },
+            ["datePublished"] = Model.ReleaseDate.ToString("yyyy-MM-dd"),
+            ["duration"] = $"PT{Model.DurationMinutes}M",
+            ["genre"] = Model.Genres
+        };
+        if (reviewsSummary is { TotalReviews: > 0 })
+        {
+            jsonLdObj["aggregateRating"] = new Dictionary<string, object?>
+            {
+                ["@type"] = "AggregateRating",
+                ["ratingValue"] = reviewsSummary.AverageRating,
+                ["reviewCount"] = reviewsSummary.TotalReviews
+            };
+        }
+        var jsonLd = System.Text.Json.JsonSerializer.Serialize(jsonLdObj);
+    }
+    <script type="application/ld+json">@Html.Raw(jsonLd)</script>
+}
 
 @section Scripts {
     <script src="~/js/dist/pages/movieDetail.js" asp-append-version="true" defer></script>

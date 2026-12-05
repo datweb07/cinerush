@@ -59,6 +59,46 @@ public sealed class BookingsController : Controller
         return View(booking);
     }
 
+    /// <summary>
+    /// Generates an RFC 5545 .ics calendar file so customers can add their movie showtime to Google/Apple/Outlook Calendar.
+    /// </summary>
+    [HttpGet]
+    [Authorize(Policy = AuthPolicies.RequireAuthenticated)]
+    public async Task<IActionResult> Calendar(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return RedirectToAction("Login", "Account");
+
+        var isStaffOrAdmin = User.IsInRole(AppRoles.Admin) || User.IsInRole(AppRoles.Staff);
+        var booking = await _bookingService.GetBookingByIdAsync(id, _currentUser.UserId.Value, isStaffOrAdmin, cancellationToken);
+
+        var startUtc = booking.ShowtimeStartsAt.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'");
+        var endUtc = booking.ShowtimeStartsAt.AddHours(2).UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'");
+        var stampUtc = DateTime.UtcNow.ToString("yyyyMMdd'T'HHmmss'Z'");
+        var seats = string.Join(", ", booking.SeatCodes);
+
+        var ics = string.Join("\r\n",
+        [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//CineRush Cinema//Ticket Booking//VI",
+            "CALSCALE:GREGORIAN",
+            "BEGIN:VEVENT",
+            $"UID:cinerush-{booking.Id:N}@cinerush.vn",
+            $"DTSTAMP:{stampUtc}",
+            $"DTSTART:{startUtc}",
+            $"DTEND:{endUtc}",
+            $"SUMMARY:Xem phim: {booking.MovieTitle}",
+            $"LOCATION:{booking.CinemaName} - {booking.AuditoriumName}",
+            $"DESCRIPTION:Mã đơn: {booking.BookingCode} | Ghế: {seats}",
+            "END:VEVENT",
+            "END:VCALENDAR",
+            ""
+        ]);
+
+        return File(System.Text.Encoding.UTF8.GetBytes(ics), "text/calendar; charset=utf-8", $"cinerush-{booking.BookingCode}.ics");
+    }
+
     [HttpPost]
     [Authorize(Policy = AuthPolicies.RequireAuthenticated)]
     [ValidateAntiForgeryToken]

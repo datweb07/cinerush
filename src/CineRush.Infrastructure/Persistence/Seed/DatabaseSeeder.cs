@@ -4,6 +4,7 @@ using CineRush.Domain.Enums;
 using CineRush.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace CineRush.Infrastructure.Persistence.Seed;
@@ -13,17 +14,20 @@ public sealed class DatabaseSeeder
     private readonly CineRushDbContext _db;
     private readonly RoleManager<IdentityRole<Guid>> _roleManager;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<DatabaseSeeder> _logger;
 
     public DatabaseSeeder(
         CineRushDbContext db,
         RoleManager<IdentityRole<Guid>> roleManager,
         UserManager<ApplicationUser> userManager,
+        IConfiguration configuration,
         ILogger<DatabaseSeeder> logger)
     {
         _db = db;
         _roleManager = roleManager;
         _userManager = userManager;
+        _configuration = configuration;
         _logger = logger;
     }
 
@@ -33,6 +37,7 @@ public sealed class DatabaseSeeder
         await SeedMembershipTiersAsync(cancellationToken);
         await SeedUsersAsync();
         await SeedCatalogAndShowtimesAsync(cancellationToken);
+        await SeedRichCatalogIfEnabledAsync(cancellationToken);
         await SeedVouchersAsync(cancellationToken);
         await SeedFoodItemsAsync(cancellationToken);
         await SeedCmsAndSettingsAsync(cancellationToken);
@@ -385,5 +390,90 @@ public sealed class DatabaseSeeder
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Config-gated rich catalog seeder (>= 30 movies) enabled via Database:SeedRichCatalog=true.
+    /// Kept false by default so existing unit/integration tests expecting 5 seeded movies remain green.
+    /// </summary>
+    private async Task SeedRichCatalogIfEnabledAsync(CancellationToken cancellationToken)
+    {
+        if (!_configuration.GetValue<bool>("Database:SeedRichCatalog"))
+            return;
+
+        var existingCount = await _db.Movies.CountAsync(cancellationToken);
+        if (existingCount >= 30)
+            return;
+
+        var genres = await _db.Genres.ToListAsync(cancellationToken);
+        if (genres.Count == 0)
+            return;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var specs = new (string Title, string Slug, string Director, int Duration, string Rating, MovieStatus Status, int DayOffset, string Language, string Format)[]
+        {
+            ("Địa Đạo: Mặt Trời Trong Bóng Tối", "dia-dao-mat-troi-trong-bong-toi", "Bùi Thạc Chuyên", 128, "T16", MovieStatus.NowShowing, -10, "Tiếng Việt - Phụ đề Anh", "2D"),
+            ("Lật Mặt 8: Vòng Tay Nắng", "lat-mat-8-vong-tay-nang", "Lý Hải", 135, "T13", MovieStatus.NowShowing, -5, "Tiếng Việt", "2D"),
+            ("Thám Tử Kiên: Kỳ Án Không Đầu", "tham-tu-kien-ky-an-khong-dau", "Victor Vũ", 131, "T16", MovieStatus.NowShowing, -7, "Tiếng Việt", "2D"),
+            ("Bố Già Trở Lại", "bo-gia-tro-lai", "Trấn Thành", 126, "T13", MovieStatus.NowShowing, -14, "Tiếng Việt", "2D"),
+            ("Dune: Messiah", "dune-messiah", "Denis Villeneuve", 162, "T13", MovieStatus.NowShowing, -3, "Tiếng Anh - Phụ đề Việt", "IMAX"),
+            ("Mission: Impossible — Final Reckoning", "mission-impossible-final-reckoning", "Christopher McQuarrie", 158, "T16", MovieStatus.NowShowing, -6, "Tiếng Anh - Phụ đề Việt", "IMAX"),
+            ("Avatar: Fire and Ash", "avatar-fire-and-ash", "James Cameron", 185, "T13", MovieStatus.ComingSoon, 15, "Tiếng Anh - Phụ đề Việt", "IMAX 3D"),
+            ("Spider-Man: Brand New Day", "spider-man-brand-new-day", "Destin Daniel Cretton", 142, "T13", MovieStatus.ComingSoon, 20, "Tiếng Anh - Phụ đề Việt", "IMAX"),
+            ("Zootopia 2", "zootopia-2", "Jared Bush", 108, "P", MovieStatus.NowShowing, -4, "Lồng tiếng Việt", "2D"),
+            ("Inside Out 3", "inside-out-3", "Kelsey Mann", 102, "P", MovieStatus.ComingSoon, 25, "Lồng tiếng Việt", "2D"),
+            ("Conan: Dư Ảnh Của Độc Nhãn", "conan-du-anh-cua-doc-nhan", "Katsuya Shigehara", 110, "K", MovieStatus.NowShowing, -8, "Tiếng Nhật - Phụ đề Việt", "2D"),
+            ("Doraemon: Nobita Và Vương Quốc Tranh", "doraemon-vuong-quoc-tranh", "Yukiyo Teramoto", 105, "P", MovieStatus.NowShowing, -12, "Lồng tiếng Việt", "2D"),
+            ("Ghibli: Lâu Đài Bay Của Howl (Remaster)", "lau-dai-bay-cua-howl", "Hayao Miyazaki", 119, "P", MovieStatus.NowShowing, -9, "Tiếng Nhật - Phụ đề Việt", "2D"),
+            ("Exhuma 2: Hồi Chuông Cổ Mộ", "exhuma-2-hoi-chuong-co-mo", "Jang Jae-hyun", 134, "T18", MovieStatus.NowShowing, -2, "Tiếng Hàn - Phụ đề Việt", "2D"),
+            ("Train to Busan: Peninsula Zero", "train-to-busan-zero", "Yeon Sang-ho", 118, "T18", MovieStatus.ComingSoon, 18, "Tiếng Hàn - Phụ đề Việt", "4DX"),
+            ("The Batman: Part II", "the-batman-part-ii", "Matt Reeves", 165, "T16", MovieStatus.ComingSoon, 30, "Tiếng Anh - Phụ đề Việt", "IMAX"),
+            ("Interstellar (IMAX Re-release)", "interstellar-imax", "Christopher Nolan", 169, "T13", MovieStatus.NowShowing, -1, "Tiếng Anh - Phụ đề Việt", "IMAX"),
+            ("F1: Apex Velocity", "f1-apex-velocity", "Joseph Kosinski", 145, "T13", MovieStatus.NowShowing, -11, "Tiếng Anh - Phụ đề Việt", "4DX"),
+            ("Jurassic World: Rebirth", "jurassic-world-rebirth", "Gareth Edwards", 136, "T13", MovieStatus.NowShowing, -13, "Tiếng Anh - Phụ đề Việt", "IMAX"),
+            ("Superman: Legacy", "superman-legacy", "James Gunn", 138, "T13", MovieStatus.NowShowing, -15, "Tiếng Anh - Phụ đề Việt", "IMAX"),
+            ("Fantastic Four: First Steps", "fantastic-four-first-steps", "Matt Shakman", 129, "T13", MovieStatus.NowShowing, -16, "Tiếng Anh - Phụ đề Việt", "2D"),
+            ("Quỷ Nhập Tràng", "quy-nhap-trang", "Pom Nguyễn", 122, "T18", MovieStatus.NowShowing, -17, "Tiếng Việt", "2D"),
+            ("Nhà Gia Tiên", "nha-gia-tien", "Huỳnh Lập", 117, "T18", MovieStatus.NowShowing, -18, "Tiếng Việt", "2D"),
+            ("Cám: Ngoại Truyện", "cam-ngoai-truyen", "Trần Hữu Tấn", 121, "T18", MovieStatus.ComingSoon, 12, "Tiếng Việt", "2D"),
+            ("Mai — Phiên Bản Đạo Diễn", "mai-phien-ban-dao-dien", "Trấn Thành", 136, "T18", MovieStatus.NowShowing, -20, "Tiếng Việt", "2D"),
+            ("Kung Fu Panda 5", "kung-fu-panda-5", "Mike Mitchell", 98, "P", MovieStatus.ComingSoon, 28, "Lồng tiếng Việt", "2D"),
+            ("Wicked: For Good", "wicked-for-good", "Jon M. Chu", 148, "P", MovieStatus.ComingSoon, 22, "Tiếng Anh - Phụ đề Việt", "2D")
+        };
+
+        var existingSlugs = (await _db.Movies.AsNoTracking().Select(m => m.Slug).ToListAsync(cancellationToken)).ToHashSet();
+        var added = new List<Movie>();
+        var idx = 0;
+
+        foreach (var s in specs)
+        {
+            if (existingSlugs.Contains(s.Slug))
+                continue;
+
+            var m = new Movie(
+                s.Title,
+                s.Slug,
+                $"Tác phẩm điện ảnh đặc sắc do {s.Director} thực hiện, mang đến trải nghiệm hình ảnh và âm thanh sống động tại hệ thống rạp CineRush.",
+                s.Director,
+                "Dàn diễn viên thực lực hàng đầu",
+                s.Duration,
+                today.AddDays(s.DayOffset),
+                s.Status,
+                s.Rating,
+                language: s.Language,
+                format: s.Format,
+                isFeatured: idx < 3);
+
+            m.MovieGenres.Add(new MovieGenre(m.Id, genres[idx % genres.Count].Id));
+            added.Add(m);
+            idx++;
+        }
+
+        if (added.Count > 0)
+        {
+            await _db.Movies.AddRangeAsync(added, cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Seeded {Count} additional rich-catalog movies (total now >= 30).", added.Count);
+        }
     }
 }
