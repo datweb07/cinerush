@@ -7,8 +7,12 @@ using CineRush.Application.Auth.Interfaces;
 using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Cinemas;
 using CineRush.Application.Common.Interfaces;
+using CineRush.Application.Loyalty;
 using CineRush.Application.Movies.Interfaces;
 using CineRush.Application.Notifications;
+using CineRush.Application.Watchlist;
+using CineRush.Infrastructure.Loyalty;
+using CineRush.Infrastructure.Watchlist;
 using CineRush.Application.Reviews;
 using CineRush.Application.Staff;
 using CineRush.Domain.Constants;
@@ -299,8 +303,11 @@ public static class DependencyInjection
         services.AddHostedService<BookingConfirmedConsumerHostedService>();
 
         services.AddScoped<IMovieCatalogService, MovieCatalogService>();
+        services.AddScoped<IMovieRecommendationService, MovieRecommendationService>();
         services.AddScoped<ICinemaCatalogService, CinemaCatalogService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<ILoyaltyService, LoyaltyService>();
+        services.AddScoped<IWatchlistService, WatchlistService>();
         services.AddSingleton<IPaymentSignatureService, HmacPaymentSignatureService>();
         services.TryAddScoped<IRealtimeSeatNotifier, NullRealtimeSeatNotifier>();
         services.AddScoped<ISeatHoldStrategy, OptimisticSeatHoldStrategy>();

@@ -100,6 +100,18 @@
                             ▶ Xem trailer
                         </button>
                     }
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        var isInWatchlist = ViewBag.IsInWatchlist is true;
+                        <form asp-controller="Watchlist" asp-action="Toggle" method="post" class="d-inline">
+                            <input type="hidden" name="movieId" value="@Model.Id" />
+                            <input type="hidden" name="notifyOnRelease" value="true" />
+                            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
+                            <button type="submit" class="btn @(isInWatchlist ? "btn-light text-dark" : "btn-outline-light") btn-lg cr-touch px-3">
+                                @(isInWatchlist ? "♥ Đã lưu yêu thích" : "♡ Lưu yêu thích")
+                            </button>
+                        </form>
+                    }
                 </div>
             </div>
         </div>
@@ -242,17 +254,52 @@
             @foreach (var review in reviewsSummary.Reviews)
             {
                 <div class="cr-card p-3">
-                    <div class="d-flex justify-content-between align-items-center small">
-                        <strong>@review.UserName</strong>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                        <div class="d-flex align-items-center gap-2">
+                            <strong>@review.UserName</strong>
+                            @if (review.IsVerifiedViewer)
+                            {
+                                <span class="badge text-bg-success" style="font-size: 0.7rem;">✓ Đã xem tại rạp</span>
+                            }
+                        </div>
                         <span class="cr-stars" aria-label="@review.Rating trên 5 sao">@(new string('★', review.Rating))@(new string('☆', 5 - review.Rating))</span>
                     </div>
-                    <p class="small mb-1 mt-2">@review.Comment</p>
-                    <div class="text-secondary" style="font-size: 0.75rem;">@review.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                    <p class="small mb-2 mt-2">@review.Comment</p>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="text-secondary" style="font-size: 0.75rem;">@review.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <details class="small">
+                                <summary class="text-secondary" style="cursor: pointer; list-style: none;">Báo cáo</summary>
+                                <form asp-action="ReportReview" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-2">
+                                    <input type="hidden" name="reviewId" value="@review.Id" />
+                                    <input type="text" name="reason" class="form-control form-control-sm"
+                                           placeholder="Lý do (spoiler, ngôn từ...)" required maxlength="500" />
+                                    <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap">Gửi</button>
+                                </form>
+                            </details>
+                        }
+                    </div>
                 </div>
             }
         </div>
     }
 </section>
+
+@if (ViewBag.RecommendedMovies is IReadOnlyCollection<MovieSummaryDto> recommended && recommended.Any())
+{
+    <section class="mt-5" aria-labelledby="headingRecommended">
+        <h2 id="headingRecommended" class="cr-section-title mb-3">Có thể bạn cũng thích</h2>
+        <div class="row g-3 row-cols-2 row-cols-md-4">
+            @foreach (var rec in recommended)
+            {
+                <div class="col">
+                    <partial name="Partials/_MovieCard" model="rec" />
+                </div>
+            }
+        </div>
+    </section>
+}
 
 <!-- Lazy-loaded YouTube NoCookie Trailer Modal -->
 <div class="modal fade" id="trailerModal" tabindex="-1" aria-labelledby="trailerModalLabel" aria-hidden="true">

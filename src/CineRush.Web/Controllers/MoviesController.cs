@@ -1,6 +1,7 @@
 using CineRush.Application.Common.Interfaces;
 using CineRush.Application.Movies.Interfaces;
 using CineRush.Application.Reviews;
+using CineRush.Application.Watchlist;
 using CineRush.Domain.Constants;
 using CineRush.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -11,15 +12,21 @@ namespace CineRush.Web.Controllers;
 public sealed class MoviesController : Controller
 {
     private readonly IMovieCatalogService _catalogService;
+    private readonly IMovieRecommendationService _recommendationService;
+    private readonly IWatchlistService _watchlistService;
     private readonly IReviewService _reviewService;
     private readonly ICurrentUserService _currentUser;
 
     public MoviesController(
         IMovieCatalogService catalogService,
+        IMovieRecommendationService recommendationService,
+        IWatchlistService watchlistService,
         IReviewService reviewService,
         ICurrentUserService currentUser)
     {
         _catalogService = catalogService;
+        _recommendationService = recommendationService;
+        _watchlistService = watchlistService;
         _reviewService = reviewService;
         _currentUser = currentUser;
     }
@@ -67,7 +74,7 @@ public sealed class MoviesController : Controller
     public async Task<IActionResult> Details(Guid id, CancellationToken cancellationToken = default)
     {
         var movie = await _catalogService.GetMovieDetailAsync(id, cancellationToken: cancellationToken);
-        ViewBag.Reviews = await _reviewService.GetMovieReviewsAsync(movie.Id, cancellationToken);
+        await PopulateDetailExtrasAsync(movie.Id, cancellationToken);
         return View("Details", movie);
     }
 
@@ -75,8 +82,41 @@ public sealed class MoviesController : Controller
     public async Task<IActionResult> DetailsBySlug(string slug, CancellationToken cancellationToken = default)
     {
         var movie = await _catalogService.GetMovieDetailBySlugAsync(slug, cancellationToken: cancellationToken);
-        ViewBag.Reviews = await _reviewService.GetMovieReviewsAsync(movie.Id, cancellationToken);
+        await PopulateDetailExtrasAsync(movie.Id, cancellationToken);
         return View("Details", movie);
+    }
+
+    private async Task PopulateDetailExtrasAsync(Guid movieId, CancellationToken cancellationToken)
+    {
+        ViewBag.Reviews = await _reviewService.GetMovieReviewsAsync(movieId, cancellationToken);
+        ViewBag.RecommendedMovies = await _recommendationService.GetRecommendedMoviesAsync(
+            _currentUser.UserId,
+            excludeMovieId: movieId,
+            take: 4,
+            cancellationToken: cancellationToken);
+        ViewBag.IsInWatchlist = _currentUser.UserId.HasValue
+            && await _watchlistService.IsInWatchlistAsync(_currentUser.UserId.Value, movieId, cancellationToken);
+    }
+
+    [HttpPost]
+    [Authorize(Policy = AuthPolicies.RequireAuthenticated)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReportReview(Guid id, Guid reviewId, string reason, CancellationToken cancellationToken = default)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return RedirectToAction("Login", "Account");
+
+        try
+        {
+            await _reviewService.ReportReviewAsync(reviewId, _currentUser.UserId.Value, reason, cancellationToken);
+            TempData["SuccessMessage"] = "Đã gửi báo cáo đánh giá vi phạm để kiểm duyệt.";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpPost]

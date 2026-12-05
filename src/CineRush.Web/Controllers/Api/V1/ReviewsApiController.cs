@@ -45,4 +45,21 @@ public sealed class ReviewsApiController : ControllerBase
         var review = await _reviewService.UpsertReviewAsync(movieId, _currentUser.UserId.Value, request, cancellationToken);
         return Ok(review);
     }
+
+    [HttpPost("{reviewId:guid}/report")]
+    [Authorize(Policy = AuthPolicies.RequireAuthenticated)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ReportReview(
+        Guid movieId,
+        Guid reviewId,
+        [FromBody] ReportReviewRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return Unauthorized();
+
+        await _reviewService.ReportReviewAsync(reviewId, _currentUser.UserId.Value, request.Reason, cancellationToken);
+        return NoContent();
+    }
 }

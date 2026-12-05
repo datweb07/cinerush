@@ -1,4 +1,5 @@
 using Asp.Versioning;
+using CineRush.Application.Common.Interfaces;
 using CineRush.Application.Movies.DTOs;
 using CineRush.Application.Movies.Interfaces;
 using CineRush.Domain.Enums;
@@ -18,10 +19,17 @@ namespace CineRush.Web.Controllers.Api.V1;
 public sealed class MoviesApiController : ControllerBase
 {
     private readonly IMovieCatalogService _catalogService;
+    private readonly IMovieRecommendationService _recommendationService;
+    private readonly ICurrentUserService _currentUser;
 
-    public MoviesApiController(IMovieCatalogService catalogService)
+    public MoviesApiController(
+        IMovieCatalogService catalogService,
+        IMovieRecommendationService recommendationService,
+        ICurrentUserService currentUser)
     {
         _catalogService = catalogService;
+        _recommendationService = recommendationService;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -106,6 +114,25 @@ public sealed class MoviesApiController : ControllerBase
     public async Task<ActionResult<MovieFilterOptionsDto>> GetFilterOptions(CancellationToken cancellationToken = default)
     {
         return Ok(await _catalogService.GetFilterOptionsAsync(cancellationToken));
+    }
+
+    /// <summary>
+    /// Rule-based personalized movie recommendations (history + watchlist genres) backed by Redis cache-aside.
+    /// </summary>
+    [HttpGet("recommended")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(IReadOnlyCollection<MovieSummaryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyCollection<MovieSummaryDto>>> GetRecommendedMovies(
+        [FromQuery] Guid? excludeMovieId = null,
+        [FromQuery] int take = 6,
+        CancellationToken cancellationToken = default)
+    {
+        var items = await _recommendationService.GetRecommendedMoviesAsync(
+            _currentUser.UserId,
+            excludeMovieId,
+            take,
+            cancellationToken);
+        return Ok(items);
     }
 
     [HttpGet("{movieId:guid}")]

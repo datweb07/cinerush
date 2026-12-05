@@ -10,7 +10,8 @@ public sealed record MovieReviewDto(
     int Rating,
     string Comment,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    bool IsVerifiedViewer = false);
 
 public sealed record MovieReviewsSummaryDto(
     Guid MovieId,
@@ -20,10 +21,13 @@ public sealed record MovieReviewsSummaryDto(
 
 public sealed record UpsertReviewRequest(int Rating, string Comment);
 
+public sealed record ReportReviewRequest(string Reason);
+
 public interface IReviewService
 {
     Task<MovieReviewsSummaryDto> GetMovieReviewsAsync(Guid movieId, CancellationToken cancellationToken = default);
     Task<MovieReviewDto> UpsertReviewAsync(Guid movieId, Guid userId, UpsertReviewRequest request, CancellationToken cancellationToken = default);
+    Task ReportReviewAsync(Guid reviewId, Guid reporterUserId, string reason, CancellationToken cancellationToken = default);
 }
 
 public sealed class UpsertReviewRequestValidator : AbstractValidator<UpsertReviewRequest>

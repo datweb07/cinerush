@@ -4,6 +4,7 @@ using System.Text;
 using CineRush.Application.Bookings.DTOs;
 using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Common.Interfaces;
+using CineRush.Application.Loyalty;
 using CineRush.Application.Notifications;
 using CineRush.Domain.Common;
 using CineRush.Domain.Entities;
@@ -27,6 +28,7 @@ public sealed class BookingService : IBookingService
     private readonly IBookingPostConfirmationProcessor _postConfirmationProcessor;
     private readonly IRealtimeSeatNotifier _realtimeNotifier;
     private readonly INotificationService _notificationService;
+    private readonly ILoyaltyService _loyaltyService;
     private readonly IEmailService _emailService;
     private readonly IValidator<HoldSeatsRequest> _holdValidator;
     private readonly IValidator<ReleaseSeatsRequest> _releaseValidator;
@@ -43,6 +45,7 @@ public sealed class BookingService : IBookingService
         IBookingPostConfirmationProcessor postConfirmationProcessor,
         IRealtimeSeatNotifier realtimeNotifier,
         INotificationService notificationService,
+        ILoyaltyService loyaltyService,
         IEmailService emailService,
         IValidator<HoldSeatsRequest> holdValidator,
         IValidator<ReleaseSeatsRequest> releaseValidator,
@@ -58,6 +61,7 @@ public sealed class BookingService : IBookingService
         _postConfirmationProcessor = postConfirmationProcessor;
         _realtimeNotifier = realtimeNotifier;
         _notificationService = notificationService;
+        _loyaltyService = loyaltyService;
         _emailService = emailService;
         _holdValidator = holdValidator;
         _releaseValidator = releaseValidator;
@@ -396,7 +400,7 @@ public sealed class BookingService : IBookingService
         }
 
         var executionStrategy = _db.Database.CreateExecutionStrategy();
-        var (bookingId, bookingUserId, showtimeId, bookingCode, soldSeatIds, confirmedNow) = await executionStrategy.ExecuteAsync(async () =>
+        var (bookingId, bookingUserId, showtimeId, bookingCode, paidAmount, usedVoucherId, soldSeatIds, confirmedNow) = await executionStrategy.ExecuteAsync(async () =>
         {
             await using var tx = await _db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
             var now = _clock.UtcNow;
@@ -417,7 +421,7 @@ public sealed class BookingService : IBookingService
             if (payment.Status == PaymentStatus.Succeeded && booking.Status == BookingStatus.Confirmed)
             {
                 await tx.CommitAsync(cancellationToken);
-                return (booking.Id, booking.UserId, booking.ShowtimeId, booking.BookingCode, Array.Empty<Guid>(), false);
+                return (booking.Id, booking.UserId, booking.ShowtimeId, booking.BookingCode, booking.TotalAmount, booking.VoucherId, Array.Empty<Guid>(), false);
             }
 
             if (string.Equals(request.Status, "SUCCEEDED", StringComparison.OrdinalIgnoreCase))
@@ -447,17 +451,18 @@ public sealed class BookingService : IBookingService
 
                 await _db.SaveChangesAsync(cancellationToken);
                 await tx.CommitAsync(cancellationToken);
-                return (booking.Id, booking.UserId, booking.ShowtimeId, booking.BookingCode, seatIds, true);
+                return (booking.Id, booking.UserId, booking.ShowtimeId, booking.BookingCode, booking.TotalAmount, booking.VoucherId, seatIds, true);
             }
 
             payment.MarkFailed(now);
             await _db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
-            return (booking.Id, booking.UserId, booking.ShowtimeId, booking.BookingCode, Array.Empty<Guid>(), false);
+            return (booking.Id, booking.UserId, booking.ShowtimeId, booking.BookingCode, booking.TotalAmount, booking.VoucherId, Array.Empty<Guid>(), false);
         });
 
         if (confirmedNow)
         {
+            await AwardLoyaltyAndMarkVoucherSafeAsync(bookingUserId, bookingId, paidAmount, bookingCode, usedVoucherId, cancellationToken);
             await NotifySeatsSafeAsync(
                 showtimeId,
                 soldSeatIds.Select(id => new SeatStateChangedEvent(id, ShowtimeSeatStatus.Sold, null, null, "Sold")).ToArray(),
@@ -782,6 +787,28 @@ public sealed class BookingService : IBookingService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to persist notification for UserId={UserId}", userId);
+        }
+    }
+
+    private async Task AwardLoyaltyAndMarkVoucherSafeAsync(
+        Guid userId,
+        Guid bookingId,
+        decimal paidAmount,
+        string bookingCode,
+        Guid? usedVoucherId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _loyaltyService.AwardBookingPointsAsync(userId, bookingId, paidAmount, bookingCode, cancellationToken);
+            if (usedVoucherId.HasValue)
+            {
+                await _loyaltyService.MarkUserVoucherRedeemedIfOwnedAsync(userId, usedVoucherId.Value, bookingId, cancellationToken);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to award loyalty points or mark user voucher redeemed for BookingId={BookingId}", bookingId);
         }
     }
 

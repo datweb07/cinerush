@@ -30,6 +30,7 @@ public sealed class DatabaseSeeder
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
         await SeedRolesAsync();
+        await SeedMembershipTiersAsync(cancellationToken);
         await SeedUsersAsync();
         await SeedCatalogAndShowtimesAsync(cancellationToken);
         await SeedVouchersAsync(cancellationToken);
@@ -316,5 +317,23 @@ public sealed class DatabaseSeeder
         await _db.FoodItems.AddRangeAsync(items, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         _logger.LogInformation("Seeded {Count} F&B food/combo items.", items.Length);
+    }
+
+    private async Task SeedMembershipTiersAsync(CancellationToken cancellationToken)
+    {
+        if (await _db.MembershipTiers.AnyAsync(cancellationToken))
+            return;
+
+        var tiers = new[]
+        {
+            new MembershipTier("MEMBER", "Thành viên", 0, 1.0m, 0m, "#6c757d", 1),
+            new MembershipTier("SILVER", "Hạng Bạc", 500, 1.25m, 3m, "#94a3b8", 2),
+            new MembershipTier("GOLD", "Hạng Vàng", 2000, 1.5m, 5m, "#eab308", 3),
+            new MembershipTier("PLATINUM", "Bạch Kim", 5000, 2.0m, 10m, "#38bdf8", 4)
+        };
+
+        await _db.MembershipTiers.AddRangeAsync(tiers, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("Seeded {Count} membership tiers.", tiers.Length);
     }
 }

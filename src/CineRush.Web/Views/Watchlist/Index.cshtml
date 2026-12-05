@@ -1,0 +1,80 @@
+@using CineRush.Application.Watchlist
+@using CineRush.Domain.Enums
+@using CineRush.Web.Models
+@model IReadOnlyCollection<WatchlistItemDto>
+@{
+    ViewData["Title"] = "Phim yêu thích";
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Tài khoản", Url.Action("Profile", "Account")),
+        new BreadcrumbItem("Phim yêu thích")
+    };
+}
+
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+<div class="row g-4">
+    <div class="col-lg-3">
+        <partial name="Partials/_AccountNav" />
+    </div>
+    <div class="col-lg-9">
+        <h1 class="cr-section-title mb-3">Phim yêu thích &amp; Nhắc lịch</h1>
+
+        @if (TempData["SuccessMessage"] is string ok)
+        {
+            <div class="alert alert-success py-2 small">@ok</div>
+        }
+
+        @if (!Model.Any())
+        {
+            <partial name="Partials/_EmptyState"
+                     model='new EmptyStateViewModel("Danh sách yêu thích đang trống", "Lưu những bộ phim bạn quan tâm để nhận thông báo ngay khi mở bán vé.", "Khám phá phim", Url.Action("Index", "Movies"))' />
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var item in Model)
+                {
+                    <div class="col-md-6">
+                        <div class="cr-card p-3 h-100 d-flex gap-3">
+                            <a href="/phim/@item.Slug" class="flex-shrink-0">
+                                <img src="@(string.IsNullOrWhiteSpace(item.PosterUrl) ? "/images/poster-placeholder.svg" : item.PosterUrl)"
+                                     alt="@item.Title"
+                                     class="rounded object-fit-cover"
+                                     style="width: 84px; height: 120px;"
+                                     loading="lazy" />
+                            </a>
+                            <div class="flex-grow-1 d-flex flex-column justify-content-between">
+                                <div>
+                                    <a href="/phim/@item.Slug" class="fw-bold text-decoration-none text-body">@item.Title</a>
+                                    <div class="small text-secondary mt-1">
+                                        <span class="badge text-bg-secondary me-1">@item.AgeRating</span>
+                                        @item.DurationMinutes phút &bull;
+                                        @(item.Status == MovieStatus.NowShowing ? "Đang chiếu" : "Sắp chiếu")
+                                    </div>
+                                    <div class="small text-secondary mt-1">
+                                        Khởi chiếu: @item.ReleaseDate.ToString("dd/MM/yyyy")
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2 mt-2">
+                                    <form asp-action="UpdateNotify" method="post" class="d-inline">
+                                        <input type="hidden" name="movieId" value="@item.MovieId" />
+                                        <input type="hidden" name="notifyOnRelease" value="@((!item.NotifyOnRelease).ToString().ToLowerInvariant())" />
+                                        <button type="submit" class="btn btn-sm cr-touch @(item.NotifyOnRelease ? "btn-outline-success" : "btn-outline-secondary")">
+                                            @(item.NotifyOnRelease ? "Đang bật nhắc lịch" : "Bật nhắc lịch")
+                                        </button>
+                                    </form>
+                                    <form asp-action="Toggle" method="post" class="d-inline">
+                                        <input type="hidden" name="movieId" value="@item.MovieId" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm cr-touch">Bỏ lưu</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
