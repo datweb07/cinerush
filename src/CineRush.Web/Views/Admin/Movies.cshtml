@@ -109,8 +109,9 @@
                                 <button type="submit" class="btn btn-outline-primary btn-sm">Tải lên</button>
                             </form>
                         </td>
-                        <td class="text-end">
-                            <form asp-action="DeleteMovie" method="post" onsubmit="return confirm('Xác nhận xóa bộ phim này?');">
+                        <td class="text-end text-nowrap">
+                            <a asp-action="EditMovie" asp-route-id="@m.Id" class="btn btn-outline-primary btn-sm me-1">Sửa</a>
+                            <form asp-action="DeleteMovie" method="post" class="d-inline" onsubmit="return confirm('Xác nhận xóa bộ phim này?');">
                                 <input type="hidden" name="movieId" value="@m.Id" />
                                 <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
                             </form>

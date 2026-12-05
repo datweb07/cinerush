@@ -1,0 +1,89 @@
+@using CineRush.Application.Admin
+@using CineRush.Domain.Constants
+@model IReadOnlyCollection<AdminUserItemDto>
+@{
+    ViewData["Title"] = "Quản lý người dùng";
+    var search = ViewData["Search"]?.ToString();
+    var role = ViewData["Role"]?.ToString();
+}
+
+<partial name="_AdminNav" />
+
+<h1 class="h4 fw-bold mb-3">Quản lý người dùng</h1>
+
+<form asp-action="Users" method="get" class="cr-card p-3 mb-4 row g-2 align-items-end">
+    <div class="col-md-5">
+        <label class="form-label small mb-1">Tìm theo email hoặc họ tên</label>
+        <input name="search" value="@search" class="form-control form-control-sm cr-touch" placeholder="Nhập từ khóa..." />
+    </div>
+    <div class="col-md-3">
+        <label class="form-label small mb-1">Vai trò</label>
+        <select name="role" class="form-select form-select-sm cr-touch">
+            <option value="">Tất cả vai trò</option>
+            @foreach (var r in AppRoles.All)
+            {
+                <option value="@r" selected="@(role == r)">@r</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-auto">
+        <button type="submit" class="btn btn-brand btn-sm cr-touch px-3">Tìm kiếm</button>
+    </div>
+</form>
+
+<div class="cr-card p-3 table-responsive">
+    <table class="table table-sm small align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Tài khoản</th>
+                <th>Vai trò</th>
+                <th class="text-end">Điểm thưởng</th>
+                <th>Trạng thái</th>
+                <th class="text-end">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var u in Model)
+            {
+                var currentRole = u.Roles.FirstOrDefault() ?? AppRoles.Customer;
+                <tr>
+                    <td>
+                        <div class="fw-semibold">@u.FullName</div>
+                        <div class="text-secondary">@u.Email</div>
+                    </td>
+                    <td>
+                        <form asp-action="ChangeUserRole" method="post" class="d-flex gap-1 align-items-center">
+                            <input type="hidden" name="userId" value="@u.Id" />
+                            <select name="newRole" class="form-select form-select-sm" style="width: 130px;">
+                                @foreach (var r in AppRoles.All)
+                                {
+                                    <option value="@r" selected="@(currentRole == r)">@r</option>
+                                }
+                            </select>
+                            <button type="submit" class="btn btn-outline-primary btn-sm">Lưu</button>
+                        </form>
+                    </td>
+                    <td class="text-end">@u.LoyaltyPoints.ToString("N0")</td>
+                    <td>
+                        @if (u.IsLockedOut)
+                        {
+                            <span class="badge text-bg-danger">Đang khóa</span>
+                        }
+                        else
+                        {
+                            <span class="badge text-bg-success">Hoạt động</span>
+                        }
+                    </td>
+                    <td class="text-end">
+                        <form asp-action="ToggleUserLock" method="post" class="d-inline">
+                            <input type="hidden" name="userId" value="@u.Id" />
+                            <button type="submit" class="btn btn-sm @(u.IsLockedOut ? "btn-outline-success" : "btn-outline-danger")">
+                                @(u.IsLockedOut ? "Mở khóa" : "Khóa")
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

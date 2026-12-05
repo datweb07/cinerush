@@ -7,13 +7,16 @@
             <a class="nav-link @(currentAction == "Index" ? "active" : "")" asp-controller="Admin" asp-action="Index">Tổng quan</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link @(currentAction == "Movies" ? "active" : "")" asp-controller="Admin" asp-action="Movies">Phim</a>
+            <a class="nav-link @(currentAction is "Movies" or "EditMovie" ? "active" : "")" asp-controller="Admin" asp-action="Movies">Phim</a>
         </li>
         <li class="nav-item">
             <a class="nav-link @(currentAction is "Cinemas" or "SeatDesigner" ? "active" : "")" asp-controller="Admin" asp-action="Cinemas">Rạp &amp; Phòng chiếu</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link @(currentAction == "Showtimes" ? "active" : "")" asp-controller="Admin" asp-action="Showtimes">Lịch chiếu</a>
+            <a class="nav-link @(currentAction == "Showtimes" ? "active" : "")" asp-controller="Admin" asp-action="Showtimes">Lịch chiếu &amp; Giá</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentAction == "Food" ? "active" : "")" asp-controller="Admin" asp-action="Food">Bắp nước (F&amp;B)</a>
         </li>
         <li class="nav-item">
             <a class="nav-link @(currentAction == "Vouchers" ? "active" : "")" asp-controller="Admin" asp-action="Vouchers">Ưu đãi</a>
@@ -22,7 +25,13 @@
             <a class="nav-link @(currentAction == "Bookings" ? "active" : "")" asp-controller="Admin" asp-action="Bookings">Đơn hàng</a>
         </li>
         <li class="nav-item">
-            <a class="nav-link @(currentAction == "SystemMonitor" ? "active" : "")" asp-controller="Admin" asp-action="SystemMonitor">Giám sát hệ thống</a>
+            <a class="nav-link @(currentAction == "Users" ? "active" : "")" asp-controller="Admin" asp-action="Users">Người dùng</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentAction == "AuditLogs" ? "active" : "")" asp-controller="Admin" asp-action="AuditLogs">Nhật ký</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentAction == "SystemMonitor" ? "active" : "")" asp-controller="Admin" asp-action="SystemMonitor">Hệ thống</a>
         </li>
     </ul>
 </div>

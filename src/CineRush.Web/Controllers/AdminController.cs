@@ -13,26 +13,32 @@ namespace CineRush.Web.Controllers;
 public sealed class AdminController : Controller
 {
     private readonly IAdminManagementService _adminService;
+    private readonly IAdminOperationsService _opsService;
+    private readonly IAuditLogService _auditLog;
     private readonly IBookingService _bookingService;
     private readonly ICurrentUserService _currentUser;
     private readonly IOutputCacheStore _outputCache;
 
     public AdminController(
         IAdminManagementService adminService,
+        IAdminOperationsService opsService,
+        IAuditLogService auditLog,
         IBookingService bookingService,
         ICurrentUserService currentUser,
         IOutputCacheStore outputCache)
     {
         _adminService = adminService;
+        _opsService = opsService;
+        _auditLog = auditLog;
         _bookingService = bookingService;
         _currentUser = currentUser;
         _outputCache = outputCache;
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken ct = default)
+    public async Task<IActionResult> Index(DateOnly? fromDate = null, DateOnly? toDate = null, CancellationToken ct = default)
     {
-        var dashboard = await _adminService.GetDashboardAnalyticsAsync(14, ct);
+        var dashboard = await _opsService.GetEnhancedDashboardAsync(fromDate, toDate, ct);
         return View(dashboard);
     }
 
@@ -73,6 +79,7 @@ public sealed class AdminController : Controller
             }
 
             await _outputCache.EvictByTagAsync("movies", ct);
+            await LogAuditSafeAsync("Movie.Create", "Movie", created.Id.ToString(), $"Tạo phim mới '{created.Title}'", ct);
             TempData["SuccessMessage"] = $"Đã tạo phim '{created.Title}'.";
         }
         catch (Exception ex)
@@ -113,6 +120,7 @@ public sealed class AdminController : Controller
         {
             await _adminService.DeleteMovieAsync(movieId, ct);
             await _outputCache.EvictByTagAsync("movies", ct);
+            await LogAuditSafeAsync("Movie.Delete", "Movie", movieId.ToString(), $"Xóa phim {movieId}", ct);
             TempData["SuccessMessage"] = "Đã xóa phim.";
         }
         catch (Exception ex)
@@ -121,6 +129,63 @@ public sealed class AdminController : Controller
         }
 
         return RedirectToAction(nameof(Movies));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> EditMovie(Guid id, CancellationToken ct = default)
+    {
+        ViewBag.Genres = await _adminService.GetGenresAsync(ct);
+        var model = await _opsService.GetMovieForEditAsync(id, ct);
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditMovie(
+        Guid id,
+        string title,
+        string slug,
+        string synopsis,
+        string director,
+        string castList,
+        int durationMinutes,
+        DateOnly releaseDate,
+        MovieStatus status,
+        string ratingLabel,
+        string? backdropUrl,
+        string? trailerUrl,
+        string language,
+        string format,
+        bool isFeatured,
+        int[]? genreIds,
+        IFormFile? posterFile,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            await _opsService.UpdateMovieFullAsync(
+                id,
+                new AdminMovieFullUpdateRequest(
+                    title, slug, synopsis, director, castList, durationMinutes, releaseDate, status,
+                    ratingLabel, backdropUrl, trailerUrl, language, format, isFeatured, genreIds),
+                ct);
+
+            if (posterFile is { Length: > 0 })
+            {
+                await using var stream = posterFile.OpenReadStream();
+                await _adminService.UploadMoviePosterAsync(id, stream, posterFile.FileName, ct);
+            }
+
+            await _outputCache.EvictByTagAsync("movies", ct);
+            await LogAuditSafeAsync("Movie.Update", "Movie", id.ToString(), $"Cập nhật thông tin phim '{title}'", ct);
+            TempData["SuccessMessage"] = $"Đã cập nhật phim '{title}'.";
+            return RedirectToAction(nameof(Movies));
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+            return RedirectToAction(nameof(EditMovie), new { id });
+        }
     }
 
     [HttpGet]
@@ -184,8 +249,107 @@ public sealed class AdminController : Controller
     {
         ViewBag.Movies = await _adminService.GetMoviesAsync(ct);
         ViewBag.Cinemas = await _adminService.GetCinemasAsync(ct);
+        ViewBag.PricingRules = await _opsService.GetPricingRulesAsync(ct);
         var showtimes = await _adminService.GetShowtimesAsync(ct);
         return View(showtimes);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BulkCreateShowtimes(
+        Guid movieId,
+        Guid auditoriumId,
+        DateOnly startDate,
+        DateOnly endDate,
+        string timeSlotsCsv,
+        decimal basePrice,
+        bool applyPricingRules = true,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var slots = (timeSlotsCsv ?? string.Empty)
+                .Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+            var result = await _opsService.BulkCreateShowtimesAsync(
+                new BulkCreateShowtimesRequest(movieId, auditoriumId, startDate, endDate, slots, basePrice, applyPricingRules), ct);
+            await _outputCache.EvictByTagAsync("movies", ct);
+            await LogAuditSafeAsync("Showtime.BulkCreate", "Showtime", movieId.ToString(),
+                $"Tạo hàng loạt {result.CreatedCount} suất chiếu (bỏ qua {result.SkippedOverlapCount} suất trùng)", ct);
+            TempData["SuccessMessage"] = $"Đã tạo {result.CreatedCount} suất chiếu mới" +
+                (result.SkippedOverlapCount > 0 ? $" (bỏ qua {result.SkippedOverlapCount} suất trùng giờ)." : ".");
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Showtimes));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreatePricingRule(
+        string name,
+        bool weekendOnly,
+        int? startHour,
+        int? endHour,
+        decimal multiplier,
+        decimal flatAdjustment,
+        int priority = 0,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var created = await _opsService.CreatePricingRuleAsync(
+                new CreatePricingRuleRequest(name, weekendOnly, startHour, endHour, multiplier, flatAdjustment, priority), ct);
+            await LogAuditSafeAsync("PricingRule.Create", "PricingRule", created.Id.ToString(),
+                $"Tạo quy tắc giá '{created.Name}' (x{created.Multiplier})", ct);
+            TempData["SuccessMessage"] = $"Đã thêm quy tắc giá '{created.Name}'.";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Showtimes));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> TogglePricingRule(Guid ruleId, CancellationToken ct = default)
+    {
+        try
+        {
+            var updated = await _opsService.TogglePricingRuleAsync(ruleId, ct);
+            await LogAuditSafeAsync("PricingRule.Toggle", "PricingRule", ruleId.ToString(),
+                $"Đổi trạng thái quy tắc giá '{updated.Name}' -> {(updated.IsActive ? "Bật" : "Tắt")}", ct);
+            TempData["SuccessMessage"] = $"Đã {(updated.IsActive ? "bật" : "tắt")} quy tắc giá '{updated.Name}'.";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Showtimes));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeletePricingRule(Guid ruleId, CancellationToken ct = default)
+    {
+        try
+        {
+            await _opsService.DeletePricingRuleAsync(ruleId, ct);
+            await LogAuditSafeAsync("PricingRule.Delete", "PricingRule", ruleId.ToString(), $"Xóa quy tắc giá {ruleId}", ct);
+            TempData["SuccessMessage"] = "Đã xóa quy tắc giá.";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Showtimes));
     }
 
     [HttpPost]
@@ -279,10 +443,189 @@ public sealed class AdminController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Bookings(CancellationToken ct = default)
+    public async Task<IActionResult> Bookings(
+        string? search = null,
+        BookingStatus? status = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null,
+        CancellationToken ct = default)
     {
-        var bookings = await _adminService.GetRecentBookingsAsync(50, ct);
+        ViewData["Search"] = search;
+        ViewData["Status"] = status;
+        ViewData["FromDate"] = fromDate?.ToString("yyyy-MM-dd");
+        ViewData["ToDate"] = toDate?.ToString("yyyy-MM-dd");
+
+        var bookings = await _opsService.SearchBookingsAsync(search, status, fromDate, toDate, 100, ct);
         return View(bookings);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportBookingsCsv(
+        string? search = null,
+        BookingStatus? status = null,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null,
+        CancellationToken ct = default)
+    {
+        var bytes = await _opsService.ExportBookingsCsvAsync(search, status, fromDate, toDate, ct);
+        await LogAuditSafeAsync("Booking.ExportCsv", "Booking", null, "Xuất danh sách đơn hàng CSV", ct);
+        return File(bytes, "text/csv; charset=utf-8", $"cinerush-bookings-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendTicketEmail(Guid bookingId, CancellationToken ct = default)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return RedirectToAction("Login", "Account");
+
+        try
+        {
+            await _bookingService.ResendTicketEmailAsync(bookingId, _currentUser.UserId.Value, isStaffOrAdmin: true, ct);
+            await LogAuditSafeAsync("Booking.ResendEmail", "Booking", bookingId.ToString(), $"Gửi lại email vé cho đơn {bookingId}", ct);
+            TempData["SuccessMessage"] = "Đã gửi lại email vé điện tử cho khách hàng.";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Bookings));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Users(string? search = null, string? role = null, CancellationToken ct = default)
+    {
+        ViewData["Search"] = search;
+        ViewData["Role"] = role;
+        var users = await _opsService.GetUsersAsync(search, role, 100, ct);
+        return View(users);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleUserLock(Guid userId, CancellationToken ct = default)
+    {
+        try
+        {
+            var isLocked = await _opsService.ToggleUserLockAsync(userId, _currentUser.UserId ?? Guid.Empty, ct);
+            await LogAuditSafeAsync(isLocked ? "User.Lock" : "User.Unlock", "User", userId.ToString(),
+                isLocked ? $"Khóa tài khoản {userId}" : $"Mở khóa tài khoản {userId}", ct);
+            TempData["SuccessMessage"] = isLocked ? "Đã khóa tài khoản người dùng." : "Đã mở khóa tài khoản người dùng.";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Users));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangeUserRole(Guid userId, string newRole, CancellationToken ct = default)
+    {
+        try
+        {
+            await _opsService.ChangeUserRoleAsync(userId, newRole, _currentUser.UserId ?? Guid.Empty, ct);
+            await LogAuditSafeAsync("User.ChangeRole", "User", userId.ToString(), $"Đổi vai trò tài khoản {userId} thành {newRole}", ct);
+            TempData["SuccessMessage"] = $"Đã cập nhật vai trò thành '{newRole}'.";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Users));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Food(CancellationToken ct = default)
+    {
+        var items = await _opsService.GetAllFoodItemsAsync(ct);
+        return View(items);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateFoodItem(
+        string name,
+        string description,
+        string category,
+        decimal price,
+        string? imageUrl,
+        int sortOrder = 0,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var created = await _opsService.CreateFoodItemAsync(
+                new AdminFoodItemRequest(name, description, category, price, imageUrl, sortOrder, true), ct);
+            await LogAuditSafeAsync("FoodItem.Create", "FoodItem", created.Id.ToString(), $"Thêm món F&B '{created.Name}' ({created.Price:N0}đ)", ct);
+            TempData["SuccessMessage"] = $"Đã thêm món '{created.Name}'.";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Food));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateFoodItem(
+        Guid id,
+        string name,
+        string description,
+        string category,
+        decimal price,
+        string? imageUrl,
+        int sortOrder,
+        bool isActive,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var updated = await _opsService.UpdateFoodItemAsync(
+                id, new AdminFoodItemRequest(name, description, category, price, imageUrl, sortOrder, isActive), ct);
+            await LogAuditSafeAsync("FoodItem.Update", "FoodItem", id.ToString(), $"Cập nhật món F&B '{updated.Name}' ({updated.Price:N0}đ)", ct);
+            TempData["SuccessMessage"] = $"Đã cập nhật món '{updated.Name}'.";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Food));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleFoodItem(Guid id, CancellationToken ct = default)
+    {
+        try
+        {
+            var updated = await _opsService.ToggleFoodItemActiveAsync(id, ct);
+            await LogAuditSafeAsync("FoodItem.Toggle", "FoodItem", id.ToString(),
+                $"Đổi trạng thái món '{updated.Name}' -> {(updated.IsActive ? "Đang bán" : "Tạm ngưng")}", ct);
+            TempData["SuccessMessage"] = $"Đã {(updated.IsActive ? "mở bán" : "tạm ngưng")} '{updated.Name}'.";
+        }
+        catch (Exception ex)
+        {
+            TempData["ErrorMessage"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Food));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> AuditLogs(string? entityType = null, string? search = null, CancellationToken ct = default)
+    {
+        ViewData["EntityType"] = entityType;
+        ViewData["Search"] = search;
+        var logs = await _auditLog.GetLogsAsync(entityType, search, 150, ct);
+        return View(logs);
     }
 
     [HttpGet]
@@ -298,6 +641,7 @@ public sealed class AdminController : Controller
         try
         {
             await _bookingService.CancelBookingAsync(bookingId, _currentUser.UserId.Value, isAdmin: true, ct);
+            await LogAuditSafeAsync("Booking.RefundCancel", "Booking", bookingId.ToString(), $"Hủy & hoàn tiền đơn hàng {bookingId}", ct);
             TempData["SuccessMessage"] = "Đã hoàn tiền đơn hàng và trả ghế về sơ đồ.";
         }
         catch (Exception ex)
@@ -306,5 +650,24 @@ public sealed class AdminController : Controller
         }
 
         return RedirectToAction(nameof(Bookings));
+    }
+
+    private async Task LogAuditSafeAsync(string action, string entityType, string? entityId, string summary, CancellationToken ct)
+    {
+        try
+        {
+            await _auditLog.LogAsync(
+                _currentUser.UserId,
+                _currentUser.Email ?? User.Identity?.Name ?? "admin",
+                action,
+                entityType,
+                entityId,
+                summary,
+                cancellationToken: ct);
+        }
+        catch
+        {
+            // Audit log failures must never break admin business flow
+        }
     }
 }

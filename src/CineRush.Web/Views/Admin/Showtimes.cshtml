@@ -5,12 +5,142 @@
     ViewData["Title"] = "Quản lý lịch chiếu";
     var movies = ViewBag.Movies as IReadOnlyCollection<AdminMovieListItemDto> ?? Array.Empty<AdminMovieListItemDto>();
     var cinemas = ViewBag.Cinemas as IReadOnlyCollection<CinemaWithAuditoriumsDto> ?? Array.Empty<CinemaWithAuditoriumsDto>();
+    var pricingRules = ViewBag.PricingRules as IReadOnlyCollection<PricingRuleDto> ?? Array.Empty<PricingRuleDto>();
 }
 
 <partial name="_AdminNav" />
 
 <div class="cr-card mb-4">
-    <div class="card-header px-4 py-3 fw-semibold small">Tạo suất chiếu mới</div>
+    <div class="card-header px-4 py-3 fw-semibold small">Tạo suất chiếu hàng loạt (tự động tránh trùng giờ &amp; áp dụng quy tắc giá)</div>
+    <div class="card-body p-4">
+        <form asp-action="BulkCreateShowtimes" method="post" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Phim</label>
+                <select name="movieId" class="form-select form-select-sm" required>
+                    @foreach (var m in movies)
+                    {
+                        <option value="@m.Id">@m.Title</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Phòng chiếu</label>
+                <select name="auditoriumId" class="form-select form-select-sm" required>
+                    @foreach (var c in cinemas)
+                    {
+                        foreach (var a in c.Auditoriums)
+                        {
+                            <option value="@a.Id">@c.Name — @a.Name</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Từ ngày</label>
+                <input name="startDate" type="date" value="@DateTime.Now.AddDays(1).ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Đến ngày</label>
+                <input name="endDate" type="date" value="@DateTime.Now.AddDays(3).ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Giá gốc (đ)</label>
+                <input name="basePrice" type="number" value="90000" min="0" step="5000" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-5">
+                <label class="form-label small mb-1">Các khung giờ (HH:mm, cách nhau bằng dấu phẩy)</label>
+                <input name="timeSlotsCsv" value="10:00, 14:00, 18:30, 21:00" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-4">
+                <div class="form-check mt-3">
+                    <input class="form-check-input" type="checkbox" id="applyPricingRules" name="applyPricingRules" value="true" checked />
+                    <label class="form-check-label small" for="applyPricingRules">Tự động áp dụng quy tắc giá (cuối tuần / giờ vàng)</label>
+                </div>
+            </div>
+            <div class="col-md-3 d-grid">
+                <button type="submit" class="btn btn-brand btn-sm cr-touch">Tạo hàng loạt</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="cr-card mb-4">
+    <div class="card-header px-4 py-3 fw-semibold small">Quy tắc giá vé linh hoạt (Pricing Rules)</div>
+    <div class="card-body p-4">
+        <form asp-action="CreatePricingRule" method="post" class="row g-2 align-items-end mb-3">
+            <div class="col-md-3">
+                <label class="form-label small mb-1">Tên quy tắc</label>
+                <input name="name" class="form-control form-control-sm" placeholder="Cuối tuần giờ vàng" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Từ giờ (0-23)</label>
+                <input name="startHour" type="number" min="0" max="23" class="form-control form-control-sm" placeholder="18" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Đến giờ (0-23)</label>
+                <input name="endHour" type="number" min="0" max="23" class="form-control form-control-sm" placeholder="23" />
+            </div>
+            <div class="col-md-1">
+                <label class="form-label small mb-1">Hệ số</label>
+                <input name="multiplier" type="number" step="0.05" value="1.15" class="form-control form-control-sm" required />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">Cộng/Trừ (đ)</label>
+                <input name="flatAdjustment" type="number" step="5000" value="0" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-2 d-flex align-items-center gap-2">
+                <label class="form-check small m-0">
+                    <input type="checkbox" class="form-check-input" name="weekendOnly" value="true" /> Cuối tuần
+                </label>
+                <button type="submit" class="btn btn-outline-primary btn-sm">Thêm</button>
+            </div>
+        </form>
+
+        @if (pricingRules.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-sm small align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Tên quy tắc</th>
+                            <th>Điều kiện</th>
+                            <th>Công thức</th>
+                            <th>Trạng thái</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in pricingRules)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@r.Name</td>
+                                <td class="text-secondary">
+                                    @(r.WeekendOnly ? "T7/CN" : "Mọi ngày")
+                                    @(r.StartHour.HasValue || r.EndHour.HasValue ? $" · {r.StartHour ?? 0}:00–{r.EndHour ?? 23}:59" : "")
+                                </td>
+                                <td><code>×@r.Multiplier.ToString("0.##") @(r.FlatAdjustment != 0 ? (r.FlatAdjustment > 0 ? $"+ {r.FlatAdjustment:N0}đ" : $"- {Math.Abs(r.FlatAdjustment):N0}đ") : "")</code></td>
+                                <td><span class="badge @(r.IsActive ? "text-bg-success" : "text-bg-secondary")">@(r.IsActive ? "Bật" : "Tắt")</span></td>
+                                <td class="text-end text-nowrap">
+                                    <form asp-action="TogglePricingRule" method="post" class="d-inline">
+                                        <input type="hidden" name="ruleId" value="@r.Id" />
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm">@(r.IsActive ? "Tắt" : "Bật")</button>
+                                    </form>
+                                    <form asp-action="DeletePricingRule" method="post" class="d-inline">
+                                        <input type="hidden" name="ruleId" value="@r.Id" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Xóa</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="cr-card mb-4">
+    <div class="card-header px-4 py-3 fw-semibold small">Tạo suất chiếu lẻ</div>
     <div class="card-body p-4">
         <form asp-action="CreateShowtime" method="post" class="row g-2 align-items-end">
             <div class="col-md-3">

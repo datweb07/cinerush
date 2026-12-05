@@ -321,6 +321,8 @@ public static class DependencyInjection
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITicketCheckInService, TicketCheckInService>();
         services.AddScoped<IAdminManagementService, AdminManagementService>();
+        services.AddScoped<IAuditLogService, AuditLogService>();
+        services.AddScoped<IAdminOperationsService, AdminOperationsService>();
         services.AddScoped<ISeatHoldSweeper, SeatHoldSweeper>();
         services.AddHostedService<SeatHoldSweeperHostedService>();
 
