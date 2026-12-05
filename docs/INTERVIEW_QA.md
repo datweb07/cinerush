@@ -68,3 +68,17 @@
     - *Trả lời:* `/health/live` chỉ kiểm tra tiến trình còn sống (không query DB để tránh restart loop khi DB chập chờn); `/health/ready` kiểm tra phụ thuộc (PostgreSQL) để load balancer biết khi nào sẵn sàng nhận traffic.
 20. **Làm sao truy vết 1 lỗi thanh toán từ frontend đến SQL và log?**
     - *Trả lời:* `CorrelationIdMiddleware` gắn `X-Correlation-ID` vào `HttpContext.TraceIdentifier` (trả về trong `ProblemDetails.traceId`), response header và Serilog `LogContext`, đồng thời OpenTelemetry xuất metrics/traces sang Prometheus & Grafana.
+
+
+---
+
+## Phần C: Câu Hỏi Phỏng Vấn Mở Rộng (Productization, Loyalty, POS & Operations)
+
+21. **Làm sao đảm bảo tính năng Đổi điểm thưởng (Loyalty Redemption) không bao giờ bị trừ âm số dư khi người dùng bấm đúp hoặc gửi 5 request đồng thời?**
+    - *Trả lời:* Khóa bản ghi `users` bằng `SELECT * FROM users WHERE id = {0} FOR UPDATE` trong transaction PostgreSQL, kết hợp filtered unique index `(user_id, idempotency_key) WHERE idempotency_key IS NOT NULL` trên `loyalty_transactions`. Đã chứng minh bằng Testcontainers concurrency test (5 request đồng thời cho user 100 điểm → đúng 1 thành công, 4 thất bại, số dư = `0`).
+22. **Tại sao POS bán vé tại quầy của Staff nên dùng chung `ISeatHoldStrategy` và `IBookingService` thay vì viết luồng riêng?**
+    - *Trả lời:* Vì khách online và khách tại quầy mua trên cùng một sơ đồ ghế. Dùng chung pipeline đảm bảo cùng cơ chế chống double-booking, broadcast SignalR tức thì cho khách đang chọn ghế online, và tạo vé QR + ghi nhận doanh thu đồng nhất.
+23. **Làm sao thiết kế tính năng Peek/Replay Dead-Letter Queue (DLQ) trên RabbitMQ an toàn không làm mất tin nhắn?**
+    - *Trả lời:* Khi Peek dùng `BasicGetAsync(..., autoAck: false)` rồi `BasicNackAsync(..., requeue: true)` để không tiêu hủy bản tin; khi Replay thì publish lại vào exchange chính với `x-retry-count = 0` trước rồi mới `BasicAckAsync` bản tin trên DLQ.
+24. **Trên Render Free (hay sleep/cold start), làm sao đảm bảo job nhắc lịch chiếu trước 2 giờ không bị gửi lặp email khi server khởi động lại?**
+    - *Trả lời:* Không lưu trạng thái trong RAM. Mỗi lần chạy, `CinemaMaintenanceHostedService` kiểm tra bảng `notifications` xem đã có bản ghi `(UserId, Type="ShowtimeReminder2h", LinkUrl)` chưa trước khi tạo thông báo và gửi email HTML qua Resend/Brevo HTTP API.

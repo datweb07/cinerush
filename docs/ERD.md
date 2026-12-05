@@ -202,3 +202,17 @@ erDiagram
 1. **`seats` vs `showtime_seats`:** `seats` là sơ đồ ghế vật lý cố định của phòng chiếu; `showtime_seats` là từng ghế cho một suất chiếu cụ thể với ràng buộc `UNIQUE(showtime_id, seat_id)` và cột hệ thống `xmin` của PostgreSQL làm optimistic concurrency token.
 2. **Cloudinary metadata (`poster_public_id`, `qr_image_public_id`):** Lưu `public_id` song song với `url` để có thể xóa/thay thế ảnh sạch sẽ trên Cloudinary khi cập nhật poster hoặc hủy vé.
 3. **Chỉ mục hiệu năng (Phase 5):** Migration ban đầu (`InitialCreate`) chỉ tạo PK, FK và Unique constraints cốt lõi; các index tìm kiếm (`pg_trgm`, `tsvector` GIN) và composite covering index sẽ được thêm ở Phase 5 để đo `EXPLAIN ANALYZE` TRƯỚC và SAU một cách trung thực.
+
+
+---
+
+## Mở rộng Schema (Phases 2–7 — Additive Migrations)
+
+Tất cả các bảng và cột dưới đây được thêm mới hoàn toàn theo hướng cộng thêm (không sửa/xóa migration cũ):
+
+- **Catalog & Cinema Metadata (`AddMovieAndCinemaMetadata`)**: `movies` (+`backdrop_url`, `trailer_url`, `language`, `format`, `is_featured`), `cinemas` (+`phone`, `image_url`, `latitude`, `longitude`, `opening_hours`).
+- **F&B & Payment Method (`AddFoodItemsAndPaymentMethod`)**: `food_items`, `order_food_items`, `payments` (+`payment_method`).
+- **Account & Notifications (`AddNotificationsProfileAndSessionMetadata`)**: `notifications` (index `ix_notifications_user_read_created`), `users` (+`avatar_url`, `avatar_public_id`, `date_of_birth`), `refresh_tokens` (+`device_info`, `ip_address`).
+- **Loyalty, Watchlist, Wallet & Review Moderation (`AddLoyaltyWatchlistUserVouchersAndReviewReports`)**: `favorites`, `membership_tiers`, `loyalty_transactions` (filtered unique index `ux_loyalty_tx_user_idempotency`), `user_vouchers`, `review_reports`, `users` (+`loyalty_points`, `lifetime_loyalty_points`, `membership_tier_id`), `movie_reviews` (+`is_verified_viewer`, `is_hidden`).
+- **Admin P0 Operations (`AddAuditLogsAndPricingRules`)**: `audit_logs`, `pricing_rules`.
+- **Admin P1 CMS, Settings & Staff Check-In Logs (`AddCmsContactSettingsAndCheckInLogs`)**: `banners`, `cms_pages`, `faqs`, `contact_messages`, `system_settings`, `ticket_check_ins`.
