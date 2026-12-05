@@ -14,6 +14,80 @@ interface CheckInSuccess {
   checkedInAt: string;
 }
 
+interface TodayShowtimeStat {
+  showtimeId: string;
+  movieTitle: string;
+  cinemaName: string;
+  auditoriumName: string;
+  startsAt: string;
+  totalSeats: number;
+  soldSeats: number;
+  checkedInTickets: number;
+  remainingTickets: number;
+}
+
+function playFeedback(ok: boolean): void {
+  const toggle = document.getElementById("toggleAudioFeedback") as HTMLInputElement | null;
+  if (toggle && !toggle.checked) return;
+
+  // Haptic feedback on mobile devices
+  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+    navigator.vibrate(ok ? [80] : [120, 60, 120]);
+  }
+
+  // Synthesized beep via Web Audio API (no external audio assets needed)
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = ok ? "sine" : "sawtooth";
+    osc.frequency.value = ok ? 880 : 220;
+    gain.gain.value = 0.12;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + (ok ? 0.14 : 0.28));
+  } catch {
+    // AudioContext may be blocked before user gesture
+  }
+}
+
+async function refreshTodayStats(): Promise<void> {
+  const tbody = document.getElementById("todayStatsBody");
+  if (!tbody) return;
+
+  const res = await apiRequest<TodayShowtimeStat[]>("/api/v1/staff/today-stats");
+  if (!res.ok || !res.data) return;
+
+  if (res.data.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-secondary py-2">Không có suất chiếu nào hôm nay.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = res.data
+    .map((s) => {
+      const time = new Date(s.startsAt).toLocaleTimeString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      return `
+        <tr>
+          <td class="fw-semibold">${escapeHtml(time)}</td>
+          <td>${escapeHtml(s.movieTitle)}</td>
+          <td class="text-secondary">${escapeHtml(s.cinemaName)} · ${escapeHtml(s.auditoriumName)}</td>
+          <td class="text-end">${s.soldSeats}/${s.totalSeats}</td>
+          <td class="text-end text-success fw-semibold">${s.checkedInTickets}</td>
+          <td class="text-end">${s.remainingTickets}</td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
 function initStaffScanner(): void {
   const root = document.getElementById("staffScannerApp");
   if (!root) return;
@@ -24,12 +98,19 @@ function initStaffScanner(): void {
   const manualInput = document.getElementById("manualTicketInput") as HTMLInputElement;
   const resultPanel = document.getElementById("scanResultPanel") as HTMLDivElement;
   const historyList = document.getElementById("scanHistoryList") as HTMLUListElement;
+  const btnRefreshStats = document.getElementById("btnRefreshTodayStats");
 
   let scanner: Html5Qrcode | null = null;
   let lastScannedValue = "";
   let lastScannedAt = 0;
 
+  void refreshTodayStats();
+  btnRefreshStats?.addEventListener("click", () => {
+    void refreshTodayStats();
+  });
+
   function renderResult(ok: boolean, ticket?: CheckInSuccess, errorMessage?: string): void {
+    playFeedback(ok);
     resultPanel.className = `alert ${ok ? "alert-success" : "alert-danger"} shadow-sm`;
     if (ok && ticket) {
       resultPanel.innerHTML = `
@@ -41,6 +122,7 @@ function initStaffScanner(): void {
         </div>
       `;
       prependHistory(true, `${ticket.ticketCode} — Ghế ${ticket.seatCode} (${ticket.movieTitle})`);
+      void refreshTodayStats();
     } else {
       const msg = errorMessage ?? "Vé không hợp lệ hoặc đã được sử dụng.";
       resultPanel.innerHTML = `

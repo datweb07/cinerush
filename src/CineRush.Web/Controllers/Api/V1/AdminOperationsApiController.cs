@@ -17,17 +17,20 @@ namespace CineRush.Web.Controllers.Api.V1;
 public sealed class AdminOperationsApiController : ControllerBase
 {
     private readonly IAdminOperationsService _ops;
+    private readonly ICmsAndSettingsService _cms;
     private readonly IAuditLogService _audit;
     private readonly ICurrentUserService _currentUser;
     private readonly IOutputCacheStore _outputCache;
 
     public AdminOperationsApiController(
         IAdminOperationsService ops,
+        ICmsAndSettingsService cms,
         IAuditLogService audit,
         ICurrentUserService currentUser,
         IOutputCacheStore outputCache)
     {
         _ops = ops;
+        _cms = cms;
         _audit = audit;
         _currentUser = currentUser;
         _outputCache = outputCache;
@@ -114,4 +117,43 @@ public sealed class AdminOperationsApiController : ControllerBase
         [FromQuery] int take = 100,
         CancellationToken ct = default)
         => Ok(await _audit.GetLogsAsync(entityType, search, take, ct));
+
+    [HttpGet("settings")]
+    public async Task<ActionResult<IReadOnlyCollection<SystemSettingDto>>> GetSettings(CancellationToken ct = default)
+        => Ok(await _cms.GetAllSettingsAsync(ct));
+
+    [HttpPut("settings/{key}")]
+    public async Task<IActionResult> UpdateSetting(string key, [FromBody] Dictionary<string, string> body, CancellationToken ct = default)
+    {
+        var val = body.GetValueOrDefault("value") ?? string.Empty;
+        await _cms.UpdateSettingAsync(key, val, ct);
+        await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "admin", "Setting.Update", "SystemSetting", key,
+            $"Cập nhật cấu hình {key} = {val}", cancellationToken: ct);
+        return NoContent();
+    }
+
+    [HttpGet("reports/revenue-csv")]
+    public async Task<IActionResult> ExportRevenueCsv(
+        [FromQuery] DateOnly? fromDate = null,
+        [FromQuery] DateOnly? toDate = null,
+        CancellationToken ct = default)
+    {
+        var bytes = await _cms.ExportRevenueReportCsvAsync(fromDate, toDate, ct);
+        return File(bytes, "text/csv; charset=utf-8", $"cinerush-revenue-report-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
+    [HttpPost("cms/banners")]
+    public async Task<ActionResult<BannerDto>> CreateBanner([FromBody] CreateBannerRequest request, CancellationToken ct = default)
+        => Ok(await _cms.CreateBannerAsync(request, ct));
+
+    [HttpGet("review-reports")]
+    public async Task<ActionResult<IReadOnlyCollection<ReviewReportItemDto>>> GetReviewReports([FromQuery] string? status = null, CancellationToken ct = default)
+        => Ok(await _cms.GetReviewReportsAsync(status, ct));
+
+    [HttpPost("review-reports/{reportId:guid}/resolve")]
+    public async Task<IActionResult> ResolveReviewReport(Guid reportId, [FromQuery] bool hideReview = true, CancellationToken ct = default)
+    {
+        await _cms.ResolveReviewReportAsync(reportId, hideReview, ct);
+        return NoContent();
+    }
 }

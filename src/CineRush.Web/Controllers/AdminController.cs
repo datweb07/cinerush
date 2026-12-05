@@ -14,6 +14,7 @@ public sealed class AdminController : Controller
 {
     private readonly IAdminManagementService _adminService;
     private readonly IAdminOperationsService _opsService;
+    private readonly ICmsAndSettingsService _cmsService;
     private readonly IAuditLogService _auditLog;
     private readonly IBookingService _bookingService;
     private readonly ICurrentUserService _currentUser;
@@ -22,6 +23,7 @@ public sealed class AdminController : Controller
     public AdminController(
         IAdminManagementService adminService,
         IAdminOperationsService opsService,
+        ICmsAndSettingsService cmsService,
         IAuditLogService auditLog,
         IBookingService bookingService,
         ICurrentUserService currentUser,
@@ -29,6 +31,7 @@ public sealed class AdminController : Controller
     {
         _adminService = adminService;
         _opsService = opsService;
+        _cmsService = cmsService;
         _auditLog = auditLog;
         _bookingService = bookingService;
         _currentUser = currentUser;
@@ -626,6 +629,169 @@ public sealed class AdminController : Controller
         ViewData["Search"] = search;
         var logs = await _auditLog.GetLogsAsync(entityType, search, 150, ct);
         return View(logs);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Cms(CancellationToken ct = default)
+    {
+        ViewBag.Banners = await _cmsService.GetBannersAsync(false, ct);
+        ViewBag.Pages = await _cmsService.GetAllPagesAsync(ct);
+        ViewBag.Faqs = await _cmsService.GetFaqsAsync(false, ct);
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateBanner(string title, string? subtitle, string imageUrl, string? linkUrl, string placement = "Hero", int sortOrder = 0, CancellationToken ct = default)
+    {
+        try
+        {
+            var created = await _cmsService.CreateBannerAsync(new CreateBannerRequest(title, subtitle, imageUrl, linkUrl, placement, sortOrder), ct);
+            await LogAuditSafeAsync("Banner.Create", "Banner", created.Id.ToString(), $"Tạo banner '{created.Title}'", ct);
+            TempData["SuccessMessage"] = "Đã thêm banner mới.";
+        }
+        catch (Exception ex) { TempData["ErrorMessage"] = ex.Message; }
+        return RedirectToAction(nameof(Cms));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleBanner(Guid id, CancellationToken ct = default)
+    {
+        try
+        {
+            await _cmsService.ToggleBannerAsync(id, ct);
+            TempData["SuccessMessage"] = "Đã đổi trạng thái banner.";
+        }
+        catch (Exception ex) { TempData["ErrorMessage"] = ex.Message; }
+        return RedirectToAction(nameof(Cms));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteBanner(Guid id, CancellationToken ct = default)
+    {
+        try
+        {
+            await _cmsService.DeleteBannerAsync(id, ct);
+            TempData["SuccessMessage"] = "Đã xóa banner.";
+        }
+        catch (Exception ex) { TempData["ErrorMessage"] = ex.Message; }
+        return RedirectToAction(nameof(Cms));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveCmsPage(string slug, string title, string content, bool isPublished = true, CancellationToken ct = default)
+    {
+        try
+        {
+            var saved = await _cmsService.UpsertPageAsync(new UpsertCmsPageRequest(slug, title, content, isPublished), ct);
+            await LogAuditSafeAsync("CmsPage.Upsert", "CmsPage", saved.Slug, $"Cập nhật trang tĩnh '/trang/{saved.Slug}'", ct);
+            TempData["SuccessMessage"] = $"Đã lưu trang '/trang/{saved.Slug}'.";
+        }
+        catch (Exception ex) { TempData["ErrorMessage"] = ex.Message; }
+        return RedirectToAction(nameof(Cms));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateFaq(string category, string question, string answer, int sortOrder = 0, CancellationToken ct = default)
+    {
+        try
+        {
+            await _cmsService.CreateFaqAsync(new CreateFaqRequest(category, question, answer, sortOrder), ct);
+            TempData["SuccessMessage"] = "Đã thêm câu hỏi FAQ.";
+        }
+        catch (Exception ex) { TempData["ErrorMessage"] = ex.Message; }
+        return RedirectToAction(nameof(Cms));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteFaq(Guid id, CancellationToken ct = default)
+    {
+        try
+        {
+            await _cmsService.DeleteFaqAsync(id, ct);
+            TempData["SuccessMessage"] = "Đã xóa câu hỏi FAQ.";
+        }
+        catch (Exception ex) { TempData["ErrorMessage"] = ex.Message; }
+        return RedirectToAction(nameof(Cms));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Moderation(string? status = null, CancellationToken ct = default)
+    {
+        ViewData["Status"] = status;
+        var reports = await _cmsService.GetReviewReportsAsync(status, ct);
+        return View(reports);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResolveReport(Guid reportId, bool hideReview, CancellationToken ct = default)
+    {
+        try
+        {
+            await _cmsService.ResolveReviewReportAsync(reportId, hideReview, ct);
+            await LogAuditSafeAsync("ReviewReport.Resolve", "ReviewReport", reportId.ToString(),
+                hideReview ? "Ẩn đánh giá vi phạm theo báo cáo" : "Bỏ qua báo cáo đánh giá", ct);
+            TempData["SuccessMessage"] = hideReview ? "Đã ẩn đánh giá vi phạm." : "Đã bỏ qua báo cáo.";
+        }
+        catch (Exception ex) { TempData["ErrorMessage"] = ex.Message; }
+        return RedirectToAction(nameof(Moderation));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Contacts(string? status = null, CancellationToken ct = default)
+    {
+        ViewData["Status"] = status;
+        var messages = await _cmsService.GetContactMessagesAsync(status, ct);
+        return View(messages);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReplyContact(Guid id, string reply, CancellationToken ct = default)
+    {
+        try
+        {
+            await _cmsService.ReplyContactMessageAsync(id, reply, ct);
+            await LogAuditSafeAsync("Contact.Reply", "ContactMessage", id.ToString(), $"Phản hồi thư liên hệ {id}", ct);
+            TempData["SuccessMessage"] = "Đã gửi phản hồi qua email tới khách hàng.";
+        }
+        catch (Exception ex) { TempData["ErrorMessage"] = ex.Message; }
+        return RedirectToAction(nameof(Contacts));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Settings(CancellationToken ct = default)
+    {
+        var settings = await _cmsService.GetAllSettingsAsync(ct);
+        return View(settings);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateSetting(string key, string value, CancellationToken ct = default)
+    {
+        try
+        {
+            await _cmsService.UpdateSettingAsync(key, value, ct);
+            await LogAuditSafeAsync("Setting.Update", "SystemSetting", key, $"Cập nhật cấu hình {key} = {value}", ct);
+            TempData["SuccessMessage"] = $"Đã cập nhật cấu hình '{key}'.";
+        }
+        catch (Exception ex) { TempData["ErrorMessage"] = ex.Message; }
+        return RedirectToAction(nameof(Settings));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportRevenueCsv(DateOnly? fromDate = null, DateOnly? toDate = null, CancellationToken ct = default)
+    {
+        var bytes = await _cmsService.ExportRevenueReportCsvAsync(fromDate, toDate, ct);
+        await LogAuditSafeAsync("Report.ExportRevenueCsv", "Report", null, "Xuất báo cáo doanh thu CSV", ct);
+        return File(bytes, "text/csv; charset=utf-8", $"cinerush-revenue-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
     [HttpGet]

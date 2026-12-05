@@ -28,6 +28,18 @@
             <a class="nav-link @(currentAction == "Users" ? "active" : "")" asp-controller="Admin" asp-action="Users">Người dùng</a>
         </li>
         <li class="nav-item">
+            <a class="nav-link @(currentAction == "Cms" ? "active" : "")" asp-controller="Admin" asp-action="Cms">CMS &amp; FAQ</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentAction == "Moderation" ? "active" : "")" asp-controller="Admin" asp-action="Moderation">Kiểm duyệt</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentAction == "Contacts" ? "active" : "")" asp-controller="Admin" asp-action="Contacts">Liên hệ</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentAction == "Settings" ? "active" : "")" asp-controller="Admin" asp-action="Settings">Cấu hình</a>
+        </li>
+        <li class="nav-item">
             <a class="nav-link @(currentAction == "AuditLogs" ? "active" : "")" asp-controller="Admin" asp-action="AuditLogs">Nhật ký</a>
         </li>
         <li class="nav-item">

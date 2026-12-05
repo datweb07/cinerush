@@ -1,0 +1,61 @@
+@using CineRush.Application.Admin
+@model IReadOnlyCollection<ReviewReportItemDto>
+@{
+    ViewData["Title"] = "Kiểm duyệt đánh giá";
+}
+
+<partial name="_AdminNav" />
+
+<h1 class="h4 fw-bold mb-3">Kiểm duyệt đánh giá &amp; Báo cáo vi phạm</h1>
+
+<div class="cr-card p-3 table-responsive">
+    <table class="table table-sm small align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Phim / Đánh giá</th>
+                <th>Lý do báo cáo</th>
+                <th>Trạng thái</th>
+                <th class="text-end">Xử lý</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (!Model.Any())
+            {
+                <tr><td colspan="4" class="text-center text-secondary py-3">Không có báo cáo đánh giá nào.</td></tr>
+            }
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td>
+                        <div class="fw-semibold">@r.MovieTitle &bull; @r.Rating ★ (@r.ReviewerName)</div>
+                        <div class="text-secondary">@r.Comment</div>
+                        @if (r.ReviewIsHidden)
+                        {
+                            <span class="badge text-bg-dark mt-1">Đánh giá đã bị ẩn</span>
+                        }
+                    </td>
+                    <td>
+                        <div>@r.Reason</div>
+                        <div class="text-secondary">Báo cáo bởi: @r.ReporterName &bull; @r.CreatedAt.ToLocalTime().ToString("dd/MM HH:mm")</div>
+                    </td>
+                    <td><span class="badge @(r.Status == "Open" ? "text-bg-warning text-dark" : "text-bg-secondary")">@r.Status</span></td>
+                    <td class="text-end text-nowrap">
+                        @if (r.Status == "Open")
+                        {
+                            <form asp-action="ResolveReport" method="post" class="d-inline me-1">
+                                <input type="hidden" name="reportId" value="@r.ReportId" />
+                                <input type="hidden" name="hideReview" value="true" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm">Ẩn đánh giá</button>
+                            </form>
+                            <form asp-action="ResolveReport" method="post" class="d-inline">
+                                <input type="hidden" name="reportId" value="@r.ReportId" />
+                                <input type="hidden" name="hideReview" value="false" />
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Bỏ qua</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

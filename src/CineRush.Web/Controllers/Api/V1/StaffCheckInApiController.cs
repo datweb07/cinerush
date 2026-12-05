@@ -1,4 +1,6 @@
 using Asp.Versioning;
+using CineRush.Application.Admin;
+using CineRush.Application.Bookings.DTOs;
 using CineRush.Application.Common.Interfaces;
 using CineRush.Application.Staff;
 using CineRush.Domain.Constants;
@@ -15,11 +17,16 @@ namespace CineRush.Web.Controllers.Api.V1;
 public sealed class StaffCheckInApiController : ControllerBase
 {
     private readonly ITicketCheckInService _checkInService;
+    private readonly IStaffOperationsService _staffOps;
     private readonly ICurrentUserService _currentUser;
 
-    public StaffCheckInApiController(ITicketCheckInService checkInService, ICurrentUserService currentUser)
+    public StaffCheckInApiController(
+        ITicketCheckInService checkInService,
+        IStaffOperationsService staffOps,
+        ICurrentUserService currentUser)
     {
         _checkInService = checkInService;
+        _staffOps = staffOps;
         _currentUser = currentUser;
     }
 
@@ -38,7 +45,55 @@ public sealed class StaffCheckInApiController : ControllerBase
         if (!_currentUser.UserId.HasValue)
             return Unauthorized();
 
-        var result = await _checkInService.CheckInAsync(request, _currentUser.UserId.Value, cancellationToken);
-        return Ok(result);
+        var staffId = _currentUser.UserId.Value;
+        try
+        {
+            var result = await _checkInService.CheckInAsync(request, staffId, cancellationToken);
+            await RecordCheckInSafeAsync(result.TicketId, null, result.TicketCode, staffId, true, null, cancellationToken);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            await RecordCheckInSafeAsync(null, null, request.QrPayloadOrCode ?? "UNKNOWN", staffId, false, ex.Message, cancellationToken);
+            throw;
+        }
+    }
+
+    [HttpGet("today-stats")]
+    [ProducesResponseType(typeof(IReadOnlyCollection<StaffShowtimeCheckInStatDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyCollection<StaffShowtimeCheckInStatDto>>> GetTodayStats(CancellationToken cancellationToken)
+        => Ok(await _staffOps.GetTodayShowtimeStatsAsync(cancellationToken));
+
+    [HttpPost("pos/sell")]
+    [ProducesResponseType(typeof(BookingDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<BookingDetailDto>> CounterPosSell(
+        [FromBody] StaffPosSaleRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return Unauthorized();
+
+        var booking = await _staffOps.CreateCounterPosSaleAsync(_currentUser.UserId.Value, request, cancellationToken);
+        return Ok(booking);
+    }
+
+    private async Task RecordCheckInSafeAsync(
+        Guid? ticketId,
+        Guid? showtimeId,
+        string ticketCode,
+        Guid staffId,
+        bool isSuccess,
+        string? failureReason,
+        CancellationToken ct)
+    {
+        try
+        {
+            await _staffOps.RecordCheckInAttemptAsync(ticketId, showtimeId, ticketCode, staffId, isSuccess, failureReason, ct);
+        }
+        catch
+        {
+            // Non-blocking audit log
+        }
     }
 }

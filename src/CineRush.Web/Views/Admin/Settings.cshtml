@@ -1,0 +1,44 @@
+@using CineRush.Application.Admin
+@model IReadOnlyCollection<SystemSettingDto>
+@{
+    ViewData["Title"] = "Cấu hình hệ thống & Báo cáo";
+}
+
+<partial name="_AdminNav" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h1 class="h4 fw-bold mb-0">Cấu hình hệ thống động &amp; Báo cáo</h1>
+    <a asp-action="ExportRevenueCsv" class="btn btn-outline-success btn-sm cr-touch px-3">
+        Xuất báo cáo doanh thu CSV (Excel)
+    </a>
+</div>
+
+<div class="cr-card p-3 table-responsive">
+    <table class="table table-sm small align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Nhóm</th>
+                <th>Khóa cấu hình</th>
+                <th>Mô tả</th>
+                <th>Giá trị</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var s in Model)
+            {
+                <tr>
+                    <td><span class="badge text-bg-secondary">@s.Group</span></td>
+                    <td><code>@s.Key</code></td>
+                    <td class="text-secondary">@s.Description</td>
+                    <td style="min-width: 240px;">
+                        <form asp-action="UpdateSetting" method="post" class="d-flex gap-2">
+                            <input type="hidden" name="key" value="@s.Key" />
+                            <input name="value" value="@s.Value" class="form-control form-control-sm" required />
+                            <button type="submit" class="btn btn-outline-primary btn-sm">Lưu</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

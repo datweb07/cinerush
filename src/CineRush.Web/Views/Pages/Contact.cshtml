@@ -1,0 +1,56 @@
+@using CineRush.Web.Models
+@{
+    ViewData["Title"] = "Liên hệ & Hỗ trợ";
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Liên hệ")
+    };
+}
+
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+<div class="row g-4 justify-content-center">
+    <div class="col-lg-8">
+        <div class="cr-card p-4 p-md-5">
+            <h1 class="h3 fw-bold mb-1">Liên hệ CineRush</h1>
+            <p class="small text-secondary mb-4">Gửi thắc mắc về đơn vé, hợp tác sự kiện hoặc góp ý dịch vụ — đội ngũ CSKH sẽ phản hồi qua email.</p>
+
+            @if (TempData["SuccessMessage"] is string ok)
+            {
+                <div class="alert alert-success py-2 small">@ok</div>
+            }
+            @if (TempData["ErrorMessage"] is string err)
+            {
+                <div class="alert alert-danger py-2 small">@err</div>
+            }
+
+            <form action="/lien-he" method="post" class="row g-3">
+                @Html.AntiForgeryToken()
+                <div class="col-md-6">
+                    <label for="contactName" class="form-label small fw-semibold">Họ và tên</label>
+                    <input id="contactName" name="fullName" class="form-control cr-touch" required maxlength="150" />
+                </div>
+                <div class="col-md-6">
+                    <label for="contactEmail" class="form-label small fw-semibold">Email</label>
+                    <input id="contactEmail" name="email" type="email" class="form-control cr-touch" required maxlength="256" />
+                </div>
+                <div class="col-md-6">
+                    <label for="contactPhone" class="form-label small fw-semibold">Số điện thoại (tùy chọn)</label>
+                    <input id="contactPhone" name="phoneNumber" class="form-control cr-touch" maxlength="32" />
+                </div>
+                <div class="col-md-6">
+                    <label for="contactSubject" class="form-label small fw-semibold">Chủ đề</label>
+                    <input id="contactSubject" name="subject" class="form-control cr-touch" required maxlength="200" placeholder="Hỗ trợ đơn vé, góp ý..." />
+                </div>
+                <div class="col-12">
+                    <label for="contactMessage" class="form-label small fw-semibold">Nội dung</label>
+                    <textarea id="contactMessage" name="message" rows="4" class="form-control" required maxlength="4000"></textarea>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-brand cr-touch px-4">Gửi liên hệ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
