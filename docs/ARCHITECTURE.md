@@ -72,3 +72,17 @@ flowchart TB
    - Thời hạn giữ ghế (`hold_expires_at`) được lưu bền vững trong PostgreSQL, kiểm tra lười khi đọc (`IsEffectivelyAvailable`) kết hợp `SeatHoldSweeper` chạy định kỳ.
    - Mất dữ liệu cache trên Redis/Valkey không làm mất trạng thái đặt vé hay sai dữ liệu thanh toán.
 3. **In-Process Consumer (`BackgroundService`):** Chạy consumer RabbitMQ trong cùng web process vì Render Free không có background worker miễn phí, có fallback dùng `System.Threading.Channels` khi dev offline.
+
+
+---
+
+## Mở rộng Kiến trúc Productization (Phases 1–9)
+
+1. **Booking Wizard & Shared POS Pipeline**: Cả khách hàng online (Booking Wizard 4 bước bằng TypeScript lưu trạng thái qua `sessionStorage`) và nhân viên bán vé tại quầy (`/Staff/Pos`) đều đi qua cùng `ISeatHoldStrategy` + `IBookingService`, đảm bảo không bao giờ trùng ghế và đồng bộ sơ đồ ghế tức thì qua SignalR.
+2. **Loyalty Ledger & Concurrency Control**: `LoyaltyService` khóa dòng user (`SELECT ... FOR UPDATE`) trong PostgreSQL kết hợp filtered unique index `(user_id, idempotency_key)` để đảm bảo tích/đổi điểm không bao giờ âm hay trừ trùng.
+3. **Cold-Start-Safe Maintenance (`CinemaMaintenanceHostedService`)**: 1 `BackgroundService` nhẹ chạy chu kỳ 10 phút thực hiện: tự chuyển `ComingSoon → NowShowing` + gửi nhắc Watchlist, gửi nhắc suất chiếu trước 2 giờ (chống trùng qua bảng `notifications`), dọn token/idempotency cũ và tự bù điểm thưởng.
+4. **SEO, Security & Business Observability**:
+   - SEO: `/robots.txt`, `/sitemap.xml` (cache Redis 10 phút), OpenGraph/Twitter Card, Canonical URL, JSON-LD `schema.org/Movie`.
+   - Security: Security Headers + CSP, Cookie Consent, `PiiMasker`, `ImageUploadValidator` (kiểm tra magic bytes).
+   - Observability: `CineRushBusinessMetrics` (`Meter("CineRush.Business")`) xuất metrics nghiệp vụ (đơn xác nhận, doanh thu, POS, loyalty, check-in) qua `/metrics` Prometheus, kèm công cụ **Peek & Replay DLQ** cho Admin trong `/Admin/SystemMonitor`.
+   - PWA & Calendar: `manifest.json`, `sw.js`, `offline.html` và tải lịch suất chiếu `.ics` (RFC 5545).
