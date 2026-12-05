@@ -1,0 +1,101 @@
+@using CineRush.Application.Admin
+@using CineRush.Domain.Enums
+@model AdminMovieEditDto
+@{
+    ViewData["Title"] = $"Sửa phim: {Model.Title}";
+    var genres = ViewBag.Genres as IReadOnlyCollection<GenreDto> ?? Array.Empty<GenreDto>();
+}
+
+<partial name="_AdminNav" />
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h4 fw-bold mb-0">Chỉnh sửa phim</h1>
+    <a asp-action="Movies" class="btn btn-outline-secondary btn-sm cr-touch">← Quay lại danh sách</a>
+</div>
+
+<div class="cr-card p-4">
+    <form asp-action="EditMovie" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Tên phim</label>
+            <input name="title" value="@Model.Title" class="form-control cr-touch" required />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Slug (URL)</label>
+            <input name="slug" value="@Model.Slug" class="form-control cr-touch" required />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Đạo diễn</label>
+            <input name="director" value="@Model.Director" class="form-control cr-touch" required />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Thời lượng (phút)</label>
+            <input type="number" name="durationMinutes" value="@Model.DurationMinutes" class="form-control cr-touch" min="10" max="400" required />
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Ngày khởi chiếu</label>
+            <input type="date" name="releaseDate" value="@Model.ReleaseDate.ToString("yyyy-MM-dd")" class="form-control cr-touch" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Trạng thái</label>
+            <select name="status" class="form-select cr-touch">
+                @foreach (var st in Enum.GetValues<MovieStatus>())
+                {
+                    <option value="@st" selected="@(Model.Status == st)">@st</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Phân loại độ tuổi</label>
+            <input name="ratingLabel" value="@Model.RatingLabel" class="form-control cr-touch" required />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Ngôn ngữ</label>
+            <input name="language" value="@Model.Language" class="form-control cr-touch" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Định dạng</label>
+            <input name="format" value="@Model.Format" class="form-control cr-touch" placeholder="2D, IMAX, 4DX..." />
+        </div>
+        <div class="col-12">
+            <label class="form-label small fw-semibold">Diễn viên</label>
+            <input name="castList" value="@Model.CastList" class="form-control cr-touch" />
+        </div>
+        <div class="col-12">
+            <label class="form-label small fw-semibold">Tóm tắt nội dung</label>
+            <textarea name="synopsis" rows="3" class="form-control">@Model.Synopsis</textarea>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Backdrop URL (ảnh nền ngang)</label>
+            <input name="backdropUrl" value="@Model.BackdropUrl" class="form-control cr-touch" placeholder="https://..." />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">YouTube Trailer URL</label>
+            <input name="trailerUrl" value="@Model.TrailerUrl" class="form-control cr-touch" placeholder="https://www.youtube.com/watch?v=..." />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Thể loại</label>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var g in genres)
+                {
+                    var isChecked = Model.GenreIds.Contains(g.Id);
+                    <label class="form-check form-check-inline small border rounded px-2 py-1 m-0">
+                        <input type="checkbox" class="form-check-input me-1" name="genreIds" value="@g.Id" checked="@isChecked" />
+                        @g.Name
+                    </label>
+                }
+            </div>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label small fw-semibold">Cập nhật Poster mới (tùy chọn)</label>
+            <input type="file" name="posterFile" accept="image/*" class="form-control cr-touch" />
+            <div class="form-check mt-2">
+                <input type="checkbox" class="form-check-input" id="isFeatured" name="isFeatured" value="true" checked="@Model.IsFeatured" />
+                <label class="form-check-label small" for="isFeatured">Hiển thị nổi bật trên Hero trang chủ</label>
+            </div>
+        </div>
+        <div class="col-12 d-flex gap-2">
+            <button type="submit" class="btn btn-brand cr-touch px-4">Lưu thay đổi</button>
+            <a asp-action="Movies" class="btn btn-outline-secondary cr-touch">Hủy</a>
+        </div>
+    </form>
+</div>

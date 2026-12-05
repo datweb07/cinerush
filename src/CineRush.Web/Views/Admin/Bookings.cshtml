@@ -3,9 +3,49 @@
 @model IReadOnlyCollection<BookingDetailDto>
 @{
     ViewData["Title"] = "Quản lý đơn hàng & hoàn tiền";
+    var search = ViewData["Search"]?.ToString();
+    var selectedStatus = ViewData["Status"] as BookingStatus?;
+    var fromDate = ViewData["FromDate"]?.ToString();
+    var toDate = ViewData["ToDate"]?.ToString();
 }
 
 <partial name="_AdminNav" />
+
+<form asp-action="Bookings" method="get" class="cr-card p-3 mb-4 row g-2 align-items-end">
+    <div class="col-md-3">
+        <label class="form-label small mb-1">Mã đơn / Phim / Rạp</label>
+        <input name="search" value="@search" class="form-control form-control-sm" placeholder="CR-..., tên phim..." />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small mb-1">Trạng thái</label>
+        <select name="status" class="form-select form-select-sm">
+            <option value="">Tất cả</option>
+            @foreach (var st in Enum.GetValues<BookingStatus>())
+            {
+                <option value="@st" selected="@(selectedStatus == st)">@st</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small mb-1">Từ ngày</label>
+        <input type="date" name="fromDate" value="@fromDate" class="form-control form-control-sm" />
+    </div>
+    <div class="col-md-2">
+        <label class="form-label small mb-1">Đến ngày</label>
+        <input type="date" name="toDate" value="@toDate" class="form-control form-control-sm" />
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-brand btn-sm cr-touch px-3">Lọc</button>
+        <a asp-action="ExportBookingsCsv"
+           asp-route-search="@search"
+           asp-route-status="@selectedStatus"
+           asp-route-fromDate="@fromDate"
+           asp-route-toDate="@toDate"
+           class="btn btn-outline-success btn-sm cr-touch">
+            Xuất CSV
+        </a>
+    </div>
+</form>
 
 <div class="cr-card overflow-hidden">
     <div class="table-responsive">
@@ -49,10 +89,17 @@
                         <td class="fw-semibold">@b.TotalAmount.ToString("N0") đ</td>
                         <td><span class="badge @(b.Status == BookingStatus.Confirmed ? "text-bg-success" : "text-bg-secondary")">@bookingLabel</span></td>
                         <td>@payLabel</td>
-                        <td class="text-end">
+                        <td class="text-end text-nowrap">
+                            @if (b.Status == BookingStatus.Confirmed)
+                            {
+                                <form asp-action="ResendTicketEmail" method="post" class="d-inline me-1">
+                                    <input type="hidden" name="bookingId" value="@b.Id" />
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">Gửi lại vé</button>
+                                </form>
+                            }
                             @if (b.Status is BookingStatus.Confirmed or BookingStatus.Pending)
                             {
-                                <form asp-action="RefundBooking" method="post" onsubmit="return confirm('Xác nhận hủy đơn và hoàn tiền cho khách hàng?');">
+                                <form asp-action="RefundBooking" method="post" class="d-inline" onsubmit="return confirm('Xác nhận hủy đơn và hoàn tiền cho khách hàng?');">
                                     <input type="hidden" name="bookingId" value="@b.Id" />
                                     <button type="submit" class="btn btn-outline-danger btn-sm">Hủy &amp; Hoàn tiền</button>
                                 </form>

@@ -1,92 +1,187 @@
-@using System.Text.Json
 @using CineRush.Application.Admin
-@model AdminDashboardDto
+@model AdminEnhancedDashboardDto
 @{
-    ViewData["Title"] = "Quản trị — Tổng quan";
-    var revenueJson = JsonSerializer.Serialize(Model.RevenueByDay);
-    var occupancyJson = JsonSerializer.Serialize(Model.ShowtimeOccupancy);
+    ViewData["Title"] = "Bảng điều khiển quản trị";
+    var growthClass = Model.RevenueGrowthPercent >= 0 ? "text-success" : "text-danger";
+    var growthSign = Model.RevenueGrowthPercent >= 0 ? "+" : "";
 }
 
 <partial name="_AdminNav" />
 
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Tổng quan hoạt động rạp</h1>
+        <p class="small text-secondary mb-0">
+            Kỳ báo cáo: <strong>@Model.FromDate.ToString("dd/MM/yyyy")</strong> – <strong>@Model.ToDate.ToString("dd/MM/yyyy")</strong>
+        </p>
+    </div>
+    <form asp-action="Index" method="get" class="d-flex flex-wrap gap-2 align-items-end">
+        <div>
+            <label for="fromDate" class="form-label small mb-1">Từ ngày</label>
+            <input id="fromDate" type="date" name="fromDate" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <div>
+            <label for="toDate" class="form-label small mb-1">Đến ngày</label>
+            <input id="toDate" type="date" name="toDate" value="@Model.ToDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+        </div>
+        <button type="submit" class="btn btn-brand btn-sm cr-touch px-3">Lọc</button>
+    </form>
+</div>
+
 <div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3">
-        <div class="cr-card p-3">
-            <div class="small text-secondary">Tổng doanh thu</div>
-            <div class="h4 fw-bold mb-0 mt-1" style="color: var(--cr-brand);">@Model.TotalRevenue.ToString("N0") đ</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="cr-card p-3 h-100">
+            <div class="small text-secondary">Doanh thu kỳ này</div>
+            <div class="h4 fw-bold mt-1 mb-1" style="color: var(--cr-brand);">@Model.PeriodRevenue.ToString("N0") đ</div>
+            <div class="small @growthClass">
+                @growthSign@Model.RevenueGrowthPercent.ToString("0.#")% so với kỳ trước (@Model.PreviousPeriodRevenue.ToString("N0") đ)
+            </div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
-        <div class="cr-card p-3">
-            <div class="small text-secondary">Đơn đã xác nhận</div>
-            <div class="h4 fw-bold text-success mb-0 mt-1">@Model.ConfirmedBookings</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="cr-card p-3 h-100">
+            <div class="small text-secondary">Đơn xác nhận / Vé đã bán</div>
+            <div class="h4 fw-bold mt-1 mb-1">@Model.PeriodConfirmedBookings.ToString("N0") <span class="fs-6 text-secondary fw-normal">/ @Model.PeriodTicketsSold.ToString("N0") vé</span></div>
+            <div class="small text-secondary">Kỳ trước: @Model.PreviousPeriodBookings.ToString("N0") đơn</div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
-        <div class="cr-card p-3">
-            <div class="small text-secondary">Vé đã bán</div>
-            <div class="h4 fw-bold mb-0 mt-1">@Model.TotalTicketsSold</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="cr-card p-3 h-100">
+            <div class="small text-secondary">Tỷ lệ lấp đầy trung bình</div>
+            <div class="h4 fw-bold mt-1 mb-1">@Model.AverageOccupancyPercent.ToString("0.#")%</div>
+            <div class="small text-secondary">Phim đang chiếu: @Model.ActiveMoviesCount</div>
         </div>
     </div>
-    <div class="col-6 col-lg-3">
-        <div class="cr-card p-3">
-            <div class="small text-secondary">Tỉ lệ lấp đầy TB</div>
-            <div class="h4 fw-bold text-warning mb-0 mt-1">@Model.AverageOccupancyPercent%</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="cr-card p-3 h-100">
+            <div class="small text-secondary">Tổng tài khoản thành viên</div>
+            <div class="h4 fw-bold mt-1 mb-1">@Model.TotalUsersCount.ToString("N0")</div>
+            <div class="small"><a asp-action="Users" class="text-decoration-none">Quản lý người dùng →</a></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="cr-card p-3 h-100">
+            <h2 class="h6 fw-bold mb-3">Doanh thu theo ngày</h2>
+            <div class="table-responsive">
+                <table class="table table-sm small align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Ngày</th>
+                            <th class="text-end">Số đơn</th>
+                            <th class="text-end">Doanh thu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in Model.RevenueByDay)
+                        {
+                            <tr>
+                                <td>@d.DateLabel</td>
+                                <td class="text-end">@d.BookingsCount</td>
+                                <td class="text-end fw-semibold">@d.Revenue.ToString("N0") đ</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="cr-card p-3 h-100">
+            <h2 class="h6 fw-bold mb-3">Phân bổ trạng thái đơn hàng</h2>
+            <div class="d-flex flex-column gap-2 mb-4">
+                @foreach (var st in Model.BookingStatusBreakdown)
+                {
+                    <div class="d-flex justify-content-between align-items-center small border-bottom pb-2">
+                        <span>@st.Label</span>
+                        <span><strong>@st.Count</strong> đơn &bull; @st.Amount.ToString("N0") đ</span>
+                    </div>
+                }
+            </div>
+
+            <h2 class="h6 fw-bold mb-2">Khung giờ cao điểm</h2>
+            @if (!Model.PeakHours.Any())
+            {
+                <p class="small text-secondary mb-0">Chưa có dữ liệu vé trong kỳ này.</p>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var h in Model.PeakHours)
+                    {
+                        <span class="badge text-bg-secondary px-2 py-2">@h.Label · @h.TicketsSold vé</span>
+                    }
+                </div>
+            }
         </div>
     </div>
 </div>
 
 <div class="row g-4">
     <div class="col-lg-6">
-        <div class="cr-card h-100">
-            <div class="card-header px-4 py-3 fw-semibold small">Doanh thu theo ngày (14 ngày gần nhất)</div>
-            <div class="card-body p-4">
-                <canvas id="revenueChart" height="160"></canvas>
-            </div>
+        <div class="cr-card p-3 h-100">
+            <h2 class="h6 fw-bold mb-3">Top phim doanh thu cao</h2>
+            @if (!Model.TopMovies.Any())
+            {
+                <p class="small text-secondary mb-0">Chưa có dữ liệu.</p>
+            }
+            else
+            {
+                <table class="table table-sm small align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Phim</th>
+                            <th class="text-end">Vé</th>
+                            <th class="text-end">Doanh thu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in Model.TopMovies)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@m.MovieTitle</td>
+                                <td class="text-end">@m.TicketsSold</td>
+                                <td class="text-end">@m.Revenue.ToString("N0") đ</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
         </div>
     </div>
+
     <div class="col-lg-6">
-        <div class="cr-card h-100">
-            <div class="card-header px-4 py-3 fw-semibold small">Tỉ lệ lấp đầy theo suất chiếu (%)</div>
-            <div class="card-body p-4">
-                <canvas id="occupancyChart" height="160"></canvas>
-            </div>
+        <div class="cr-card p-3 h-100">
+            <h2 class="h6 fw-bold mb-3">Top cụm rạp doanh thu cao</h2>
+            @if (!Model.TopCinemas.Any())
+            {
+                <p class="small text-secondary mb-0">Chưa có dữ liệu.</p>
+            }
+            else
+            {
+                <table class="table table-sm small align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Cụm rạp</th>
+                            <th class="text-end">Vé</th>
+                            <th class="text-end">Doanh thu</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in Model.TopCinemas)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@c.CinemaName</td>
+                                <td class="text-end">@c.TicketsSold</td>
+                                <td class="text-end">@c.Revenue.ToString("N0") đ</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-    <script>
-        (() => {
-            const revData = @Html.Raw(revenueJson);
-            const occData = @Html.Raw(occupancyJson);
-
-            new Chart(document.getElementById('revenueChart'), {
-                type: 'bar',
-                data: {
-                    labels: revData.map(x => x.DateLabel),
-                    datasets: [{
-                        label: 'Doanh thu (đ)',
-                        data: revData.map(x => x.Revenue),
-                        backgroundColor: 'rgba(229, 9, 20, 0.75)'
-                    }]
-                },
-                options: { responsive: true, scales: { y: { beginAtZero: true } } }
-            });
-
-            new Chart(document.getElementById('occupancyChart'), {
-                type: 'bar',
-                data: {
-                    labels: occData.map(x => x.Label),
-                    datasets: [{
-                        label: 'Tỉ lệ lấp đầy (%)',
-                        data: occData.map(x => x.OccupancyPercent),
-                        backgroundColor: 'rgba(25, 135, 84, 0.75)'
-                    }]
-                },
-                options: { responsive: true, scales: { y: { beginAtZero: true, max: 100 } } }
-            });
-        })();
-    </script>
-}
