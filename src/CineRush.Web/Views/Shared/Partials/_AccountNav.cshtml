@@ -13,6 +13,18 @@
                asp-controller="Bookings" asp-action="MyBookings">Lịch sử đặt vé</a>
         </li>
         <li class="nav-item">
+            <a class="nav-link @(currentController == "Loyalty" ? "active" : "")"
+               asp-controller="Loyalty" asp-action="Index">Hạng thành viên &amp; Điểm</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentController == "Vouchers" ? "active" : "")"
+               asp-controller="Vouchers" asp-action="Index">Ví voucher</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(currentController == "Watchlist" ? "active" : "")"
+               asp-controller="Watchlist" asp-action="Index">Phim yêu thích</a>
+        </li>
+        <li class="nav-item">
             <a class="nav-link @(currentController == "Notifications" ? "active" : "")"
                asp-controller="Notifications" asp-action="Index">Thông báo</a>
         </li>

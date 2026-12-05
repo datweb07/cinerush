@@ -30,6 +30,11 @@ public class CineRushDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<UserFavorite> UserFavorites => Set<UserFavorite>();
+    public DbSet<MembershipTier> MembershipTiers => Set<MembershipTier>();
+    public DbSet<LoyaltyTransaction> LoyaltyTransactions => Set<LoyaltyTransaction>();
+    public DbSet<UserVoucher> UserVouchers => Set<UserVoucher>();
+    public DbSet<ReviewReport> ReviewReports => Set<ReviewReport>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
 

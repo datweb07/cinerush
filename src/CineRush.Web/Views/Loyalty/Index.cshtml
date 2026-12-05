@@ -1,0 +1,165 @@
+@using CineRush.Application.Loyalty
+@using CineRush.Web.Models
+@model LoyaltySummaryDto
+@{
+    ViewData["Title"] = "Hạng thành viên & Điểm thưởng";
+    var breadcrumbs = new[]
+    {
+        new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
+        new BreadcrumbItem("Tài khoản", Url.Action("Profile", "Account")),
+        new BreadcrumbItem("Hạng thành viên & Điểm thưởng")
+    };
+
+    var redeemPackages = new[]
+    {
+        (Points: 50, Value: 25_000m, Label: "Voucher giảm 25.000đ"),
+        (Points: 100, Value: 50_000m, Label: "Voucher giảm 50.000đ"),
+        (Points: 200, Value: 100_000m, Label: "Voucher giảm 100.000đ")
+    };
+}
+
+<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+<div class="row g-4">
+    <div class="col-lg-3">
+        <partial name="Partials/_AccountNav" />
+    </div>
+    <div class="col-lg-9">
+        <h1 class="cr-section-title mb-3">Hạng thành viên &amp; Điểm thưởng</h1>
+
+        @if (TempData["SuccessMessage"] is string ok)
+        {
+            <div class="alert alert-success py-2 small">@ok</div>
+        }
+        @if (TempData["ErrorMessage"] is string err)
+        {
+            <div class="alert alert-danger py-2 small">@err</div>
+        }
+
+        <div class="cr-card p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                <div>
+                    <span class="badge px-3 py-2 mb-2" style="background-color: @Model.CurrentTier.BadgeColor; color: #fff;">
+                        @Model.CurrentTier.Name
+                    </span>
+                    <div class="display-6 fw-bold mb-0">@Model.CurrentPoints.ToString("N0") <span class="fs-5 text-secondary fw-normal">điểm khả dụng</span></div>
+                    <div class="small text-secondary mt-1">
+                        Tổng điểm tích lũy trọn đời: <strong>@Model.LifetimePoints.ToString("N0")</strong> điểm &bull;
+                        Hệ số tích điểm: <strong>x@Model.CurrentTier.EarnMultiplier.ToString("0.##")</strong>
+                    </div>
+                </div>
+                <a asp-controller="Vouchers" asp-action="Index" class="btn btn-outline-primary cr-touch px-3">
+                    Mở ví voucher
+                </a>
+            </div>
+
+            @if (Model.NextTier is not null)
+            {
+                <div class="small d-flex justify-content-between mb-1">
+                    <span>Tiến độ lên <strong>@Model.NextTier.Name</strong></span>
+                    <span class="text-secondary">Còn <strong>@Model.PointsToNextTier.ToString("N0")</strong> điểm tích lũy</span>
+                </div>
+                <div class="progress" role="progressbar" aria-valuenow="@Model.ProgressPercent" aria-valuemin="0" aria-valuemax="100" style="height: 10px;">
+                    <div class="progress-bar" style="width: @Model.ProgressPercent%; background-color: var(--cr-brand);"></div>
+                </div>
+            }
+            else
+            {
+                <div class="small text-success fw-semibold">Bạn đang ở hạng thành viên cao nhất của CineRush!</div>
+            }
+        </div>
+
+        <h2 class="h5 fw-bold mb-3">Đổi điểm lấy mã ưu đãi</h2>
+        <div class="row g-3 mb-4">
+            @foreach (var pkg in redeemPackages)
+            {
+                var canRedeem = Model.CurrentPoints >= pkg.Points;
+                <div class="col-md-4">
+                    <div class="cr-card p-3 h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="fw-bold fs-6">@pkg.Label</div>
+                            <div class="small text-secondary mt-1">Hiệu lực 30 ngày &bull; Dùng 1 lần</div>
+                            <div class="h5 fw-bold mt-3 mb-3" style="color: var(--cr-brand);">@pkg.Points.ToString("N0") điểm</div>
+                        </div>
+                        <form asp-action="Redeem" method="post">
+                            <input type="hidden" name="pointsCost" value="@pkg.Points" />
+                            <input type="hidden" name="idempotencyKey" value="@Guid.NewGuid().ToString("N")" />
+                            <button type="submit" class="btn @(canRedeem ? "btn-brand" : "btn-outline-secondary") btn-sm w-100 cr-touch"
+                                    disabled="@(!canRedeem)">
+                                @(canRedeem ? "Đổi ngay" : "Chưa đủ điểm")
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <h2 class="h5 fw-bold mb-3">Quyền lợi các hạng thành viên</h2>
+        <div class="cr-card p-3 mb-4 table-responsive">
+            <table class="table table-sm align-middle mb-0 small">
+                <thead>
+                    <tr>
+                        <th>Hạng</th>
+                        <th>Mốc điểm tích lũy</th>
+                        <th>Hệ số tích điểm</th>
+                        <th>Ưu đãi thành viên</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var tier in Model.AllTiers)
+                    {
+                        var isCurrent = tier.Code == Model.CurrentTier.Code;
+                        <tr class="@(isCurrent ? "fw-semibold" : "")">
+                            <td>
+                                <span class="badge" style="background-color: @tier.BadgeColor; color: #fff;">@tier.Name</span>
+                                @if (isCurrent)
+                                {
+                                    <span class="ms-1 small text-success">(Hiện tại)</span>
+                                }
+                            </td>
+                            <td>@tier.MinPoints.ToString("N0") điểm</td>
+                            <td>x@tier.EarnMultiplier.ToString("0.##")</td>
+                            <td>@(tier.DiscountPercent > 0 ? $"Ưu đãi đến {tier.DiscountPercent:0.##}%" : "Tích điểm đổi vé & bắp nước")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <h2 class="h5 fw-bold mb-3">Lịch sử giao dịch điểm gần đây</h2>
+        @if (!Model.RecentTransactions.Any())
+        {
+            <div class="cr-card p-4 text-center text-secondary small">
+                Bạn chưa có giao dịch điểm thưởng nào. Đặt vé ngay để tích lũy điểm (1 điểm cho mỗi 10.000đ)!
+            </div>
+        }
+        else
+        {
+            <div class="cr-card p-3 table-responsive">
+                <table class="table table-sm align-middle mb-0 small">
+                    <thead>
+                        <tr>
+                            <th>Thời gian</th>
+                            <th>Nội dung</th>
+                            <th class="text-end">Điểm</th>
+                            <th class="text-end">Số dư sau GD</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var tx in Model.RecentTransactions)
+                        {
+                            <tr>
+                                <td class="text-secondary text-nowrap">@tx.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@tx.Description</td>
+                                <td class="text-end fw-semibold @(tx.PointsDelta > 0 ? "text-success" : "text-danger")">
+                                    @(tx.PointsDelta > 0 ? $"+{tx.PointsDelta:N0}" : tx.PointsDelta.ToString("N0"))
+                                </td>
+                                <td class="text-end">@tx.BalanceAfter.ToString("N0")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
