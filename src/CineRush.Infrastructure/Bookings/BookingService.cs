@@ -148,7 +148,16 @@ public sealed class BookingService : IBookingService
         if (showtime is null)
             throw new DomainException("SHOWTIME_NOT_FOUND", "Active showtime not found.");
 
+        if (showtime.SalesLocked)
+            throw new DomainException("SHOWTIME_SALES_LOCKED", "Suất chiếu này hiện đang tạm khóa mở bán trực tuyến.");
+
         var orderedSeatIds = request.ShowtimeSeatIds.Distinct().OrderBy(id => id).ToArray();
+
+        var hasBlockedSeat = await _db.SeatBlocks
+            .AsNoTracking()
+            .AnyAsync(b => b.ShowtimeId == showtimeId && b.IsActive && orderedSeatIds.Contains(b.ShowtimeSeatId), cancellationToken);
+        if (hasBlockedSeat)
+            throw new DomainException("SEAT_BLOCKED", "Một hoặc nhiều ghế bạn chọn đang tạm khóa bảo trì hoặc dành riêng cho rạp.");
 
         // Phase 5 configurable booking rules (Section 6.3)
         var settings = await LoadBookingSettingsAsync(cancellationToken);

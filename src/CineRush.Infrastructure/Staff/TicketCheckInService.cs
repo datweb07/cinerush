@@ -81,6 +81,10 @@ public sealed class TicketCheckInService : ITicketCheckInService
         _logger.LogInformation("Staff {StaffId} checked in ticket {TicketCode} (Booking {BookingCode})",
             staffUserId, ticket.TicketCode, ticket.Booking.BookingCode);
 
+        var idWarning = ticket.RequiresIdCheck
+            ? $"CẢNH BÁO: Vé ưu đãi ({ticket.TicketCategoryCode}) — Vui lòng kiểm tra giấy tờ tùy thân / thẻ HSSV trước khi cho vào rạp!"
+            : null;
+
         return new TicketCheckInResultDto(
             ticket.Id,
             ticket.TicketCode,
@@ -92,6 +96,9 @@ public sealed class TicketCheckInService : ITicketCheckInService
             ticket.ShowtimeSeat.Seat.SeatCode,
             customerName,
             ticket.Status,
-            ticket.CheckedInAt!.Value);
+            ticket.CheckedInAt!.Value,
+            ticket.RequiresIdCheck,
+            ticket.TicketCategoryCode,
+            idWarning);
     }
 }
