@@ -4,17 +4,17 @@
     var breadcrumbs = new[]
     {
         new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
-        new BreadcrumbItem("Liên hệ")
+        new BreadcrumbItem("Liên hệ & Hỗ trợ")
     };
 }
 
 <partial name="Partials/_Breadcrumb" model="breadcrumbs" />
 
 <div class="row g-4 justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-lg-7">
         <div class="cr-card p-4 p-md-5">
-            <h1 class="h3 fw-bold mb-1">Liên hệ CineRush</h1>
-            <p class="small text-secondary mb-4">Gửi thắc mắc về đơn vé, hợp tác sự kiện hoặc góp ý dịch vụ — đội ngũ CSKH sẽ phản hồi qua email.</p>
+            <h1 class="h3 fw-medium mb-1">Liên hệ CineRush</h1>
+            <p class="small text-secondary mb-4">Gửi thắc mắc về đơn vé, hóa đơn hoặc góp ý dịch vụ - hệ thống sẽ cấp mã yêu cầu để bạn theo dõi tiến độ xử lý.</p>
 
             @if (TempData["SuccessMessage"] is string ok)
             {
@@ -28,29 +28,80 @@
             <form action="/lien-he" method="post" class="row g-3">
                 @Html.AntiForgeryToken()
                 <div class="col-md-6">
-                    <label for="contactName" class="form-label small fw-semibold">Họ và tên</label>
-                    <input id="contactName" name="fullName" class="form-control cr-touch" required maxlength="150" />
+                    <label for="contactName" class="form-label small fw-medium">Họ và tên</label>
+                    <input id="contactName" name="fullName" class="form-control cr-input-pill cr-touch" required maxlength="150" />
                 </div>
                 <div class="col-md-6">
-                    <label for="contactEmail" class="form-label small fw-semibold">Email</label>
-                    <input id="contactEmail" name="email" type="email" class="form-control cr-touch" required maxlength="256" />
+                    <label for="contactEmail" class="form-label small fw-medium">Email</label>
+                    <input id="contactEmail" name="email" type="email" class="form-control cr-input-pill cr-touch" required maxlength="256" />
                 </div>
                 <div class="col-md-6">
-                    <label for="contactPhone" class="form-label small fw-semibold">Số điện thoại (tùy chọn)</label>
-                    <input id="contactPhone" name="phoneNumber" class="form-control cr-touch" maxlength="32" />
+                    <label for="contactPhone" class="form-label small fw-medium">Số điện thoại (tùy chọn)</label>
+                    <input id="contactPhone" name="phoneNumber" class="form-control cr-input-pill cr-touch" maxlength="32" />
                 </div>
                 <div class="col-md-6">
-                    <label for="contactSubject" class="form-label small fw-semibold">Chủ đề</label>
-                    <input id="contactSubject" name="subject" class="form-control cr-touch" required maxlength="200" placeholder="Hỗ trợ đơn vé, góp ý..." />
+                    <label for="contactSubject" class="form-label small fw-medium">Chủ đề</label>
+                    <input id="contactSubject" name="subject" class="form-control cr-input-pill cr-touch" required maxlength="200" placeholder="Hỗ trợ đơn vé, hóa đơn VAT..." />
                 </div>
                 <div class="col-12">
-                    <label for="contactMessage" class="form-label small fw-semibold">Nội dung</label>
-                    <textarea id="contactMessage" name="message" rows="4" class="form-control" required maxlength="4000"></textarea>
+                    <label for="contactMessage" class="form-label small fw-medium">Nội dung</label>
+                    <textarea id="contactMessage" name="message" rows="4" class="form-control rounded-4" required maxlength="4000"></textarea>
                 </div>
                 <div class="col-12">
-                    <button type="submit" class="btn btn-brand cr-touch px-4">Gửi liên hệ</button>
+                    <button type="submit" class="btn btn-cr-primary cr-touch px-4">Gửi yêu cầu hỗ trợ</button>
                 </div>
             </form>
         </div>
     </div>
+
+    <div class="col-lg-5">
+        <div class="cr-card p-4 mb-4">
+            <h2 class="h5 fw-medium mb-2">Tra cứu trạng thái yêu cầu</h2>
+            <p class="small text-secondary mb-3">Nhập mã yêu cầu (ví dụ <code>CS-20261209-XXXX</code>) và email đã gửi.</p>
+            <div id="ticketLookupResult" class="alert py-2 small d-none"></div>
+            <form id="ticketLookupForm" class="d-flex flex-column gap-2">
+                <input name="ticketCode" class="form-control cr-input-pill cr-touch" placeholder="Mã yêu cầu hỗ trợ" required />
+                <input name="email" type="email" class="form-control cr-input-pill cr-touch" placeholder="Email liên hệ" required />
+                <button type="submit" class="btn btn-cr-secondary cr-touch mt-1">Tra cứu</button>
+            </form>
+        </div>
+
+        <div class="cr-card p-4 small">
+            <h2 class="h6 fw-medium mb-2">Kênh hỗ trợ &amp; Quy định</h2>
+            <div class="text-secondary mb-2">Hotline: <strong class="text-body">1900 6868</strong> (08:00 – 22:00 hàng ngày)</div>
+            <div class="text-secondary mb-3">Email: <strong class="text-body">hotro@cinerush.vn</strong></div>
+            <ul class="list-unstyled mb-0 d-flex flex-column gap-1">
+                <li><a href="/trang/quy-dinh-do-tuoi" class="text-decoration-none">Quy định phân loại độ tuổi (P/K/T13/T16/T18)</a></li>
+                <li><a href="/trang/quy-dinh-do-an-mang-vao" class="text-decoration-none">Quy định đồ ăn &amp; thức uống mang vào rạp</a></li>
+                <li><a href="/trang/chinh-sach-huy-ve" class="text-decoration-none">Chính sách hủy &amp; hoàn vé</a></li>
+                <li><a href="/trang/bao-ve-du-lieu-ca-nhan" class="text-decoration-none">Bảo vệ dữ liệu cá nhân (NĐ 13/2023/NĐ-CP)</a></li>
+            </ul>
+        </div>
+    </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.getElementById('ticketLookupForm')?.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var fd = new FormData(e.target);
+            var code = encodeURIComponent(String(fd.get('ticketCode') || '').trim());
+            var email = encodeURIComponent(String(fd.get('email') || '').trim());
+            var box = document.getElementById('ticketLookupResult');
+            try {
+                var res = await fetch('/api/v1/support/tickets/' + code + '?email=' + email);
+                var data = await res.json();
+                if (!res.ok) {
+                    box.className = 'alert alert-danger py-2 small';
+                    box.textContent = data.detail || 'Không tìm thấy yêu cầu hỗ trợ.';
+                    return;
+                }
+                box.className = 'alert alert-success py-2 small';
+                box.textContent = 'Mã ' + data.ticketCode + ' · Trạng thái: ' + data.status + (data.adminReply ? ' · Phản hồi: ' + data.adminReply : '');
+            } catch (_) {
+                box.className = 'alert alert-danger py-2 small';
+                box.textContent = 'Không thể tra cứu lúc này.';
+            }
+        });
+    </script>
+}

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Phase:** Phase 6 — Asynchronous Post-Checkout Pipeline
+- **Phase:** Phase 6 - Asynchronous Post-Checkout Pipeline
 
 ## Context
 

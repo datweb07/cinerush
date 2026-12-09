@@ -4,7 +4,7 @@
 @using CineRush.Web.Models
 @model ShowtimeSeatMapDto
 @{
-    ViewData["Title"] = $"Đặt vé — {Model.MovieTitle}";
+    ViewData["Title"] = $"Đặt vé - {Model.MovieTitle}";
     var rows = Model.Seats.GroupBy(s => s.RowLabel).OrderBy(g => g.Key);
     var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
     var foodItems = ViewBag.FoodItems as IReadOnlyCollection<FoodItemDto> ?? Array.Empty<FoodItemDto>();
@@ -60,7 +60,7 @@
         <div id="connectionBanner" class="alert d-none py-2 small mb-3" role="status" aria-live="polite"></div>
         <div id="seatAlert" class="alert d-none py-2 small mb-3" role="alert"></div>
 
-        <!-- STEP 1: SEAT SELECTION (Semantic 2D DOM — Ready for Phase 4 3D Mode Toggle) -->
+        <!-- STEP 1: SEAT SELECTION (Semantic 2D DOM - Ready for Phase 4 3D Mode Toggle) -->
         <section id="wizardStep1" class="cr-card p-3 p-md-4" aria-label="Bước 1: Chọn ghế">
             <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
                 <div>
@@ -213,7 +213,7 @@
             </div>
             </div>
 
-            <!-- Semantic Legend (Color + Shape/Icon + Label — WCAG Accessible) -->
+            <!-- Semantic Legend (Color + Shape/Icon + Label - WCAG Accessible) -->
             <div class="cr-seat-legend d-flex flex-wrap justify-content-center gap-3 small text-secondary border-top pt-3" style="border-color: var(--cr-border-subtle) !important;">
                 <span class="d-inline-flex align-items-center gap-1">
                     <span class="seat cr-legend-swatch" data-state="available" data-type="standard" aria-hidden="true"></span>

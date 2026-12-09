@@ -1,4 +1,4 @@
-# CineRush — Entity Relationship Diagram (ERD)
+# CineRush - Entity Relationship Diagram (ERD)
 
 ```mermaid
 erDiagram
@@ -206,7 +206,7 @@ erDiagram
 
 ---
 
-## Mở rộng Schema (Phases 2–7 — Additive Migrations)
+## Mở rộng Schema (Phases 2–7 - Additive Migrations)
 
 Tất cả các bảng và cột dưới đây được thêm mới hoàn toàn theo hướng cộng thêm (không sửa/xóa migration cũ):
 

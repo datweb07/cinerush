@@ -1,4 +1,4 @@
-# CineRush — CV Bullets & Bộ Câu Hỏi Phỏng Vấn Backend (.NET)
+# CineRush - CV Bullets & Bộ Câu Hỏi Phỏng Vấn Backend (.NET)
 
 ---
 
@@ -8,7 +8,7 @@
 > Toàn bộ con số bên dưới khớp chính xác với [`docs/PERFORMANCE.md`](./PERFORMANCE.md) và file raw JSON tại `loadtests/results/`.
 
 - **Architected** *CineRush*, a high-concurrency cinema ticket booking system using **ASP.NET Core (.NET 10 LTS)**, **Clean Architecture**, **PostgreSQL**, **Valkey/Redis**, **RabbitMQ**, and **SignalR**, deployed to live cloud (**Render Free** + **Azure Bicep IaC**) with **GitHub Actions CI/CD**, **OpenTelemetry/Prometheus**, and **47 automated tests** (**26 unit + 21 Testcontainers integration tests**).
-- **Eliminated seat double-booking & duplicate orders** by implementing and benchmarking 4 concurrency strategies (**PostgreSQL `xmin`**, **`SELECT ... FOR UPDATE` with lock ordering**, **Unique Constraint `23505`**, and **Redis `SET NX` + Lua unlock**) plus **Stripe-style `Idempotency-Key`** and **Rate Limiting (`429`)** — verified with **0 double-bookings** across Testcontainers, 500-VU local contention (Redis lock cut DB pool errors by **72%**), and live production (**10 VUs + 5× retries → 1 booking, 0 duplicates**).
+- **Eliminated seat double-booking & duplicate orders** by implementing and benchmarking 4 concurrency strategies (**PostgreSQL `xmin`**, **`SELECT ... FOR UPDATE` with lock ordering**, **Unique Constraint `23505`**, and **Redis `SET NX` + Lua unlock**) plus **Stripe-style `Idempotency-Key`** and **Rate Limiting (`429`)** - verified with **0 double-bookings** across Testcontainers, 500-VU local contention (Redis lock cut DB pool errors by **72%**), and live production (**10 VUs + 5× retries → 1 booking, 0 duplicates**).
 - **Cut live production catalog p95 latency by 69.0%** (`884 ms → 274 ms`, **2.3× RPS**) and **local p95 by 63.1%** (`1245 ms → 460 ms`, **3.0× RPS**) via **Redis Cache-Aside** (single-flight stampede protection, O(1) versioned invalidation), **Output Caching**, and **Brotli/Gzip compression** (**-41.0% wire transfer bytes**, **-61.4% TTFB p95**).
 - **Accelerated 100,000-row PostgreSQL queries by >99%** using **generated `tsvector` + `pg_trgm` GIN indexes** (`61.4 ms → 0.39 ms` FTS, `-71.9%` HTTP p95 / `3.2×` RPS) and **Keyset Cursor Pagination** (`34.1 ms → 0.16 ms` at `OFFSET 25,000`, `388×` fewer buffer reads).
 - **Reduced post-checkout payment p95 latency by 79.2%** (`468 ms → 98 ms`, `-82.3%` p50) by offloading **QR e-ticket generation (`QRCoder` + Cloudinary)** and **HTTP Email API** to a durable **RabbitMQ** consumer with **exponential retry, Dead-Letter Queue (DLQ), and idempotent `processed_messages` deduplication**.

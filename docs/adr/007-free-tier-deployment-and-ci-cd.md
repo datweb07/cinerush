@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Phase:** Phase 8 — Docker, CI/CD & Free-Tier Cloud Deployment
+- **Phase:** Phase 8 - Docker, CI/CD & Free-Tier Cloud Deployment
 
 ## Context
 

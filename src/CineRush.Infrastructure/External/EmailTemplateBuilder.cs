@@ -7,25 +7,29 @@ namespace CineRush.Infrastructure.External;
 /// </summary>
 public static class EmailTemplateBuilder
 {
-    public static string BuildBrandedLayout(string title, string bodyHtml)
+    public static string BuildBrandedLayout(string title, string bodyHtml, string? unsubscribeUrl = null)
     {
         var safeTitle = WebUtility.HtmlEncode(title);
+        var unsubHtml = string.IsNullOrWhiteSpace(unsubscribeUrl)
+            ? string.Empty
+            : $" &bull; <a href=\"{unsubscribeUrl}\" style=\"color:#5f6368;text-decoration:underline;\">Hủy đăng ký nhận tin khuyến mãi</a>";
+
         return $"""
             <!DOCTYPE html>
             <html lang="vi">
             <head><meta charset="utf-8" /><title>{safeTitle}</title></head>
-            <body style="margin:0;padding:24px;background:#0f1115;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
-              <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e5e7eb;">
-                <div style="background:#111318;padding:20px 24px;border-bottom:3px solid #e50914;">
-                  <span style="font-size:22px;font-weight:800;color:#ffffff;letter-spacing:-0.5px;">Cine<span style="color:#e50914;">Rush</span></span>
-                  <span style="float:right;color:#9ca3af;font-size:12px;line-height:28px;">Hệ thống rạp chiếu phim</span>
+            <body style="margin:0;padding:24px;background:#f8f9fa;font-family:'Be Vietnam Pro',Arial,Helvetica,sans-serif;color:#202124;">
+              <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #dadce0;">
+                <div style="background:#ffffff;padding:20px 24px;border-bottom:1px solid #dadce0;">
+                  <span style="font-size:20px;font-weight:500;color:#202124;letter-spacing:-0.4px;">CineRush</span>
+                  <span style="float:right;color:#5f6368;font-size:12px;line-height:26px;">Hệ thống rạp chiếu phim</span>
                 </div>
-                <div style="padding:24px;line-height:1.6;font-size:14px;">
-                  <h2 style="margin-top:0;color:#111318;font-size:18px;">{safeTitle}</h2>
+                <div style="padding:24px;line-height:1.6;font-size:15px;color:#202124;">
+                  <h2 style="margin-top:0;color:#202124;font-size:20px;font-weight:500;">{safeTitle}</h2>
                   {bodyHtml}
                 </div>
-                <div style="background:#f9fafb;padding:16px 24px;font-size:12px;color:#6b7280;border-top:1px solid #e5e7eb;">
-                  Email tự động từ <strong>CineRush Cinema</strong> &bull; Hotline: 1900 6868 &bull; hotro@cinerush.vn
+                <div style="background:#f8f9fa;padding:16px 24px;font-size:12px;color:#5f6368;border-top:1px solid #dadce0;">
+                  Email tự động từ <strong>CineRush</strong> &bull; Hotline: 1900 6868 &bull; hotro@cinerush.vn{unsubHtml}
                 </div>
               </div>
             </body>
@@ -39,7 +43,7 @@ public static class EmailTemplateBuilder
             <p>Xin chào <strong>{WebUtility.HtmlEncode(fullName)}</strong>,</p>
             <p>Cảm ơn bạn đã đăng ký thành viên CineRush. Nhấn nút bên dưới để xác minh địa chỉ email của bạn:</p>
             <p style="margin:24px 0;">
-              <a href="{verifyUrl}" style="background:#e50914;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;">Xác minh email</a>
+              <a href="{verifyUrl}" style="background:#202124;color:#ffffff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:500;">Xác minh email</a>
             </p>
             <p style="color:#6b7280;font-size:12px;">Nếu bạn không tạo tài khoản này, vui lòng bỏ qua email.</p>
             """;
@@ -52,7 +56,7 @@ public static class EmailTemplateBuilder
             <p>Xin chào <strong>{WebUtility.HtmlEncode(fullName)}</strong>,</p>
             <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu. Nhấn vào nút bên dưới để tạo mật khẩu mới:</p>
             <p style="margin:24px 0;">
-              <a href="{resetUrl}" style="background:#e50914;color:#ffffff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:bold;">Đặt lại mật khẩu</a>
+              <a href="{resetUrl}" style="background:#202124;color:#ffffff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:500;">Đặt lại mật khẩu</a>
             </p>
             <p style="color:#6b7280;font-size:12px;">Liên kết chỉ có hiệu lực trong thời gian ngắn. Nếu bạn không yêu cầu, hãy bỏ qua.</p>
             """;
@@ -81,7 +85,7 @@ public static class EmailTemplateBuilder
         var body = $"""
             <p>Xin chào <strong>{WebUtility.HtmlEncode(fullName)}</strong>,</p>
             <p>Đơn đặt vé <strong>{WebUtility.HtmlEncode(bookingCode)}</strong> cho phim <strong>{WebUtility.HtmlEncode(movieTitle)}</strong> đã được hủy thành công.</p>
-            <p>Số tiền hoàn dự kiến: <strong style="color:#e50914;">{refundAmount:N0} đ</strong> sẽ được hoàn về phương thức thanh toán ban đầu theo quy định.</p>
+            <p>Số tiền hoàn dự kiến: <strong style="color:#1e8e3e;">{refundAmount:N0} đ</strong> sẽ được hoàn về phương thức thanh toán ban đầu theo quy định.</p>
             """;
         return BuildBrandedLayout($"Xác nhận hủy & hoàn tiền đơn {bookingCode}", body);
     }

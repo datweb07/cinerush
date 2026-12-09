@@ -825,9 +825,17 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("subject");
 
+                    b.Property<string>("TicketCode")
+                        .HasColumnType("text")
+                        .HasColumnName("ticket_code");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
 
                     b.HasKey("Id")
                         .HasName("pk_contact_messages");
@@ -1580,6 +1588,73 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_notifications_user_read_created");
 
                     b.ToTable("notifications", (string)null);
+                });
+
+            modelBuilder.Entity("CineRush.Domain.Entities.NotificationPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CookieConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cookie_consent_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("EmailNewReleases")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_new_releases");
+
+                    b.Property<bool>("EmailPromotions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_promotions");
+
+                    b.Property<bool>("EmailShowtimeReminders")
+                        .HasColumnType("boolean")
+                        .HasColumnName("email_showtime_reminders");
+
+                    b.Property<bool>("InAppPromotions")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_app_promotions");
+
+                    b.Property<bool>("InAppShowtimeReminders")
+                        .HasColumnType("boolean")
+                        .HasColumnName("in_app_showtime_reminders");
+
+                    b.Property<DateTimeOffset?>("MarketingConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("marketing_consent_at");
+
+                    b.Property<string>("UnsubscribeToken")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("unsubscribe_token");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notification_preferences");
+
+                    b.HasIndex("UnsubscribeToken")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notification_preferences_token");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_notification_preferences_user_id");
+
+                    b.ToTable("notification_preferences", (string)null);
                 });
 
             modelBuilder.Entity("CineRush.Domain.Entities.OrderFoodItem", b =>

@@ -336,6 +336,7 @@ public static class DependencyInjection
         services.AddScoped<ITicketCheckInService, TicketCheckInService>();
         services.AddScoped<IAdminManagementService, AdminManagementService>();
         services.AddScoped<IAuditLogService, AuditLogService>();
+        services.AddScoped<CineRush.Application.Account.IAccountPrivacyAndSupportService, CineRush.Infrastructure.Privacy.AccountPrivacyAndSupportService>();
         services.AddScoped<IAdminOperationsService, AdminOperationsService>();
         services.AddScoped<IShowtimeAndShiftOperationsService, ShowtimeAndShiftOperationsService>();
         services.AddScoped<ICmsAndSettingsService, CmsAndSettingsService>();

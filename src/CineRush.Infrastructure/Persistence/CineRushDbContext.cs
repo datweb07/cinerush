@@ -49,6 +49,7 @@ public class CineRushDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<SeatBlock> SeatBlocks => Set<SeatBlock>();
     public DbSet<CashShift> CashShifts => Set<CashShift>();
     public DbSet<CinemaStaffAssignment> CinemaStaffAssignments => Set<CinemaStaffAssignment>();
+    public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
     public DbSet<Banner> Banners => Set<Banner>();
     public DbSet<CmsPage> CmsPages => Set<CmsPage>();
     public DbSet<FaqItem> Faqs => Set<FaqItem>();

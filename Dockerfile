@@ -1,5 +1,5 @@
 # =============================================================================
-# CineRush — Production Multi-Stage Dockerfile (.NET 10 LTS + TypeScript esbuild)
+# CineRush - Production Multi-Stage Dockerfile (.NET 10 LTS + TypeScript esbuild)
 # - Runs as non-root ($APP_UID)
 # - Dynamically binds to $PORT (Render / Container Apps / Cloud Run compatible)
 # =============================================================================

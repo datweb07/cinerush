@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-27
-- **Phase:** Phase 1 — Foundation & Domain
+- **Phase:** Phase 1 - Foundation & Domain
 
 ## Context
 

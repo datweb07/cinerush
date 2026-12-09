@@ -2,7 +2,7 @@
 @using CineRush.Domain.Entities
 @model AuditoriumSeatLayoutDto
 @{
-    ViewData["Title"] = $"Thiết kế phòng chiếu — {Model.AuditoriumName}";
+    ViewData["Title"] = $"Thiết kế phòng chiếu - {Model.AuditoriumName}";
     var rows = Model.Seats.GroupBy(s => s.RowLabel).OrderBy(g => g.Key);
     var aislesText = Model.AisleAfterColumns is { Count: > 0 } ? string.Join(", ", Model.AisleAfterColumns) : "";
 }
@@ -14,7 +14,7 @@
         <div class="cr-card p-4">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div>
-                    <h1 class="h5 fw-medium mb-1">@Model.CinemaName — @Model.AuditoriumName</h1>
+                    <h1 class="h5 fw-medium mb-1">@Model.CinemaName - @Model.AuditoriumName</h1>
                     <div class="small text-secondary">
                         Nhấn vào ghế để đổi: <strong>Thường &rarr; VIP &rarr; Đôi &rarr; Xe lăn &rarr; Lối đi (Ẩn)</strong>
                         &middot; Phiên bản bố cục: <span id="layoutVersionBadge">v@(Model.LayoutVersion)</span>

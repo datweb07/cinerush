@@ -1,4 +1,4 @@
-# CineRush — Metrics Ledger (Bằng chứng Hiệu năng Đo đạc Thật)
+# CineRush - Metrics Ledger (Bằng chứng Hiệu năng Đo đạc Thật)
 
 > [!IMPORTANT]
 > **QUY TẮC TRUNG THỰC SỐ LIỆU:** Toàn bộ số liệu dưới đây được đo trực tiếp bằng bộ script [`/loadtests`](../loadtests) (k6) và PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` lưu nguyên bản tại [`loadtests/results/local/`](../loadtests/results/local/) và [`loadtests/results/prod/`](../loadtests/results/prod/). Mọi điểm nghẽn hoặc sai lệch thực nghiệm (ví dụ connection pool saturation ở 500 VUs, giới hạn tập 5 dòng trên Render Free DB) đều được ghi nhận trung thực kèm phân tích nguyên nhân.
@@ -30,7 +30,7 @@
 
 ## Chi tiết từng kịch bản & Phân tích kỹ thuật
 
-### 1. Chống đặt trùng ghế (Double-Booking Prevention — 4 chiến lược)
+### 1. Chống đặt trùng ghế (Double-Booking Prevention - 4 chiến lược)
 - **Mục tiêu:** Đảm bảo không bao giờ bán trùng cùng 1 ghế cho 2 người dùng khác nhau khi có hàng trăm request cùng lúc.
 - **Kết quả đo local (500 VUs burst vào cùng 1 ghế, `loadtests/01-double-booking.js`):**
 
@@ -42,7 +42,7 @@
   | `RedisDistributedLock` (`SET NX`) | 500 | **1** | **433** | **66** | **147.89** | 6482.02 | 30.98 |
 
 - **Ghi chú trung thực về kết quả 500 VUs (Bài học kỹ thuật thực tế):**
-  1. **Tại sao `hold_wins = 2–3` ở 3 chiến lược DB?** Script `01-double-booking.js` cấp tối đa `userPoolSize = 100` JWT token cho 500 VUs (tức 5 VUs dùng chung 1 `userId`). Vì domain rule `ShowtimeSeat.Hold()` chủ đích cho phép **chính người dùng đang giữ ghế** được gia hạn TTL của mình (idempotent hold refresh), các VU trùng `userId` với người thắng đã gia hạn hợp lệ và nhận `200 OK` — **không có 2 user khác nhau nào cùng giữ 1 ghế**.
+  1. **Tại sao `hold_wins = 2–3` ở 3 chiến lược DB?** Script `01-double-booking.js` cấp tối đa `userPoolSize = 100` JWT token cho 500 VUs (tức 5 VUs dùng chung 1 `userId`). Vì domain rule `ShowtimeSeat.Hold()` chủ đích cho phép **chính người dùng đang giữ ghế** được gia hạn TTL của mình (idempotent hold refresh), các VU trùng `userId` với người thắng đã gia hạn hợp lệ và nhận `200 OK` - **không có 2 user khác nhau nào cùng giữ 1 ghế**.
   2. **Bằng chứng tuyệt đối `1 win / N-1 conflicts` với các user hoàn toàn phân biệt:**
      - **Testcontainers Integration Tests** (`BookingConcurrencyAndIdempotencyTests`): 20 distinct users × cả 4 chiến lược → **chính xác 1 win / 19 conflicts / 0 double-bookings**.
      - **Live Production** (`prod-write_verify.json`): 10 distinct users trên Render + PostgreSQL thật → **chính xác 1 win / 9 conflicts / 0 double-bookings**.
@@ -79,7 +79,7 @@
   - **SAU (Keyset Cursor `ix_movies_status_release_date_id`):** `Index Scan`, `shared hit = 15 buffers`, **`Execution Time = 0.164 ms`** (**-99.5% / 207.9× nhanh hơn**, giảm **388×** số trang buffer phải đọc!).
 - **HTTP End-to-End k6 (20 VUs × 15s, 0% errors):**
   - `offset`: `p50 = 357.57 ms`, `p95 = 484.72 ms`, `RPS = 55.55 req/s`.
-  - `keyset`: `p50 = 293.03 ms`, `p95 = 434.85 ms`, `RPS = 66.50 req/s` (**-10.3% HTTP p95**, **-18.1% p50**, **+19.7% RPS** — phần lớn độ trễ HTTP còn lại nằm ở tầng mạng Docker + JSON serialization).
+  - `keyset`: `p50 = 293.03 ms`, `p95 = 434.85 ms`, `RPS = 66.50 req/s` (**-10.3% HTTP p95**, **-18.1% p50**, **+19.7% RPS** - phần lớn độ trễ HTTP còn lại nằm ở tầng mạng Docker + JSON serialization).
 
 ### 6. SignalR + Valkey Backplane (2 instances sau Nginx `ip_hash`)
 - **Kết quả đo (`06-signalr-backplane.json`):** `100` concurrent VUs, **200/200** `negotiate 200 OK` và **200/200** WebSocket `101 Switching Protocols` (**0% lỗi**), `negotiate p95 = 86.16 ms`, `ws_connecting p95 = 86.63 ms`, giữ kết nối ổn định 15 giây qua cụm 2 instance sau Nginx. *(Ghi chú: kịch bản chỉ mở viewer WS nên chưa có writer song song để ghi nhận `signalr_broadcast_latency_ms`.)*

@@ -18,7 +18,8 @@ public sealed class EmailTemplateBuilderTests
             DateTimeOffset.UtcNow.AddHours(2),
             "A1, A2");
 
-        Assert.Contains("Cine<span style=\"color:#e50914;\">Rush</span>", html);
+        Assert.Contains(">CineRush</span>", html);
+        Assert.DoesNotContain("#e50914", html, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("&lt;b&gt;Dat&lt;/b&gt;", html);
         Assert.DoesNotContain("<b>Dat</b>", html);
     }

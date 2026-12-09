@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "=================================================================" -ForegroundColor Yellow
-Write-Host "  CineRush Phase 10 — Azure Cloud Proof Deployment (Bicep IaC)" -ForegroundColor Yellow
+Write-Host "  CineRush Phase 10 - Azure Cloud Proof Deployment (Bicep IaC)" -ForegroundColor Yellow
 Write-Host "=================================================================" -ForegroundColor Yellow
 Write-Host "REMINDER: Verify your Azure for Students / Free Tier credit status first!" -ForegroundColor Cyan
 Write-Host "After capturing screenshots, run: ./deploy/azure/teardown-cloud-proof.ps1 -ResourceGroup $ResourceGroup" -ForegroundColor Cyan

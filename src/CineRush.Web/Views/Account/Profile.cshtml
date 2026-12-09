@@ -78,13 +78,74 @@
                 </div>
 
                 <div class="mt-4">
-                    <button type="submit" class="btn btn-brand cr-touch px-4">Lưu thay đổi</button>
+                    <button type="submit" class="btn btn-cr-primary cr-touch px-4">Lưu thay đổi</button>
                 </div>
             </form>
+        </div>
+
+        <div class="cr-card p-4 mt-4">
+            <h2 class="h5 fw-medium mb-1">Quyền riêng tư &amp; Tùy chọn thông báo</h2>
+            <p class="small text-secondary mb-3">Quản lý kênh nhận thông báo và thực hiện quyền dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.</p>
+            <div id="privacyStatusMsg" class="alert py-2 small d-none"></div>
+            <div class="d-flex flex-column gap-2 small mb-3">
+                <label class="form-check">
+                    <input id="prefEmailReminder" type="checkbox" class="form-check-input" checked />
+                    <span class="form-check-label">Nhận email nhắc suất chiếu trước 2 giờ</span>
+                </label>
+                <label class="form-check">
+                    <input id="prefEmailPromo" type="checkbox" class="form-check-input" />
+                    <span class="form-check-label">Nhận email khuyến mãi &amp; ưu đãi thành viên</span>
+                </label>
+                <label class="form-check">
+                    <input id="prefEmailNew" type="checkbox" class="form-check-input" />
+                    <span class="form-check-label">Nhận email thông báo phim mới khởi chiếu</span>
+                </label>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <button id="btnSaveNotifPrefs" type="button" class="btn btn-cr-secondary btn-sm cr-touch px-3">Lưu tùy chọn thông báo</button>
+                <a href="/api/v1/account/personal-data/export" target="_blank" rel="noopener" class="btn btn-cr-ghost btn-sm cr-touch px-3">Xuất dữ liệu cá nhân (JSON)</a>
+                <a href="/trang/bao-ve-du-lieu-ca-nhan" class="btn btn-cr-ghost btn-sm cr-touch px-3">Chính sách dữ liệu cá nhân</a>
+            </div>
         </div>
     </div>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (async function () {
+            var rEl = document.getElementById('prefEmailReminder');
+            var pEl = document.getElementById('prefEmailPromo');
+            var nEl = document.getElementById('prefEmailNew');
+            var msg = document.getElementById('privacyStatusMsg');
+            var btn = document.getElementById('btnSaveNotifPrefs');
+            if (!btn) return;
+            try {
+                var res = await fetch('/api/v1/account/notification-preferences');
+                if (res.ok) {
+                    var d = await res.json();
+                    if (rEl) rEl.checked = !!d.emailShowtimeReminders;
+                    if (pEl) pEl.checked = !!d.emailPromotions;
+                    if (nEl) nEl.checked = !!d.emailNewReleases;
+                }
+            } catch (_) {}
+            btn.addEventListener('click', async function () {
+                var res = await fetch('/api/v1/account/notification-preferences', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        emailShowtimeReminders: !!(rEl && rEl.checked),
+                        emailPromotions: !!(pEl && pEl.checked),
+                        emailNewReleases: !!(nEl && nEl.checked),
+                        inAppShowtimeReminders: true,
+                        inAppPromotions: true
+                    })
+                });
+                if (msg) {
+                    msg.className = res.ok ? 'alert alert-success py-2 small' : 'alert alert-danger py-2 small';
+                    msg.textContent = res.ok ? 'Đã lưu tùy chọn thông báo của bạn.' : 'Không thể lưu tùy chọn lúc này.';
+                }
+            });
+        })();
+    </script>
 }

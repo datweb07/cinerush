@@ -62,7 +62,7 @@
                     @foreach (var a in cinema.Auditoriums)
                     {
                         <a asp-action="SeatDesigner" asp-route-auditoriumId="@a.Id" class="btn btn-outline-secondary btn-sm cr-touch px-3">
-                            <strong>@a.Name</strong>&nbsp;(@a.TotalRows&times;@a.TotalCols, @a.ActiveSeatCount ghế) — Thiết kế sơ đồ
+                            <strong>@a.Name</strong>&nbsp;(@a.TotalRows&times;@a.TotalCols, @a.ActiveSeatCount ghế) - Thiết kế sơ đồ
                         </a>
                     }
                 </div>

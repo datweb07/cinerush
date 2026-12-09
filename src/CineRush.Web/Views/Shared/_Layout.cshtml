@@ -6,8 +6,8 @@
     var brand = BrandOptions.Value;
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
     var pageTitle = ViewData["Title"]?.ToString();
-    var fullTitle = string.IsNullOrWhiteSpace(pageTitle) ? $"{brand.Name} — {brand.Tagline}" : $"{pageTitle} | {brand.Name}";
-    var metaDescription = ViewData["MetaDescription"]?.ToString() ?? $"{brand.Name} — Đặt vé xem phim trực tuyến nhanh chóng, chọn ghế trực quan và nhận vé điện tử QR.";
+    var fullTitle = string.IsNullOrWhiteSpace(pageTitle) ? $"{brand.Name} - {brand.Tagline}" : $"{pageTitle} | {brand.Name}";
+    var metaDescription = ViewData["MetaDescription"]?.ToString() ?? $"{brand.Name} - Đặt vé xem phim trực tuyến nhanh chóng, chọn ghế trực quan và nhận vé điện tử QR.";
     var canonicalUrl = $"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path}";
     var ogImage = ViewData["OgImage"]?.ToString() ?? $"{Context.Request.Scheme}://{Context.Request.Host}/images/poster-placeholder.svg";
 }

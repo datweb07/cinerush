@@ -351,19 +351,34 @@ public sealed class DatabaseSeeder
 
     private async Task SeedCmsAndSettingsAsync(CancellationToken cancellationToken)
     {
-        if (!await _db.CmsPages.AnyAsync(cancellationToken))
+        var desiredCmsPages = new[]
         {
-            await _db.CmsPages.AddRangeAsync(
-            [
-                new CmsPage("gioi-thieu", "Giới thiệu CineRush",
-                    "CineRush là hệ thống rạp chiếu phim hiện đại mang đến trải nghiệm điện ảnh chuẩn quốc tế với phòng chiếu IMAX, Dolby Atmos cùng dịch vụ đặt vé trực tuyến nhanh chóng và tiện lợi."),
-                new CmsPage("dieu-khoan", "Điều khoản sử dụng",
-                    "Khách hàng vui lòng xuất trình mã QR vé điện tử tại cửa soát vé trước giờ chiếu ít nhất 15 phút. Vé đã qua giờ chiếu không hỗ trợ hoàn/đổi."),
-                new CmsPage("bao-mat", "Chính sách bảo mật",
-                    "CineRush cam kết bảo vệ thông tin cá nhân của khách hàng, chỉ sử dụng cho mục đích xác nhận vé, tích điểm thành viên và hỗ trợ chăm sóc khách hàng."),
-                new CmsPage("chinh-sach-huy-ve", "Chính sách hủy & hoàn vé",
-                    "Hỗ trợ hủy và hoàn 100% giá trị đơn vé trực tuyến trước giờ chiếu ít nhất 2 giờ. Sau thời điểm này, vé không thể hủy trực tuyến.")
-            ], cancellationToken);
+            new CmsPage("gioi-thieu", "Giới thiệu CineRush",
+                "CineRush là hệ thống rạp chiếu phim hiện đại mang đến trải nghiệm điện ảnh chuẩn quốc tế với phòng chiếu IMAX, Dolby Atmos cùng dịch vụ đặt vé trực tuyến nhanh chóng và tiện lợi."),
+            new CmsPage("dieu-khoan", "Điều khoản sử dụng",
+                "Khách hàng vui lòng xuất trình mã QR vé điện tử tại cửa soát vé trước giờ chiếu ít nhất 15 phút. Vé đã qua giờ chiếu không hỗ trợ hoàn/đổi."),
+            new CmsPage("bao-mat", "Chính sách bảo mật",
+                "CineRush cam kết bảo vệ thông tin cá nhân của khách hàng, chỉ sử dụng cho mục đích xác nhận vé, tích điểm thành viên và hỗ trợ chăm sóc khách hàng."),
+            new CmsPage("chinh-sach-huy-ve", "Chính sách hủy & hoàn vé",
+                "Hỗ trợ hủy và hoàn theo bậc thời gian cấu hình (mặc định trước 24 giờ hoàn 100%, từ 2–24 giờ hoàn 50%, trong vòng 2 giờ trước giờ chiếu không hỗ trợ hoàn)."),
+            new CmsPage("quy-dinh-do-tuoi", "Quy định phân loại độ tuổi phim",
+                "Phim được phân loại theo quy định của Cục Điện ảnh Việt Nam: P (Mọi lứa tuổi), K (Dưới 13 tuổi cần người bảo hộ đi cùng), T13 (Từ 13 tuổi), T16 (Từ 16 tuổi), T18 (Từ 18 tuổi). Khách hàng xem phim T16/T18 vui lòng mang theo giấy tờ tùy thân có ảnh để nhân viên kiểm tra tại cửa soát vé."),
+            new CmsPage("quy-dinh-do-an-mang-vao", "Quy định đồ ăn & thức uống mang vào rạp",
+                "Để giữ vệ sinh phòng chiếu và đảm bảo trải nghiệm chung, CineRush không cho phép mang thức ăn nặng mùi, đồ uống có cồn hoặc vật sắc nhọn từ bên ngoài vào phòng chiếu. Nước suối đóng chai cá nhân được phép mang theo."),
+            new CmsPage("bao-ve-du-lieu-ca-nhan", "Bảo vệ dữ liệu cá nhân (NĐ 13/2023/NĐ-CP)",
+                "Tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân, khách hàng có quyền xem, xuất toàn bộ dữ liệu cá nhân, rút lại sự đồng ý tiếp thị/cookie hoặc yêu cầu ẩn danh tài khoản bất cứ lúc nào tại mục Hồ sơ cá nhân. Chứng từ giao dịch tài chính vẫn được lưu trữ theo quy định pháp luật kế toán."),
+            new CmsPage("khuyen-mai", "Chương trình khuyến mãi & Ưu đãi",
+                "Cập nhật các chương trình đồng giá trong tuần, ưu đãi thành viên theo hạng 12 tháng, quà tặng tháng sinh nhật và ưu đãi combo bắp nước tại toàn hệ thống rạp CineRush.")
+        };
+
+        var existingSlugs = (await _db.CmsPages.AsNoTracking().Select(p => p.Slug).ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var page in desiredCmsPages)
+        {
+            if (!existingSlugs.Contains(page.Slug))
+            {
+                await _db.CmsPages.AddAsync(page, cancellationToken);
+            }
         }
 
         if (!await _db.Faqs.AnyAsync(cancellationToken))
@@ -402,6 +417,7 @@ public sealed class DatabaseSeeder
             new SystemSetting("feature.seat3d.enabled", "true", "FeatureFlags", "Bật chế độ xem phòng chiếu 3D và xem thử từ ghế"),
             new SystemSetting("Reviews.RequireConfirmedBooking", "false", "Reviews", "Chỉ cho phép khách đã mua vé gửi đánh giá"),
             new SystemSetting("Brand.Hotline", "1900 6868", "Brand", "Số hotline chăm sóc khách hàng"),
+            new SystemSetting("Brand.WorkingHours", "08:00 – 22:00 (Thứ 2 – Chủ nhật)", "Brand", "Giờ làm việc tổng đài chăm sóc khách hàng"),
             new SystemSetting("Brand.SupportEmail", "hotro@cinerush.vn", "Brand", "Email hỗ trợ khách hàng")
         };
 
@@ -505,7 +521,7 @@ public sealed class DatabaseSeeder
             ("Thám Tử Kiên: Kỳ Án Không Đầu", "tham-tu-kien-ky-an-khong-dau", "Victor Vũ", 131, "T16", MovieStatus.NowShowing, -7, "Tiếng Việt", "2D"),
             ("Bố Già Trở Lại", "bo-gia-tro-lai", "Trấn Thành", 126, "T13", MovieStatus.NowShowing, -14, "Tiếng Việt", "2D"),
             ("Dune: Messiah", "dune-messiah", "Denis Villeneuve", 162, "T13", MovieStatus.NowShowing, -3, "Tiếng Anh - Phụ đề Việt", "IMAX"),
-            ("Mission: Impossible — Final Reckoning", "mission-impossible-final-reckoning", "Christopher McQuarrie", 158, "T16", MovieStatus.NowShowing, -6, "Tiếng Anh - Phụ đề Việt", "IMAX"),
+            ("Mission: Impossible - Final Reckoning", "mission-impossible-final-reckoning", "Christopher McQuarrie", 158, "T16", MovieStatus.NowShowing, -6, "Tiếng Anh - Phụ đề Việt", "IMAX"),
             ("Avatar: Fire and Ash", "avatar-fire-and-ash", "James Cameron", 185, "T13", MovieStatus.ComingSoon, 15, "Tiếng Anh - Phụ đề Việt", "IMAX 3D"),
             ("Spider-Man: Brand New Day", "spider-man-brand-new-day", "Destin Daniel Cretton", 142, "T13", MovieStatus.ComingSoon, 20, "Tiếng Anh - Phụ đề Việt", "IMAX"),
             ("Zootopia 2", "zootopia-2", "Jared Bush", 108, "P", MovieStatus.NowShowing, -4, "Lồng tiếng Việt", "2D"),
@@ -524,7 +540,7 @@ public sealed class DatabaseSeeder
             ("Quỷ Nhập Tràng", "quy-nhap-trang", "Pom Nguyễn", 122, "T18", MovieStatus.NowShowing, -17, "Tiếng Việt", "2D"),
             ("Nhà Gia Tiên", "nha-gia-tien", "Huỳnh Lập", 117, "T18", MovieStatus.NowShowing, -18, "Tiếng Việt", "2D"),
             ("Cám: Ngoại Truyện", "cam-ngoai-truyen", "Trần Hữu Tấn", 121, "T18", MovieStatus.ComingSoon, 12, "Tiếng Việt", "2D"),
-            ("Mai — Phiên Bản Đạo Diễn", "mai-phien-ban-dao-dien", "Trấn Thành", 136, "T18", MovieStatus.NowShowing, -20, "Tiếng Việt", "2D"),
+            ("Mai - Phiên Bản Đạo Diễn", "mai-phien-ban-dao-dien", "Trấn Thành", 136, "T18", MovieStatus.NowShowing, -20, "Tiếng Việt", "2D"),
             ("Kung Fu Panda 5", "kung-fu-panda-5", "Mike Mitchell", 98, "P", MovieStatus.ComingSoon, 28, "Lồng tiếng Việt", "2D"),
             ("Wicked: For Good", "wicked-for-good", "Jon M. Chu", 148, "P", MovieStatus.ComingSoon, 22, "Tiếng Anh - Phụ đề Việt", "2D")
         };

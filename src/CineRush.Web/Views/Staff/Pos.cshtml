@@ -35,7 +35,7 @@
                 @foreach (var s in showtimes)
                 {
                     <option value="@s.ShowtimeId" selected="@(Model?.ShowtimeId == s.ShowtimeId)">
-                        @s.StartsAt.ToLocalTime().ToString("dd/MM HH:mm") — @s.MovieTitle (@s.CinemaName · @s.AuditoriumName) [Còn @(s.TotalSeats - s.SoldSeats)/@s.TotalSeats ghế]
+                        @s.StartsAt.ToLocalTime().ToString("dd/MM HH:mm") - @s.MovieTitle (@s.CinemaName · @s.AuditoriumName) [Còn @(s.TotalSeats - s.SoldSeats)/@s.TotalSeats ghế]
                     </option>
                 }
             </select>
