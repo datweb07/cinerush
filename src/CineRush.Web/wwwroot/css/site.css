@@ -6,15 +6,14 @@
 .cr-screen-arc {
   position: relative;
   text-align: center;
-  padding: 0.65rem 1rem 0.45rem;
+  padding: 0.6rem 1rem 0.4rem;
   margin-bottom: 1.75rem;
-  border-top: 4px solid var(--cr-brand);
-  border-radius: 50% 50% 0 0 / 18px 18px 0 0;
-  background: linear-gradient(180deg, rgba(var(--cr-brand-rgb), 0.18) 0%, transparent 100%);
+  border-top: 3px solid var(--cr-text);
+  border-radius: 50% 50% 0 0 / 14px 14px 0 0;
   color: var(--cr-text-muted);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.25em;
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
 }
 
@@ -28,13 +27,14 @@
   min-width: 44px;
   min-height: 40px;
   font-size: 0.78rem;
-  font-weight: 600;
-  border-radius: 0.45rem 0.45rem 0.25rem 0.25rem;
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  font-weight: 500;
+  border-radius: 8px 8px 4px 4px;
+  transition: transform var(--cr-duration) var(--cr-ease),
+    background-color var(--cr-duration) var(--cr-ease);
 }
 
 .seat-btn:not(:disabled):hover {
-  transform: scale(1.06);
+  transform: scale(1.04);
 }
 
 .seat-btn-couple {
@@ -43,12 +43,13 @@
 
 /* Payment Method Selector Cards */
 .cr-pay-method {
-  border: 1px solid var(--cr-border-strong);
+  border: 1px solid var(--cr-border);
   border-radius: var(--cr-radius-md);
   padding: 0.75rem 0.9rem;
   cursor: pointer;
-  background: var(--cr-surface-elevated);
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  background: var(--cr-surface);
+  transition: border-color var(--cr-duration) var(--cr-ease),
+    background-color var(--cr-duration) var(--cr-ease);
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -56,18 +57,18 @@
 }
 
 .cr-pay-method:hover {
-  border-color: var(--cr-brand);
+  border-color: var(--cr-accent-blue);
 }
 
 .cr-pay-method:has(input:checked) {
-  border-color: var(--cr-brand);
-  background: var(--cr-brand-soft);
+  border-color: var(--cr-accent-blue);
+  background: var(--cr-accent-blue-soft);
 }
 
-/* Admin Navigation Pills */
+/* Admin Navigation */
 .cr-admin-nav .nav-link {
   color: var(--cr-text-muted);
-  border-radius: var(--cr-radius-sm);
+  border-radius: var(--cr-radius-pill);
   font-weight: 500;
   min-height: 40px;
   display: inline-flex;
@@ -80,80 +81,94 @@
 }
 
 .cr-admin-nav .nav-link.active {
-  background-color: var(--cr-brand);
-  color: #ffffff;
+  background-color: var(--cr-accent-blue-soft);
+  color: var(--cr-accent-blue);
 }
 
 /* Ticket E-Card */
 .cr-ticket-card {
-  background: var(--cr-surface-elevated);
-  border: 1px dashed var(--cr-border-strong);
+  background: var(--cr-surface);
+  border: 1px solid var(--cr-border);
   border-radius: var(--cr-radius-md);
-  padding: 0.85rem;
+  padding: 1rem;
 }
 
-/* Tables in Dark/Light Themes */
+/* Flat Tables */
 .table {
   --bs-table-bg: transparent;
   --bs-table-color: var(--cr-text);
-  --bs-table-border-color: var(--cr-border);
-  --bs-table-hover-bg: var(--cr-surface-hover);
+  --bs-table-border-color: var(--cr-border-subtle);
+  --bs-table-hover-bg: var(--cr-surface-subtle);
 }
 
 .table thead th {
   color: var(--cr-text-muted);
-  font-weight: 600;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  background-color: var(--cr-bg-subtle);
+  font-weight: 500;
+  font-size: 0.8125rem;
+  background-color: var(--cr-surface-subtle);
+  border-bottom: 1px solid var(--cr-border);
 }
 
 /* Form Controls */
 .form-control,
 .form-select {
-  background-color: var(--cr-surface-elevated);
-  border-color: var(--cr-border-strong);
+  background-color: var(--cr-surface);
+  border-color: var(--cr-border);
   color: var(--cr-text);
+  border-radius: var(--cr-radius-md);
 }
 
 .form-control:focus,
 .form-select:focus {
-  background-color: var(--cr-surface-elevated);
-  border-color: var(--cr-brand);
+  background-color: var(--cr-surface);
+  border-color: var(--cr-accent-blue);
   color: var(--cr-text);
-  box-shadow: 0 0 0 0.2rem rgba(var(--cr-brand-rgb), 0.22);
+  box-shadow: 0 0 0 3px var(--cr-accent-blue-soft);
 }
 
 .dropdown-menu {
-  background-color: var(--cr-surface-elevated);
-  border-color: var(--cr-border-strong);
-  box-shadow: var(--cr-shadow-md);
+  background-color: var(--cr-surface);
+  border: 1px solid var(--cr-border-subtle);
+  border-radius: var(--cr-radius-md);
+  box-shadow: var(--cr-shadow-float);
+  padding: 0.4rem;
 }
 
-/* Autocomplete Dropdown (Movies Search) */
+.dropdown-item {
+  border-radius: var(--cr-radius-sm);
+  font-size: 0.9rem;
+}
+
+.dropdown-item:hover,
+.dropdown-item:focus {
+  background-color: var(--cr-surface-hover);
+  color: var(--cr-text);
+}
+
+/* Autocomplete Dropdown (Home & Movies Search) */
 .cr-suggest-menu {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   left: 0;
   right: 0;
   z-index: 1050;
-  background-color: var(--cr-surface-elevated);
-  border: 1px solid var(--cr-border-strong);
-  border-radius: var(--cr-radius-md);
-  box-shadow: var(--cr-shadow-lg);
+  background-color: var(--cr-surface);
+  border: 1px solid var(--cr-border-subtle);
+  border-radius: var(--cr-radius-lg);
+  box-shadow: var(--cr-shadow-float);
   overflow: hidden;
+  text-align: left;
 }
 
 .cr-suggest-item {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.65rem 0.9rem;
+  padding: 0.65rem 1rem;
   color: var(--cr-text);
   text-decoration: none;
-  border-bottom: 1px solid var(--cr-border);
-  transition: background-color 0.12s ease;
+  border-bottom: 1px solid var(--cr-border-subtle);
+  transition: background-color var(--cr-duration) var(--cr-ease);
 }
 
 .cr-suggest-item:last-child {
@@ -166,14 +181,13 @@
   color: var(--cr-text);
 }
 
-/* Movie Detail Backdrop Hero */
+/* Movie Detail Container (Phase 2 will fully redesign) */
 .cr-detail-hero {
   position: relative;
-  border-radius: var(--cr-radius-xl);
+  border-radius: var(--cr-radius-lg);
   overflow: hidden;
-  background: linear-gradient(135deg, #121726 0%, #1d1020 55%, #0b0e14 100%);
+  background-color: var(--cr-surface-subtle);
   border: 1px solid var(--cr-border);
-  box-shadow: var(--cr-shadow-lg);
 }
 
 .cr-detail-hero-inner {
@@ -187,18 +201,18 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.45rem 0.9rem;
-  border-radius: 999px;
-  border: 1px solid var(--cr-border-strong);
+  border-radius: var(--cr-radius-pill);
+  border: 1px solid var(--cr-border);
   background: var(--cr-surface);
   color: var(--cr-text-muted);
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .cr-wizard-steps .cr-step-num {
   width: 24px;
   height: 24px;
-  border-radius: 999px;
+  border-radius: var(--cr-radius-pill);
   background: var(--cr-surface-hover);
   display: inline-flex;
   align-items: center;
@@ -207,24 +221,24 @@
 }
 
 .cr-wizard-steps .cr-step-pill.is-active {
-  border-color: var(--cr-brand);
-  background: var(--cr-brand-soft);
-  color: var(--cr-text);
+  border-color: var(--cr-accent-blue);
+  background: var(--cr-accent-blue-soft);
+  color: var(--cr-accent-blue);
 }
 
 .cr-wizard-steps .cr-step-pill.is-active .cr-step-num {
-  background: var(--cr-brand);
+  background: var(--cr-accent-blue);
   color: #ffffff;
 }
 
 .cr-wizard-steps .cr-step-pill.is-done {
-  border-color: #198754;
-  color: #75b798;
+  border-color: var(--cr-accent-green);
+  color: var(--cr-accent-green);
 }
 
 .cr-seat-zoom-target {
   transform-origin: top center;
-  transition: transform 0.15s ease;
+  transition: transform var(--cr-duration) var(--cr-ease);
 }
 
 /* Clean Print / PDF E-Ticket */
@@ -245,5 +259,3 @@
     color: #000000 !important;
   }
 }
-
-

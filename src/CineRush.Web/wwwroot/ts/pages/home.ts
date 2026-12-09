@@ -1,8 +1,14 @@
-import { getMovieDetail } from "../api/movieApi";
+import { getMovieDetail, suggestMovies } from "../api/movieApi";
 import { showToast } from "../components/toast";
 import { Store } from "../state/store";
-import type { ShowtimeSummaryDto } from "../types/movie";
-import { formatDateLabelVi, formatLocalDateKey, formatTimeVi, formatVnd } from "../utils/format";
+import type { MovieSuggestionDto, ShowtimeSummaryDto } from "../types/movie";
+import {
+  escapeHtml,
+  formatDateLabelVi,
+  formatLocalDateKey,
+  formatTimeVi,
+  formatVnd,
+} from "../utils/format";
 
 interface QuickBookState {
   movieId: string;
@@ -11,6 +17,111 @@ interface QuickBookState {
   showtimeId: string;
   loading: boolean;
   showtimes: ShowtimeSummaryDto[];
+}
+
+function initHomeSearchAutocomplete(): void {
+  const input = document.getElementById("homeSearchInput") as HTMLInputElement | null;
+  const list = document.getElementById("homeSuggestList") as HTMLDivElement | null;
+  if (!input || !list) return;
+
+  let debounceTimer: number | null = null;
+  let activeAbort: AbortController | null = null;
+  let activeIdx = -1;
+  let items: MovieSuggestionDto[] = [];
+
+  function closeList(): void {
+    list!.classList.add("d-none");
+    list!.innerHTML = "";
+    input!.setAttribute("aria-expanded", "false");
+    activeIdx = -1;
+    items = [];
+  }
+
+  function renderSuggestions(suggestions: MovieSuggestionDto[]): void {
+    items = suggestions;
+    activeIdx = -1;
+    if (suggestions.length === 0) {
+      closeList();
+      return;
+    }
+
+    list!.innerHTML = suggestions
+      .map(
+        (m, idx) => `
+          <a href="/phim/${encodeURIComponent(m.slug)}"
+             class="cr-suggest-item"
+             role="option"
+             data-idx="${idx}"
+             aria-selected="false">
+            <div class="flex-grow-1 text-truncate">
+              <div class="fw-medium text-truncate">${escapeHtml(m.title)}</div>
+              <div class="small text-secondary">${escapeHtml(m.ratingLabel || "P")} &middot; ${m.durationMinutes} phút</div>
+            </div>
+          </a>`
+      )
+      .join("");
+    list!.classList.remove("d-none");
+    input!.setAttribute("aria-expanded", "true");
+  }
+
+  function setActive(index: number): void {
+    const anchors = Array.from(list!.querySelectorAll<HTMLAnchorElement>(".cr-suggest-item"));
+    anchors.forEach((el, i) => {
+      const isCurrent = i === index;
+      el.classList.toggle("is-active", isCurrent);
+      el.setAttribute("aria-selected", String(isCurrent));
+    });
+    activeIdx = index;
+  }
+
+  input.addEventListener("input", () => {
+    const q = input.value.trim();
+    if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+    if (activeAbort) activeAbort.abort();
+
+    if (q.length < 2) {
+      closeList();
+      return;
+    }
+
+    debounceTimer = window.setTimeout(async () => {
+      activeAbort = new AbortController();
+      const res = await suggestMovies(q, 6, activeAbort.signal);
+      if (!res.ok || !res.data) {
+        closeList();
+        return;
+      }
+      renderSuggestions(res.data);
+    }, 220);
+  });
+
+  input.addEventListener("keydown", (ev) => {
+    if (list.classList.contains("d-none") || items.length === 0) return;
+
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      setActive((activeIdx + 1) % items.length);
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      setActive((activeIdx - 1 + items.length) % items.length);
+    } else if (ev.key === "Enter" && activeIdx >= 0) {
+      ev.preventDefault();
+      const chosen = items[activeIdx];
+      if (chosen) {
+        window.location.href = `/phim/${encodeURIComponent(chosen.slug)}`;
+      }
+    } else if (ev.key === "Escape") {
+      closeList();
+    }
+  });
+
+  document.addEventListener("click", (ev) => {
+    const target = ev.target as Node | null;
+    if (!target) return;
+    if (!list.contains(target) && target !== input) {
+      closeList();
+    }
+  });
 }
 
 function initQuickBookingBar(): void {
@@ -61,17 +172,17 @@ function initQuickBookingBar(): void {
 
   function render(state: QuickBookState): void {
     if (!state.movieId) {
-      populateSelect(cinemaSelect, "2. Chọn rạp", [], "", true);
-      populateSelect(dateSelect, "3. Chọn ngày", [], "", true);
-      populateSelect(showtimeSelect, "4. Chọn suất chiếu", [], "", true);
+      populateSelect(cinemaSelect, "Chọn rạp", [], "", true);
+      populateSelect(dateSelect, "Chọn ngày", [], "", true);
+      populateSelect(showtimeSelect, "Chọn suất", [], "", true);
       submitBtn.disabled = true;
       return;
     }
 
     if (state.loading) {
       populateSelect(cinemaSelect, "Đang tải lịch chiếu...", [], "", true);
-      populateSelect(dateSelect, "3. Chọn ngày", [], "", true);
-      populateSelect(showtimeSelect, "4. Chọn suất chiếu", [], "", true);
+      populateSelect(dateSelect, "Chọn ngày", [], "", true);
+      populateSelect(showtimeSelect, "Chọn suất", [], "", true);
       submitBtn.disabled = true;
       return;
     }
@@ -91,7 +202,7 @@ function initQuickBookingBar(): void {
       }
     }
     const cinemaItems = Array.from(cinemaMap.entries()).map(([value, label]) => ({ value, label }));
-    populateSelect(cinemaSelect, "2. Chọn rạp", cinemaItems, state.cinemaId, false);
+    populateSelect(cinemaSelect, "Chọn rạp", cinemaItems, state.cinemaId, false);
 
     const byCinema = state.cinemaId
       ? state.showtimes.filter((s) => s.cinemaId === state.cinemaId)
@@ -105,7 +216,7 @@ function initQuickBookingBar(): void {
       }
     }
     const dateItems = Array.from(dateMap.entries()).map(([value, label]) => ({ value, label }));
-    populateSelect(dateSelect, "3. Chọn ngày", dateItems, state.dateKey, !state.cinemaId);
+    populateSelect(dateSelect, "Chọn ngày", dateItems, state.dateKey, !state.cinemaId);
 
     const byDate = state.dateKey
       ? byCinema.filter((s) => formatLocalDateKey(s.startsAt) === state.dateKey)
@@ -117,7 +228,7 @@ function initQuickBookingBar(): void {
     }));
     populateSelect(
       showtimeSelect,
-      "4. Chọn suất chiếu",
+      "Chọn suất",
       showtimeItems,
       state.showtimeId,
       !state.dateKey
@@ -208,4 +319,7 @@ function initQuickBookingBar(): void {
   render(store.getState());
 }
 
-document.addEventListener("DOMContentLoaded", initQuickBookingBar);
+document.addEventListener("DOMContentLoaded", () => {
+  initHomeSearchAutocomplete();
+  initQuickBookingBar();
+});

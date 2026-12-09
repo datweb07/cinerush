@@ -9,10 +9,12 @@ namespace CineRush.Web.Controllers;
 public class HomeController : Controller
 {
     private readonly IMovieCatalogService _catalogService;
+    private readonly IWebHostEnvironment _environment;
 
-    public HomeController(IMovieCatalogService catalogService)
+    public HomeController(IMovieCatalogService catalogService, IWebHostEnvironment environment)
     {
         _catalogService = catalogService;
+        _environment = environment;
     }
 
     public async Task<IActionResult> Index(CancellationToken cancellationToken = default)
@@ -22,6 +24,16 @@ public class HomeController : Controller
     }
 
     public IActionResult Privacy() => View();
+
+    [HttpGet("/dev/styleguide")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult StyleGuide()
+    {
+        if (!_environment.IsDevelopment())
+            return NotFound();
+
+        return View();
+    }
 
     [HttpGet("/Home/StatusCode/{code:int}")]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
