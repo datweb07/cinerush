@@ -3,8 +3,11 @@ using CineRush.Application.Admin;
 using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Common.Interfaces;
 using CineRush.Domain.Constants;
+using CineRush.Infrastructure.Observability;
+using CineRush.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace CineRush.Web.Controllers.Api.V1;
 
@@ -19,17 +22,20 @@ public sealed class SystemApiController : ControllerBase
     private readonly ISignalRConnectionTracker _signalR;
     private readonly IQueueMetricsTracker _queueMetrics;
     private readonly IDlqManagementService _dlqService;
+    private readonly CineRushBusinessMetrics _businessMetrics;
 
     public SystemApiController(
         ICacheService cache,
         ISignalRConnectionTracker signalR,
         IQueueMetricsTracker queueMetrics,
-        IDlqManagementService dlqService)
+        IDlqManagementService dlqService,
+        CineRushBusinessMetrics businessMetrics)
     {
         _cache = cache;
         _signalR = signalR;
         _queueMetrics = queueMetrics;
         _dlqService = dlqService;
+        _businessMetrics = businessMetrics;
     }
 
     /// <summary>
@@ -64,4 +70,31 @@ public sealed class SystemApiController : ControllerBase
     [ProducesResponseType(typeof(DlqReplayResultDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<DlqReplayResultDto>> ReplayDlq([FromQuery] int maxCount = 20, CancellationToken ct = default)
         => Ok(await _dlqService.ReplayDlqAsync(maxCount, ct));
+
+    public sealed record Seat3dTelemetryRequest(string EventType, string? Reason = null);
+
+    [HttpPost("telemetry/seat3d")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.ApiGlobal)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public IActionResult RecordSeat3dTelemetry([FromBody] Seat3dTelemetryRequest request)
+    {
+        var type = (request.EventType ?? string.Empty).Trim().ToLowerInvariant();
+        switch (type)
+        {
+            case "open":
+                _businessMetrics.RecordSeat3dOpen();
+                break;
+            case "pov_preview":
+                _businessMetrics.RecordSeat3dPovPreview();
+                break;
+            case "fallback":
+                var reason = (request.Reason ?? "unknown").Trim().ToLowerInvariant();
+                if (reason is not ("no_webgl2" or "context_lost" or "load_error"))
+                    reason = "other";
+                _businessMetrics.RecordSeat3dFallback(reason);
+                break;
+        }
+        return NoContent();
+    }
 }
