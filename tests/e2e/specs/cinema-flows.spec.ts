@@ -63,7 +63,7 @@ test.describe("CineRush End-to-End Customer, Admin & Staff Flows", () => {
     if ((await firstShowtime.count()) > 0) {
       await firstShowtime.click();
       await expect(page).toHaveURL(/\/Bookings\/SelectSeats/);
-      await expect(page.locator("#seatMapApp")).toBeVisible();
+      await expect(page.locator("#seatSelectionApp")).toBeVisible();
     }
   });
 

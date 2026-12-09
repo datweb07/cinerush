@@ -8,7 +8,17 @@ import {
 import { getFriendlyErrorMessage } from "../api/httpClient";
 import { showToast } from "../components/toast";
 import { SeatHubClient, type ConnectionStateLabel } from "../realtime/seatHubClient";
-import type { BookingFoodItemRequest, SeatStateChange } from "../types/seatMap";
+import {
+  normalizeSeatType,
+  SeatStore,
+  type SeatModel,
+  type SemanticSeatType,
+} from "../state/seatStore";
+import type {
+  BookingFoodItemRequest,
+  SeatEffectiveStatus,
+  SeatStateChange,
+} from "../types/seatMap";
 import { formatVnd } from "../utils/format";
 
 interface PersistedWizardState {
@@ -22,6 +32,19 @@ interface PersistedWizardState {
   checkoutIdempotencyKey: string | null;
 }
 
+function getTypeLabelVi(seatType: SemanticSeatType): string {
+  switch (seatType) {
+    case "vip":
+      return "VIP";
+    case "couple":
+      return "Đôi";
+    case "accessible":
+      return "Hỗ trợ xe lăn";
+    default:
+      return "Thường";
+  }
+}
+
 function initBookingWizard(): void {
   const root = document.getElementById("seatSelectionApp");
   if (!root) return;
@@ -31,8 +54,30 @@ function initBookingWizard(): void {
   const initialHoldExpires = root.dataset.initialHoldExpires ?? "";
   const storageKey = `cinerush_wizard_${showtimeId}`;
 
-  const selectedIds = new Set<string>();
-  const heldIds = new Set<string>();
+  const seatButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".seat-btn"));
+  const seatById = new Map<string, HTMLButtonElement>();
+  const initialModels: SeatModel[] = seatButtons.map((btn) => {
+    const id = btn.dataset.seatId ?? "";
+    seatById.set(id, btn);
+    const rawStatus = btn.dataset.status;
+    const status: SeatEffectiveStatus =
+      rawStatus === "Sold" || rawStatus === "Held" ? rawStatus : "Available";
+    return {
+      id,
+      code: btn.dataset.seatCode ?? "",
+      rowLabel: btn.dataset.rowLabel ?? "",
+      colNumber: Number(btn.dataset.colNumber ?? 0),
+      seatType: normalizeSeatType(btn.dataset.seatType, btn.dataset.accessible === "true"),
+      price: Number(btn.dataset.price ?? 0),
+      status,
+      heldByMe: btn.dataset.heldByMe === "true",
+    };
+  });
+
+  // Single source of truth for 2D DOM and Phase 4 3D Canvas
+  const seatStore = new SeatStore(initialModels);
+  (window as unknown as { __cinerushSeatStore?: SeatStore }).__cinerushSeatStore = seatStore;
+
   const foodQty = new Map<string, number>();
 
   let currentStep = 1;
@@ -46,10 +91,6 @@ function initBookingWizard(): void {
   let checkoutIdempotencyKey: string | null = null;
   let zoomLevel = 1;
 
-  const seatButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".seat-btn"));
-  const seatById = new Map<string, HTMLButtonElement>(
-    seatButtons.map((btn) => [btn.dataset.seatId ?? "", btn])
-  );
   const foodCards = Array.from(document.querySelectorAll<HTMLElement>("[data-food-id]"));
   const foodMeta = new Map<string, { name: string; price: number }>();
   for (const card of foodCards) {
@@ -83,6 +124,12 @@ function initBookingWizard(): void {
   const btnRelease = document.getElementById("btnReleaseSeats") as HTMLButtonElement;
   const countdownBox = document.getElementById("countdownBox") as HTMLDivElement;
   const countdownText = document.getElementById("countdownText") as HTMLElement;
+
+  // Mobile bottom sheet hooks
+  const mobileSheet = document.getElementById("mobileBookingSheet") as HTMLElement | null;
+  const mobileSummarySeats = document.getElementById("mobileSummarySeats") as HTMLElement | null;
+  const mobileSummaryTotal = document.getElementById("mobileSummaryTotal") as HTMLElement | null;
+  const mobileBtnHold = document.getElementById("mobileBtnHoldSeats") as HTMLButtonElement | null;
 
   const zoomTarget = document.getElementById("seatGridZoomTarget") as HTMLElement | null;
   const btnZoomIn = document.getElementById("btnZoomIn") as HTMLButtonElement | null;
@@ -185,14 +232,11 @@ function initBookingWizard(): void {
       el.classList.toggle("is-done", num < currentStep);
     });
     btnHold.classList.toggle("d-none", currentStep > 1);
+    if (mobileSheet) {
+      mobileSheet.classList.toggle("d-none", currentStep > 1);
+    }
     updateSummary();
     saveWizardState();
-  }
-
-  function computeSeatSubtotal(): number {
-    return seatButtons
-      .filter((b) => selectedIds.has(b.dataset.seatId ?? ""))
-      .reduce((sum, b) => sum + Number(b.dataset.price ?? 0), 0);
   }
 
   function computeFoodSubtotal(): number {
@@ -205,74 +249,45 @@ function initBookingWizard(): void {
     return total;
   }
 
-  function applySeatVisual(btn: HTMLButtonElement): void {
-    const seatId = btn.dataset.seatId ?? "";
-    const seatCode = btn.dataset.seatCode ?? "";
-    const status = btn.dataset.status ?? "Available";
-    const heldByMe = btn.dataset.heldByMe === "true";
-    const seatType = btn.dataset.seatType ?? "Standard";
-    const price = Number(btn.dataset.price ?? 0);
+  function syncSeatButton(seatId: string): void {
+    const btn = seatById.get(seatId);
+    const seat = seatStore.getSeat(seatId);
+    if (!btn || !seat) return;
 
-    btn.classList.remove(
-      "btn-secondary",
-      "btn-warning",
-      "btn-danger",
-      "btn-outline-success",
-      "btn-outline-primary",
-      "btn-outline-danger",
-      "text-dark",
-      "disabled"
-    );
+    const visualState = seatStore.getVisualState(seatId);
+    const selectable = seatStore.isSelectable(seatId);
 
-    if (status === "Sold") {
-      btn.classList.add("btn-secondary", "disabled");
-      btn.disabled = true;
-      btn.setAttribute("aria-label", `Ghế ${seatCode}, đã bán`);
-      btn.setAttribute("aria-pressed", "false");
-      return;
-    }
+    btn.dataset.status = seat.status;
+    btn.dataset.heldByMe = seat.heldByMe ? "true" : "false";
+    btn.dataset.state = visualState;
+    btn.dataset.type = seat.seatType;
+    btn.disabled = !selectable;
+    btn.setAttribute("aria-pressed", visualState === "selected" ? "true" : "false");
 
-    if (status === "Held" && !heldByMe) {
-      btn.classList.add("btn-danger", "disabled");
-      btn.disabled = true;
-      btn.setAttribute("aria-label", `Ghế ${seatCode}, đang có khách giữ`);
-      btn.setAttribute("aria-pressed", "false");
-      return;
-    }
-
-    btn.disabled = false;
-    const isChosen = heldByMe || selectedIds.has(seatId);
-    btn.setAttribute("aria-pressed", isChosen ? "true" : "false");
-
-    const typeLabel = seatType === "Vip" ? "VIP" : seatType === "Couple" ? "Đôi" : "Thường";
-    if (isChosen) {
-      btn.classList.add("btn-warning", "text-dark");
+    const typeLabel = getTypeLabelVi(seat.seatType);
+    if (visualState === "sold") {
+      btn.setAttribute("aria-label", `Ghế ${seat.code}, đã bán`);
+    } else if (visualState === "held") {
+      btn.setAttribute("aria-label", `Ghế ${seat.code}, đang có khách giữ`);
+    } else if (visualState === "selected") {
       btn.setAttribute(
         "aria-label",
-        `Ghế ${seatCode}, loại ${typeLabel}, đang chọn, giá ${formatVnd(price)}`
+        `Ghế ${seat.code}, loại ${typeLabel}, đang chọn, giá ${formatVnd(seat.price)}`
       );
-      return;
-    }
-
-    btn.setAttribute(
-      "aria-label",
-      `Ghế ${seatCode}, loại ${typeLabel}, còn trống, giá ${formatVnd(price)}`
-    );
-    if (seatType === "Vip") {
-      btn.classList.add("btn-outline-primary");
-    } else if (seatType === "Couple") {
-      btn.classList.add("btn-outline-danger");
     } else {
-      btn.classList.add("btn-outline-success");
+      btn.setAttribute(
+        "aria-label",
+        `Ghế ${seat.code}, loại ${typeLabel}, còn trống, giá ${formatVnd(seat.price)}`
+      );
     }
   }
 
   function updateSummary(): void {
-    const chosen = seatButtons.filter((b) => selectedIds.has(b.dataset.seatId ?? ""));
-    const codes = chosen.map((b) => b.dataset.seatCode ?? "").join(", ");
+    const chosen = seatStore.getSelectedSeats();
+    const codes = chosen.map((s) => s.code).join(", ");
     selectedText.textContent = chosen.length ? codes : "Chưa chọn ghế";
 
-    const seatSub = computeSeatSubtotal();
+    const seatSub = seatStore.getSeatSubtotal();
     const foodSub = computeFoodSubtotal();
     const gross = seatSub + foodSub;
     const discount = Math.min(appliedDiscountAmount, gross);
@@ -288,8 +303,21 @@ function initBookingWizard(): void {
     selectedFoodSummary.textContent = foodSummaryLines.join(", ");
 
     subtotalText.textContent = formatVnd(finalTotal);
-    btnHold.disabled = selectedIds.size === 0;
-    btnRelease.classList.toggle("d-none", heldIds.size === 0);
+    btnHold.disabled = chosen.length === 0;
+    btnRelease.classList.toggle("d-none", seatStore.getHeldCount() === 0);
+
+    // Sync mobile bottom sheet
+    if (mobileSummarySeats) {
+      mobileSummarySeats.textContent = chosen.length
+        ? `${chosen.length} ghế: ${codes}`
+        : "Chưa chọn ghế";
+    }
+    if (mobileSummaryTotal) {
+      mobileSummaryTotal.textContent = formatVnd(finalTotal);
+    }
+    if (mobileBtnHold) {
+      mobileBtnHold.disabled = chosen.length === 0;
+    }
 
     reviewSeatCodes.textContent = codes || "-";
     reviewSeatSubtotal.textContent = formatVnd(seatSub);
@@ -309,6 +337,14 @@ function initBookingWizard(): void {
       el.textContent = String(foodQty.get(id) ?? 0);
     });
   }
+
+  // Subscribe 2D DOM renderer to SeatStore
+  seatStore.subscribe((_store, event) => {
+    for (const id of event.changedSeatIds) {
+      syncSeatButton(id);
+    }
+    updateSummary();
+  });
 
   function stopCountdown(): void {
     if (countdownTimer !== null) {
@@ -342,16 +378,7 @@ function initBookingWizard(): void {
 
       if (diffSec === 0) {
         stopCountdown();
-        heldIds.forEach((id) => {
-          selectedIds.delete(id);
-          const btn = seatById.get(id);
-          if (btn) {
-            btn.dataset.status = "Available";
-            btn.dataset.heldByMe = "false";
-            applySeatVisual(btn);
-          }
-        });
-        heldIds.clear();
+        seatStore.expireHeld();
         currentBookingId = null;
         currentBookingCode = null;
         currentFinalTotal = null;
@@ -366,101 +393,58 @@ function initBookingWizard(): void {
   }
 
   function applyRealtimeChanges(changes: SeatStateChange[]): void {
-    let anyMySeatLost = false;
-
-    for (const change of changes) {
-      const btn = seatById.get(change.showtimeSeatId);
-      if (!btn) continue;
-
-      const isMine =
-        change.status === "Held" &&
-        !!change.heldByUserId &&
-        change.heldByUserId.toLowerCase() === currentUserId;
-
-      btn.dataset.status = change.status;
-      btn.dataset.heldByMe = isMine ? "true" : "false";
-
-      if (change.status === "Sold" || (change.status === "Held" && !isMine)) {
-        if (selectedIds.has(change.showtimeSeatId) && !heldIds.has(change.showtimeSeatId)) {
-          selectedIds.delete(change.showtimeSeatId);
-          anyMySeatLost = true;
-        }
-        heldIds.delete(change.showtimeSeatId);
-      } else if (change.status === "Available") {
-        if (heldIds.has(change.showtimeSeatId)) {
-          heldIds.delete(change.showtimeSeatId);
-          selectedIds.delete(change.showtimeSeatId);
-          if (change.reason === "HoldExpired") {
-            anyMySeatLost = true;
-          }
-        }
-      } else if (isMine) {
-        heldIds.add(change.showtimeSeatId);
-        selectedIds.add(change.showtimeSeatId);
-        if (change.holdExpiresAt) {
-          startCountdown(change.holdExpiresAt);
-        }
-      }
-
-      applySeatVisual(btn);
+    const result = seatStore.applyRealtimeChanges(changes, currentUserId);
+    if (result.latestHoldExpiresAt) {
+      startCountdown(result.latestHoldExpiresAt);
     }
 
-    if (heldIds.size === 0) {
+    if (seatStore.getHeldCount() === 0) {
       stopCountdown();
       if (currentStep > 1) {
         setStep(1);
       }
     }
 
-    if (anyMySeatLost) {
+    if (result.anyMySeatLost) {
       showAlert("info", "Sơ đồ ghế vừa cập nhật — một ghế bạn chọn đã có khách khác đặt.");
     }
-
-    updateSummary();
   }
 
   // Recommend best contiguous seats (center rows & center columns)
   function recommendContiguousSeats(count: number): void {
-    const byRow = new Map<string, HTMLButtonElement[]>();
-    for (const btn of seatButtons) {
-      const row = btn.dataset.rowLabel ?? "";
-      const list = byRow.get(row) ?? [];
-      list.push(btn);
-      byRow.set(row, list);
+    const allSeats = seatStore.getAllSeats();
+    const byRow = new Map<string, SeatModel[]>();
+    for (const s of allSeats) {
+      const list = byRow.get(s.rowLabel) ?? [];
+      list.push(s);
+      byRow.set(s.rowLabel, list);
     }
 
     const rowKeys = Array.from(byRow.keys()).sort();
     const idealRowIndex = Math.floor(rowKeys.length * 0.6);
 
     let bestScore = Number.POSITIVE_INFINITY;
-    let bestBlock: HTMLButtonElement[] = [];
+    let bestBlock: SeatModel[] = [];
 
     rowKeys.forEach((rowKey, rowIdx) => {
-      const rowSeats = (byRow.get(rowKey) ?? []).sort(
-        (a, b) => Number(a.dataset.colNumber ?? 0) - Number(b.dataset.colNumber ?? 0)
-      );
+      const rowSeats = (byRow.get(rowKey) ?? []).sort((a, b) => a.colNumber - b.colNumber);
       const centerCol = (rowSeats.length + 1) / 2;
 
       for (let i = 0; i <= rowSeats.length - count; i++) {
         const block = rowSeats.slice(i, i + count);
-        const allFree = block.every((b) => {
-          const st = b.dataset.status ?? "Available";
-          const mine = b.dataset.heldByMe === "true";
-          return st === "Available" || mine;
-        });
+        const allFree = block.every((s) => seatStore.isSelectable(s.id));
         if (!allFree) continue;
 
-        const blockCols = block.map((b) => Number(b.dataset.colNumber ?? 0));
         let contiguous = true;
-        for (let k = 1; k < blockCols.length; k++) {
-          if (blockCols[k] !== blockCols[k - 1] + 1) {
+        for (let k = 1; k < block.length; k++) {
+          if (block[k].colNumber !== block[k - 1].colNumber + 1) {
             contiguous = false;
             break;
           }
         }
         if (!contiguous) continue;
 
-        const avgCol = (blockCols[0] + blockCols[blockCols.length - 1]) / 2;
+        const avgCol = (block[0].colNumber + block[block.length - 1].colNumber) / 2;
         const score = Math.abs(rowIdx - idealRowIndex) * 2.5 + Math.abs(avgCol - centerCol);
         if (score < bestScore) {
           bestScore = score;
@@ -477,20 +461,10 @@ function initBookingWizard(): void {
       return;
     }
 
-    selectedIds.clear();
-    for (const b of seatButtons) {
-      if (b.dataset.heldByMe === "true") {
-        selectedIds.add(b.dataset.seatId ?? "");
-      }
-    }
-    for (const b of bestBlock) {
-      selectedIds.add(b.dataset.seatId ?? "");
-    }
-    seatButtons.forEach(applySeatVisual);
-    updateSummary();
+    seatStore.replaceSelectionWith(bestBlock.map((s) => s.id));
     showToast(
       "Đã gợi ý ghế đẹp",
-      `Đề xuất ${bestBlock.map((b) => b.dataset.seatCode).join(", ")} ở khu vực trung tâm.`,
+      `Đề xuất ${bestBlock.map((s) => s.code).join(", ")} ở khu vực trung tâm.`,
       "success"
     );
   }
@@ -524,9 +498,9 @@ function initBookingWizard(): void {
   });
 
   btnShareSeatMap?.addEventListener("click", async () => {
-    const chosenCodes = seatButtons
-      .filter((b) => selectedIds.has(b.dataset.seatId ?? ""))
-      .map((b) => b.dataset.seatCode ?? "")
+    const chosenCodes = seatStore
+      .getSelectedSeats()
+      .map((s) => s.code)
       .filter(Boolean);
     const url = new URL("/Bookings/ShareSeatMap", window.location.origin);
     url.searchParams.set("showtimeId", showtimeId);
@@ -537,29 +511,24 @@ function initBookingWizard(): void {
       await navigator.clipboard.writeText(url.toString());
       showToast(
         "Đã sao chép liên kết",
-        "Gửi link này cho bạn bè để cùng xem sơ đồ ghế nhé!",
+        "Gửi liên kết này cho bạn bè để cùng xem sơ đồ ghế.",
         "success"
       );
     } catch {
-      showAlert("info", `Link chia sẻ: ${url.toString()}`);
+      showAlert("info", `Liên kết chia sẻ: ${url.toString()}`);
     }
   });
 
-  // Hydrate initial seats held by current user + restore persisted wizard state
-  for (const btn of seatButtons) {
-    if (btn.dataset.heldByMe === "true") {
-      const id = btn.dataset.seatId ?? "";
-      heldIds.add(id);
-      selectedIds.add(id);
-    }
-    applySeatVisual(btn);
+  // Initial sync of all 2D seat buttons
+  for (const s of initialModels) {
+    syncSeatButton(s.id);
   }
-  if (heldIds.size > 0 && initialHoldExpires) {
+  if (seatStore.getHeldCount() > 0 && initialHoldExpires) {
     startCountdown(initialHoldExpires);
   }
 
   const saved = loadWizardState();
-  if (saved && heldIds.size > 0) {
+  if (saved && seatStore.getHeldCount() > 0) {
     for (const [id, qty] of Object.entries(saved.foodQty ?? {})) {
       if (qty > 0) foodQty.set(id, qty);
     }
@@ -582,18 +551,10 @@ function initBookingWizard(): void {
       if (btn.disabled) return;
       hideAlert();
       const id = btn.dataset.seatId ?? "";
-
-      if (selectedIds.has(id)) {
-        selectedIds.delete(id);
-      } else {
-        if (selectedIds.size >= 8) {
-          showAlert("warning", "Bạn chỉ có thể chọn tối đa 8 ghế trong một lần đặt vé.");
-          return;
-        }
-        selectedIds.add(id);
+      const result = seatStore.toggleSelect(id, 8);
+      if (!result.ok && result.reason === "max_limit") {
+        showAlert("warning", "Bạn chỉ có thể chọn tối đa 8 ghế trong một lần đặt vé.");
       }
-      applySeatVisual(btn);
-      updateSummary();
     });
   }
 
@@ -624,13 +585,17 @@ function initBookingWizard(): void {
     });
   });
 
-  // Step 1 -> Hold Seats -> Step 2
-  btnHold.addEventListener("click", async () => {
+  // Shared Hold Seats handler (desktop sidebar + mobile bottom sheet)
+  async function handleHoldSeats(): Promise<void> {
     hideAlert();
     btnHold.disabled = true;
-    const res = await holdSeats(showtimeId, Array.from(selectedIds));
+    if (mobileBtnHold) mobileBtnHold.disabled = true;
+
+    const res = await holdSeats(showtimeId, seatStore.getSelectedIds());
     if (!res.ok || !res.data) {
-      btnHold.disabled = false;
+      const hasSelected = seatStore.getSelectedCount() > 0;
+      btnHold.disabled = !hasSelected;
+      if (mobileBtnHold) mobileBtnHold.disabled = !hasSelected;
       showAlert(
         "danger",
         getFriendlyErrorMessage(res.error, "Không thể giữ ghế. Vui lòng thử lại.")
@@ -638,47 +603,32 @@ function initBookingWizard(): void {
       return;
     }
 
-    heldIds.clear();
-    for (const id of res.data.showtimeSeatIds) {
-      heldIds.add(id);
-      const btn = seatById.get(id);
-      if (btn) {
-        btn.dataset.status = "Held";
-        btn.dataset.heldByMe = "true";
-        applySeatVisual(btn);
-      }
-    }
+    seatStore.markHeld(res.data.showtimeSeatIds);
     checkoutIdempotencyKey = crypto.randomUUID();
     startCountdown(res.data.holdExpiresAt);
     showToast(
       "Đã giữ ghế thành công",
-      `Ghế của bạn được giữ trong 8 phút. Tiếp tục chọn bắp nước hoặc thanh toán.`,
+      "Ghế của bạn được giữ trong 8 phút. Tiếp tục chọn bắp nước hoặc thanh toán.",
       "success"
     );
     setStep(2);
-  });
+  }
+
+  btnHold.addEventListener("click", () => void handleHoldSeats());
+  mobileBtnHold?.addEventListener("click", () => void handleHoldSeats());
 
   // Release seats -> back to Step 1
   btnRelease.addEventListener("click", async () => {
-    if (heldIds.size === 0) return;
+    const ids = seatStore.getHeldIds();
+    if (ids.length === 0) return;
     hideAlert();
-    const ids = Array.from(heldIds);
     const res = await releaseSeats(showtimeId, ids);
     if (!res.ok) {
       showAlert("danger", getFriendlyErrorMessage(res.error, "Không thể hủy giữ ghế."));
       return;
     }
 
-    for (const id of ids) {
-      heldIds.delete(id);
-      selectedIds.delete(id);
-      const btn = seatById.get(id);
-      if (btn) {
-        btn.dataset.status = "Available";
-        btn.dataset.heldByMe = "false";
-        applySeatVisual(btn);
-      }
-    }
+    seatStore.releaseHeld(ids);
     stopCountdown();
     currentBookingId = null;
     currentBookingCode = null;
@@ -712,7 +662,7 @@ function initBookingWizard(): void {
     }
 
     btnApplyVoucher.disabled = true;
-    const subtotal = computeSeatSubtotal() + computeFoodSubtotal();
+    const subtotal = seatStore.getSeatSubtotal() + computeFoodSubtotal();
     const res = await previewVoucher(code, subtotal);
     btnApplyVoucher.disabled = false;
 
@@ -751,7 +701,7 @@ function initBookingWizard(): void {
     btnCreateBooking.disabled = true;
     const res = await createBooking(
       showtimeId,
-      Array.from(heldIds),
+      seatStore.getHeldIds(),
       voucherToUse,
       foodPayload,
       checkoutIdempotencyKey
