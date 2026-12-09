@@ -1,70 +1,36 @@
 @using CineRush.Application.Movies.DTOs
-@using CineRush.Domain.Enums
 @using CineRush.Web.Infrastructure
 @model MovieSummaryDto
 @{
     var posterSrc = ImageUrlHelper.Optimize(Model.PosterUrl, 480);
     var posterSrcSet = ImageUrlHelper.BuildSrcSet(Model.PosterUrl);
-    var isComingSoon = Model.Status == MovieStatus.ComingSoon;
+    var primaryGenre = Model.Genres.FirstOrDefault() ?? "Điện ảnh";
+    var ratingLabel = string.IsNullOrWhiteSpace(Model.RatingLabel) ? "P" : Model.RatingLabel.Trim().ToUpperInvariant();
+    var metaLine = $"{primaryGenre} · {Model.DurationMinutes} phút · {ratingLabel}";
 }
 <article class="cr-movie-card">
-    <div class="cr-movie-poster-wrap">
-        @if (!string.IsNullOrWhiteSpace(posterSrc))
-        {
-            <img src="@posterSrc"
-                 srcset="@posterSrcSet"
-                 sizes="(max-width: 576px) 50vw, (max-width: 992px) 33vw, 25vw"
-                 alt="Poster phim @Model.Title"
-                 loading="lazy"
-                 decoding="async" />
-        }
-        else
-        {
-            <div class="cr-poster-fallback">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" class="opacity-50 mb-2" aria-hidden="true">
-                    <rect x="2" y="4" width="20" height="16" rx="2" />
-                    <path d="M7 4v16M17 4v16M2 9h5M17 9h5M2 15h5M17 15h5" />
-                </svg>
-                <div class="fw-bold fs-6 px-2">@Model.Title</div>
-                <div class="small text-secondary mt-1">@Model.DurationMinutes phút</div>
-            </div>
-        }
-
-        <div class="position-absolute top-0 start-0 p-2 d-flex gap-1">
-            <partial name="Partials/_AgeRatingBadge" model="Model.RatingLabel" />
-            @if (!string.IsNullOrWhiteSpace(Model.Format))
+    <a href="/phim/@Model.Slug" class="cr-movie-link">
+        <div class="cr-movie-poster-wrap">
+            @if (!string.IsNullOrWhiteSpace(posterSrc))
             {
-                <span class="badge text-bg-dark bg-opacity-75 fw-semibold">@Model.Format</span>
+                <img src="@posterSrc"
+                     srcset="@posterSrcSet"
+                     sizes="(max-width: 576px) 50vw, (max-width: 992px) 33vw, 224px"
+                     alt="Poster phim @Model.Title"
+                     loading="lazy"
+                     decoding="async" />
+            }
+            else
+            {
+                <div class="cr-poster-fallback">
+                    <span class="fw-medium px-2">@Model.Title</span>
+                    <span class="small mt-1">@Model.DurationMinutes phút</span>
+                </div>
             }
         </div>
-
-        @if (isComingSoon)
-        {
-            <span class="badge text-bg-info position-absolute top-0 end-0 m-2 fw-semibold">Sắp chiếu</span>
-        }
-
-        <div class="cr-movie-overlay">
-            <a href="/phim/@Model.Slug"
-               class="btn btn-brand btn-sm w-100 cr-touch">
-                @(isComingSoon ? "Xem thông tin" : "Mua vé ngay")
-            </a>
+        <div class="cr-movie-body">
+            <h3 class="cr-movie-title">@Model.Title</h3>
+            <p class="cr-movie-meta mb-0" title="@metaLine">@metaLine</p>
         </div>
-    </div>
-
-    <div class="cr-movie-body">
-        <h3 class="cr-movie-title">
-            <a href="/phim/@Model.Slug">@Model.Title</a>
-        </h3>
-        <div class="small text-secondary mb-1 text-truncate" title="@string.Join(", ", Model.Genres)">
-            @(Model.Genres.Any() ? string.Join(" · ", Model.Genres) : "Điện ảnh")
-        </div>
-        <div class="small text-secondary mb-3 d-flex align-items-center justify-content-between">
-            <span>@Model.DurationMinutes phút</span>
-            <span>Khởi chiếu @Model.ReleaseDate.ToString("dd/MM/yyyy")</span>
-        </div>
-        <a href="/phim/@Model.Slug"
-           class="btn @(isComingSoon ? "btn-outline-secondary" : "btn-outline-primary") btn-sm mt-auto cr-touch">
-            @(isComingSoon ? "Chi tiết phim" : "Xem lịch chiếu")
-        </a>
-    </div>
+    </a>
 </article>

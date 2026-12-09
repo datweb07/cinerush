@@ -1,0 +1,156 @@
+@{
+    ViewData["Title"] = "Style Guide (Development)";
+}
+
+<section class="py-4">
+    <div class="mb-5">
+        <span class="cr-chip mb-3">Chỉ hiển thị ở Development</span>
+        <h1 class="cr-hero-title mb-2">CineRush Design System</h1>
+        <p class="text-secondary mb-0" style="max-width: 640px;">
+            Hệ thống token và thành phần giao diện tối giản: nền trắng, chữ đen, khoảng trắng rộng, màu nhấn tiết chế, hỗ trợ chuyển nhanh chế độ tối.
+        </p>
+    </div>
+
+    <!-- Color Tokens -->
+    <section class="mb-5">
+        <h2 class="cr-section-title mb-3">1. Bảng màu &amp; Token</h2>
+        <div class="row g-3">
+            @{
+                var swatches = new[]
+                {
+                    ("Nền chính", "--cr-bg", "#FFFFFF"),
+                    ("Mặt phẳng phụ", "--cr-surface-subtle", "#F8F9FA"),
+                    ("Chữ chính / CTA", "--cr-primary", "#202124"),
+                    ("Chữ phụ", "--cr-text-muted", "#5F6368"),
+                    ("Viền mảnh", "--cr-border", "#DADCE0"),
+                    ("Nhấn xanh dương", "--cr-accent-blue", "#1A73E8"),
+                    ("Thành công / Trống", "--cr-accent-green", "#1E8E3E"),
+                    ("Cảnh báo / VIP", "--cr-accent-yellow", "#F9AB00"),
+                    ("Lỗi / Hết vé", "--cr-accent-red", "#D93025")
+                };
+            }
+            @foreach (var (name, token, hex) in swatches)
+            {
+                <div class="col-6 col-md-4 col-lg-3">
+                    <div class="cr-card p-3 h-100">
+                        <div class="rounded-3 mb-2 border" style="height: 48px; background: var(@token);"></div>
+                        <div class="fw-medium small">@name</div>
+                        <div class="small text-secondary"><code>@token</code> &middot; @hex</div>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+
+    <hr class="cr-divider" />
+
+    <!-- Typography -->
+    <section class="mb-5">
+        <h2 class="cr-section-title mb-3">2. Kiểu chữ (Be Vietnam Pro)</h2>
+        <div class="d-flex flex-column gap-3">
+            <div>
+                <div class="small text-secondary">Hero (36–60px / 400)</div>
+                <div class="cr-hero-title">Hôm nay xem gì?</div>
+            </div>
+            <div>
+                <div class="small text-secondary">Section Title (20–24px / 500)</div>
+                <div class="cr-section-title">Phim đang chiếu tại rạp</div>
+            </div>
+            <div>
+                <div class="small text-secondary">Body (16px / 400 / line-height 1.5)</div>
+                <p class="mb-0" style="max-width: 600px;">
+                    Chọn suất chiếu phù hợp, xem trước góc nhìn từ từng ghế và nhận vé điện tử QR ngay sau khi thanh toán. Ghế được giữ trong 8 phút để bạn hoàn tất đặt vé.
+                </p>
+            </div>
+            <div>
+                <div class="small text-secondary">Meta / Caption (13px / 400)</div>
+                <div class="cr-movie-meta">Hành động &middot; 128 phút &middot; T16</div>
+            </div>
+        </div>
+    </section>
+
+    <hr class="cr-divider" />
+
+    <!-- Buttons & Chips -->
+    <section class="mb-5">
+        <h2 class="cr-section-title mb-3">3. Nút bấm, Chip &amp; Nhãn tuổi</h2>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <button type="button" class="btn btn-cr-primary cr-touch px-4">Hành động chính</button>
+            <button type="button" class="btn btn-cr-secondary cr-touch px-4">Hành động phụ</button>
+            <button type="button" class="btn btn-cr-ghost cr-touch px-3">Liên kết nút</button>
+            <button type="button" class="btn btn-cr-primary cr-touch px-4" disabled>Đang khoá</button>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <span class="cr-chip is-active">Đang chiếu</span>
+            <span class="cr-chip">Sắp chiếu</span>
+            <span class="cr-chip">Suất tối nay</span>
+            <span class="cr-chip">Rạp gần bạn</span>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <partial name="Partials/_AgeRatingBadge" model='"P"' />
+            <partial name="Partials/_AgeRatingBadge" model='"K"' />
+            <partial name="Partials/_AgeRatingBadge" model='"T13"' />
+            <partial name="Partials/_AgeRatingBadge" model='"T16"' />
+            <partial name="Partials/_AgeRatingBadge" model='"T18"' />
+        </div>
+    </section>
+
+    <hr class="cr-divider" />
+
+    <!-- Search Pill & Underline Tabs -->
+    <section class="mb-5">
+        <h2 class="cr-section-title mb-3">4. Ô tìm kiếm Pill &amp; Tab gạch chân</h2>
+        <div class="cr-search-wrap mx-0 mb-4">
+            <div class="cr-search-pill">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-secondary" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                </svg>
+                <input type="search" placeholder="Tìm tên phim, thể loại hoặc đạo diễn..." aria-label="Ô tìm kiếm mẫu" />
+                <button type="button" class="btn btn-cr-primary btn-sm cr-touch px-4">Tìm</button>
+            </div>
+        </div>
+
+        <div class="cr-tabs" role="tablist">
+            <button type="button" class="cr-tab is-active" role="tab" aria-selected="true">Hôm nay</button>
+            <button type="button" class="cr-tab" role="tab" aria-selected="false">Ngày mai</button>
+            <button type="button" class="cr-tab" role="tab" aria-selected="false">Thứ 6</button>
+            <button type="button" class="cr-tab" role="tab" aria-selected="false">Cuối tuần</button>
+        </div>
+    </section>
+
+    <hr class="cr-divider" />
+
+    <!-- Flat Table & Skeleton -->
+    <section class="mb-5">
+        <h2 class="cr-section-title mb-3">5. Bảng phẳng &amp; Skeleton</h2>
+        <div class="table-responsive mb-4">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Suất chiếu</th>
+                        <th>Phòng</th>
+                        <th>Định dạng</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="fw-medium">19:30 – 21:45</td>
+                        <td>Hall 1</td>
+                        <td>IMAX · Phụ đề</td>
+                        <td style="color: var(--cr-accent-green);">Còn 32 ghế</td>
+                    </tr>
+                    <tr>
+                        <td class="fw-medium">20:15 – 22:30</td>
+                        <td>Hall 2</td>
+                        <td>2D · Lồng tiếng</td>
+                        <td style="color: var(--cr-accent-yellow-text);">Sắp hết (4 ghế)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <partial name="Partials/_MovieCardSkeleton" model="4" />
+    </section>
+</section>

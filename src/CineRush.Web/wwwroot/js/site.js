@@ -1,17 +1,22 @@
-/* CineRush lightweight vanilla JS enhancements (theme toggle, hero slider, tooltips, cold-start helper) */
+/* CineRush lightweight vanilla JS enhancements (light-first theme toggle, sticky header hairline, tooltips, cold-start helper) */
 (() => {
   "use strict";
 
   const THEME_KEY = "cinerush_theme";
 
   function applyTheme(theme) {
-    const resolved = theme === "light" ? "light" : "dark";
+    const resolved = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-bs-theme", resolved);
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute("content", resolved === "dark" ? "#131314" : "#ffffff");
+    }
 
     const toggleBtn = document.getElementById("themeToggleBtn");
     if (toggleBtn) {
       const isDark = resolved === "dark";
-      toggleBtn.setAttribute("aria-pressed", String(!isDark));
+      toggleBtn.setAttribute("aria-pressed", String(isDark));
       toggleBtn.setAttribute(
         "title",
         isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"
@@ -24,7 +29,7 @@
   }
 
   function initThemeToggle() {
-    const current = document.documentElement.getAttribute("data-bs-theme") || "dark";
+    const current = document.documentElement.getAttribute("data-bs-theme") || "light";
     applyTheme(current);
 
     const toggleBtn = document.getElementById("themeToggleBtn");
@@ -42,82 +47,16 @@
     });
   }
 
-  function initHeroSlider() {
-    const slider = document.getElementById("heroSlider");
-    if (!slider) return;
+  function initStickyHeaderBorder() {
+    const header = document.getElementById("siteHeader");
+    if (!header) return;
 
-    const slides = Array.from(slider.querySelectorAll(".cr-hero-slide"));
-    const dots = Array.from(slider.querySelectorAll(".cr-hero-dot"));
-    const prevBtn = slider.querySelector("[data-hero-prev]");
-    const nextBtn = slider.querySelector("[data-hero-next]");
+    const update = () => {
+      header.classList.toggle("is-scrolled", window.scrollY > 4);
+    };
 
-    if (slides.length <= 1) return;
-
-    let activeIndex = 0;
-    let timer = null;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    function goTo(index) {
-      activeIndex = (index + slides.length) % slides.length;
-      slides.forEach((slide, idx) => {
-        const isActive = idx === activeIndex;
-        slide.classList.toggle("is-active", isActive);
-        slide.setAttribute("aria-hidden", String(!isActive));
-      });
-      dots.forEach((dot, idx) => {
-        const isActive = idx === activeIndex;
-        dot.classList.toggle("is-active", isActive);
-        dot.setAttribute("aria-selected", String(isActive));
-      });
-    }
-
-    function stopAuto() {
-      if (timer !== null) {
-        window.clearInterval(timer);
-        timer = null;
-      }
-    }
-
-    function startAuto() {
-      if (reducedMotion) return;
-      stopAuto();
-      timer = window.setInterval(() => goTo(activeIndex + 1), 6500);
-    }
-
-    if (prevBtn) {
-      prevBtn.addEventListener("click", () => {
-        goTo(activeIndex - 1);
-        startAuto();
-      });
-    }
-    if (nextBtn) {
-      nextBtn.addEventListener("click", () => {
-        goTo(activeIndex + 1);
-        startAuto();
-      });
-    }
-    dots.forEach((dot, idx) => {
-      dot.addEventListener("click", () => {
-        goTo(idx);
-        startAuto();
-      });
-    });
-
-    slider.addEventListener("mouseenter", stopAuto);
-    slider.addEventListener("mouseleave", startAuto);
-    slider.addEventListener("focusin", stopAuto);
-    slider.addEventListener("focusout", startAuto);
-    slider.addEventListener("keydown", (ev) => {
-      if (ev.key === "ArrowLeft") {
-        goTo(activeIndex - 1);
-        startAuto();
-      } else if (ev.key === "ArrowRight") {
-        goTo(activeIndex + 1);
-        startAuto();
-      }
-    });
-
-    startAuto();
+    update();
+    window.addEventListener("scroll", update, { passive: true });
   }
 
   function initPromoCopyButtons() {
@@ -128,7 +67,7 @@
         const originalText = btn.textContent;
         try {
           await navigator.clipboard.writeText(code);
-          btn.textContent = "Đã sao chép!";
+          btn.textContent = "Đã sao chép";
           window.setTimeout(() => {
             btn.textContent = originalText;
           }, 1800);
@@ -214,7 +153,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     initThemeToggle();
-    initHeroSlider();
+    initStickyHeaderBorder();
     initPromoCopyButtons();
     initTooltips();
     initColdStartIndicator();
