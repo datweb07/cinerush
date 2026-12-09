@@ -23,22 +23,109 @@
   padding-bottom: 0.5rem;
 }
 
-.seat-btn {
+.seat-btn,
+.seat {
   min-width: 44px;
   min-height: 40px;
+  padding: 0 0.35rem;
   font-size: 0.78rem;
   font-weight: 500;
-  border-radius: 8px 8px 4px 4px;
+  border-radius: 10px 10px 4px 4px;
+  border: 1.5px solid var(--cr-border);
+  background-color: var(--cr-surface);
+  color: var(--cr-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
   transition: transform var(--cr-duration) var(--cr-ease),
-    background-color var(--cr-duration) var(--cr-ease);
+    background-color var(--cr-duration) var(--cr-ease),
+    border-color var(--cr-duration) var(--cr-ease),
+    color var(--cr-duration) var(--cr-ease);
 }
 
-.seat-btn:not(:disabled):hover {
-  transform: scale(1.04);
+.seat[data-type="standard"][data-state="available"] {
+  border-color: var(--cr-accent-green);
+  color: var(--cr-accent-green);
+}
+
+.seat[data-type="vip"][data-state="available"] {
+  border-color: var(--cr-accent-yellow);
+  border-top-width: 3px;
+  background-color: var(--cr-accent-yellow-soft);
+  color: var(--cr-accent-yellow-text);
+}
+
+.seat[data-type="couple"] {
+  min-width: 58px;
+  border-radius: 14px 14px 6px 6px;
+}
+
+.seat[data-type="couple"][data-state="available"] {
+  border-color: var(--cr-text-muted);
+  border-style: double;
+  border-width: 3px;
+  color: var(--cr-text);
+}
+
+.seat[data-type="accessible"][data-state="available"] {
+  border-color: var(--cr-accent-blue);
+  border-style: dashed;
+  color: var(--cr-accent-blue);
+}
+
+.seat[data-state="selected"] {
+  background-color: var(--cr-accent-blue);
+  border-color: var(--cr-accent-blue);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.seat[data-state="held"] {
+  background-color: var(--cr-accent-yellow-soft);
+  border: 1.5px dashed var(--cr-accent-yellow);
+  color: var(--cr-accent-yellow-text);
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
+.seat[data-state="sold"] {
+  background-color: var(--cr-surface-hover);
+  border-color: var(--cr-border-subtle);
+  color: var(--cr-text-muted);
+  text-decoration: line-through;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.seat:not(:disabled):not([data-state="sold"]):not([data-state="held"]):hover {
+  transform: translateY(-1px);
+  box-shadow: var(--cr-shadow-hover);
+}
+
+.cr-legend-swatch {
+  min-width: 24px;
+  min-height: 22px;
+  padding: 0;
+  font-size: 0.68rem;
+  cursor: default;
+  pointer-events: none;
+}
+
+.cr-mobile-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1040;
+  background-color: var(--cr-surface);
+  border-top: 1px solid var(--cr-border);
+  box-shadow: 0 -4px 16px rgba(32, 33, 36, 0.12);
+  padding: 0.75rem 0;
 }
 
 .seat-btn-couple {
-  min-width: 52px;
+  min-width: 58px;
 }
 
 /* Payment Method Selector Cards */
