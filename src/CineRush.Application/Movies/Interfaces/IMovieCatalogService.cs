@@ -17,7 +17,9 @@ public interface IMovieCatalogService
         string? ratingLabel = null,
         string? language = null,
         string? format = null,
-        string? sortBy = null);
+        string? sortBy = null,
+        string? timeOfDay = null,
+        string? city = null);
 
     Task<CursorPagedResult<MovieSummaryDto>> GetMoviesByCursorAsync(
         MovieStatus? status,
@@ -30,7 +32,9 @@ public interface IMovieCatalogService
         CancellationToken cancellationToken = default,
         string? ratingLabel = null,
         string? language = null,
-        string? format = null);
+        string? format = null,
+        string? timeOfDay = null,
+        string? city = null);
 
     Task<MovieDetailDto> GetMovieDetailAsync(
         Guid movieId,

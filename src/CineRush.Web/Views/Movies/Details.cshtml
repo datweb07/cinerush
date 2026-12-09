@@ -6,30 +6,33 @@
 @{
     ViewData["Title"] = Model.Title;
     ViewData["OgType"] = "video.movie";
-    ViewData["MetaDescription"] = !string.IsNullOrWhiteSpace(Model.Synopsis)
-        ? (Model.Synopsis.Length > 155 ? Model.Synopsis[..155] + "…" : Model.Synopsis)
-        : $"Đặt vé xem phim {Model.Title} ({Model.DurationMinutes} phút) tại hệ thống rạp CineRush.";
+    ViewData["MetaDescription"] = $"Xem lịch chiếu, trailer và đặt vé phim {Model.Title} ({Model.DurationMinutes} phút, {Model.RatingLabel}) tại CineRush.";
     if (!string.IsNullOrWhiteSpace(Model.PosterUrl))
     {
         ViewData["OgImage"] = Model.PosterUrl;
     }
-    ViewData["MetaDescription"] = $"Xem lịch chiếu, trailer và đặt vé phim {Model.Title} ({Model.DurationMinutes} phút, {Model.RatingLabel}) tại CineRush.";
+
     var reviewsSummary = ViewBag.Reviews as MovieReviewsSummaryDto;
     var posterSrc = ImageUrlHelper.Optimize(Model.PosterUrl, 480);
-    var backdropSrc = ImageUrlHelper.Optimize(Model.BackdropUrl ?? Model.PosterUrl, 1280);
     var trailerEmbedUrl = MediaEmbedHelper.BuildYouTubeNoCookieEmbedUrl(Model.TrailerUrl);
+    var cutoffMinutes = ViewData["OnlineSalesCutoffMinutes"] as int? ?? 15;
+    var selectedCity = ViewData["SelectedCity"] as string;
+    var nowUtc = DateTimeOffset.UtcNow;
 
     var showtimes = Model.UpcomingShowtimes.OrderBy(s => s.StartsAt).ToList();
     var uniqueDates = showtimes
         .Select(s => s.StartsAt.ToLocalTime().Date)
         .Distinct()
         .OrderBy(d => d)
+        .Take(14)
         .ToList();
     var uniqueCinemas = showtimes
         .Select(s => new { s.CinemaId, s.CinemaName, s.City })
         .DistinctBy(c => c.CinemaId)
         .OrderBy(c => c.CinemaName)
         .ToList();
+
+    var primaryGenre = Model.Genres.FirstOrDefault() ?? "Điện ảnh";
 
     var breadcrumbs = new[]
     {
@@ -39,19 +42,19 @@
     };
 }
 
-<partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+<div id="movieDetailRoot"
+     data-movie-slug="@Model.Slug"
+     data-movie-title="@Model.Title"
+     data-movie-poster="@posterSrc"
+     data-movie-meta="@($"{primaryGenre} · {Model.DurationMinutes} phút · {Model.RatingLabel}")">
 
-<!-- Movie Backdrop & Info Hero -->
-<section class="cr-detail-hero mb-5">
-    @if (!string.IsNullOrWhiteSpace(backdropSrc))
-    {
-        <div class="cr-hero-backdrop" style="background-image: url('@backdropSrc');"></div>
-    }
-    <div class="cr-hero-scrim"></div>
-    <div class="cr-detail-hero-inner p-4 p-md-5">
-        <div class="row g-4 align-items-center">
-            <div class="col-sm-5 col-md-4 col-lg-3">
-                <div class="cr-movie-poster-wrap rounded-3 overflow-hidden shadow-lg border border-light border-opacity-10">
+    <partial name="Partials/_Breadcrumb" model="breadcrumbs" />
+
+    <!-- Clean Minimalist Movie Header (No Dark Scrim) -->
+    <section class="pb-5 mb-5 border-bottom" style="border-color: var(--cr-border-subtle) !important;">
+        <div class="row g-4 g-lg-5 align-items-start">
+            <div class="col-7 col-sm-5 col-md-4 col-lg-3">
+                <div class="cr-movie-poster-wrap">
                     @if (!string.IsNullOrWhiteSpace(posterSrc))
                     {
                         <img src="@posterSrc" alt="Poster phim @Model.Title" class="w-100 h-100 object-fit-cover" />
@@ -59,53 +62,54 @@
                     else
                     {
                         <div class="cr-poster-fallback">
-                            <div class="fw-bold fs-5">@Model.Title</div>
-                            <div class="small text-secondary mt-2">@Model.DurationMinutes phút</div>
+                            <span class="fw-medium px-2">@Model.Title</span>
+                            <span class="small mt-1">@Model.DurationMinutes phút</span>
                         </div>
                     }
                 </div>
             </div>
 
-            <div class="col-sm-7 col-md-8 col-lg-9 text-light">
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <div class="col-12 col-md-8 col-lg-9">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                     <partial name="Partials/_AgeRatingBadge" model="Model.RatingLabel" />
-                    <span class="badge text-bg-light text-dark fw-semibold">@Model.Format</span>
-                    <span class="badge text-bg-secondary">@Model.DurationMinutes phút</span>
+                    <span class="small text-secondary">@Model.Format</span>
+                    <span class="small text-secondary">&middot; @Model.DurationMinutes phút</span>
                     @if (reviewsSummary is { TotalReviews: > 0 })
                     {
+                        <span class="small text-secondary">&middot;</span>
                         <partial name="Partials/_RatingStars" model="new RatingStarsViewModel(reviewsSummary.AverageRating, reviewsSummary.TotalReviews, true)" />
                     }
                 </div>
 
-                <h1 class="display-6 fw-bold mb-3 text-white">@Model.Title</h1>
-                <p class="mb-4 text-light opacity-75" style="max-width: 720px;">@Model.Synopsis</p>
+                <h1 class="h2 fw-medium mb-3" style="letter-spacing: -0.02em;">@Model.Title</h1>
+                <p class="text-secondary mb-4" style="max-width: 720px; line-height: 1.65;">@Model.Synopsis</p>
 
-                <dl class="row small mb-4 gy-1">
-                    <dt class="col-sm-3 col-lg-2 text-light opacity-75">Thể loại</dt>
-                    <dd class="col-sm-9 col-lg-10 mb-1">@(Model.Genres.Any() ? string.Join(", ", Model.Genres) : "Đang cập nhật")</dd>
-                    <dt class="col-sm-3 col-lg-2 text-light opacity-75">Đạo diễn</dt>
-                    <dd class="col-sm-9 col-lg-10 mb-1">@Model.Director</dd>
-                    <dt class="col-sm-3 col-lg-2 text-light opacity-75">Diễn viên</dt>
-                    <dd class="col-sm-9 col-lg-10 mb-1">@(string.IsNullOrWhiteSpace(Model.CastList) ? "Đang cập nhật" : Model.CastList)</dd>
-                    <dt class="col-sm-3 col-lg-2 text-light opacity-75">Ngôn ngữ</dt>
-                    <dd class="col-sm-9 col-lg-10 mb-1">@Model.Language</dd>
-                    <dt class="col-sm-3 col-lg-2 text-light opacity-75">Khởi chiếu</dt>
+                <dl class="row small mb-4 gy-2">
+                    <dt class="col-sm-3 col-lg-2 text-secondary fw-normal">Thể loại</dt>
+                    <dd class="col-sm-9 col-lg-10 mb-0">@(Model.Genres.Any() ? string.Join(", ", Model.Genres) : "Đang cập nhật")</dd>
+                    <dt class="col-sm-3 col-lg-2 text-secondary fw-normal">Đạo diễn</dt>
+                    <dd class="col-sm-9 col-lg-10 mb-0">@Model.Director</dd>
+                    <dt class="col-sm-3 col-lg-2 text-secondary fw-normal">Diễn viên</dt>
+                    <dd class="col-sm-9 col-lg-10 mb-0">@(string.IsNullOrWhiteSpace(Model.CastList) ? "Đang cập nhật" : Model.CastList)</dd>
+                    <dt class="col-sm-3 col-lg-2 text-secondary fw-normal">Ngôn ngữ</dt>
+                    <dd class="col-sm-9 col-lg-10 mb-0">@Model.Language</dd>
+                    <dt class="col-sm-3 col-lg-2 text-secondary fw-normal">Khởi chiếu</dt>
                     <dd class="col-sm-9 col-lg-10 mb-0">@Model.ReleaseDate.ToString("dd/MM/yyyy")</dd>
                 </dl>
 
-                <div class="d-flex flex-wrap gap-2">
+                <div class="d-flex flex-wrap gap-2 mb-3">
                     @if (showtimes.Any())
                     {
-                        <a href="#showtimesSection" class="btn btn-brand btn-lg cr-touch px-4">Mua vé ngay</a>
+                        <a href="#showtimesSection" class="btn btn-cr-primary cr-touch px-4">Chọn suất chiếu</a>
                     }
                     @if (!string.IsNullOrWhiteSpace(trailerEmbedUrl))
                     {
                         <button type="button"
-                                class="btn btn-outline-light btn-lg cr-touch px-4"
+                                class="btn btn-cr-secondary cr-touch px-4"
                                 data-trailer-trigger
                                 data-trailer-url="@trailerEmbedUrl"
                                 data-trailer-title="Trailer: @Model.Title">
-                            ▶ Xem trailer
+                            Xem trailer
                         </button>
                     }
                     @if (User.Identity?.IsAuthenticated == true)
@@ -115,209 +119,259 @@
                             <input type="hidden" name="movieId" value="@Model.Id" />
                             <input type="hidden" name="notifyOnRelease" value="true" />
                             <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-                            <button type="submit" class="btn @(isInWatchlist ? "btn-light text-dark" : "btn-outline-light") btn-lg cr-touch px-3">
-                                @(isInWatchlist ? "♥ Đã lưu yêu thích" : "♡ Lưu yêu thích")
+                            <button type="submit" class="btn @(isInWatchlist ? "btn-cr-secondary text-primary" : "btn-cr-ghost") cr-touch px-3">
+                                @(isInWatchlist ? "Đã lưu yêu thích" : "Lưu yêu thích")
                             </button>
                         </form>
                     }
                 </div>
+
+                <partial name="Partials/_AgeRatingLegend" />
             </div>
-        </div>
-    </div>
-</section>
-
-<!-- Showtimes with Date & Cinema Filters -->
-<section id="showtimesSection" class="mb-5" aria-labelledby="headingShowtimes">
-    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
-        <h2 id="headingShowtimes" class="cr-section-title mb-0">Lịch chiếu phim</h2>
-
-        @if (uniqueCinemas.Count > 1)
-        {
-            <div class="d-flex align-items-center gap-2">
-                <label for="detailCinemaFilter" class="small text-secondary mb-0">Rạp:</label>
-                <select id="detailCinemaFilter" class="form-select form-select-sm cr-touch" style="min-width: 220px;">
-                    <option value="">Tất cả cụm rạp</option>
-                    @foreach (var c in uniqueCinemas)
-                    {
-                        <option value="@c.CinemaId">@c.CinemaName (@c.City)</option>
-                    }
-                </select>
-            </div>
-        }
-    </div>
-
-    @if (!showtimes.Any())
-    {
-        <partial name="Partials/_EmptyState"
-                 model='new EmptyStateViewModel("Chưa có lịch chiếu", "Suất chiếu cho bộ phim này sẽ sớm được mở bán. Vui lòng quay lại sau nhé!")' />
-    }
-    else
-    {
-        <div id="detailDateTabs" class="d-flex flex-wrap gap-2 mb-3" role="tablist" aria-label="Chọn ngày chiếu">
-            <button type="button" class="btn btn-brand btn-sm cr-touch px-3 cr-date-tab is-active" data-date-value="" role="tab" aria-selected="true">
-                Tất cả ngày
-            </button>
-            @foreach (var date in uniqueDates)
-            {
-                var dateKey = date.ToString("yyyy-MM-dd");
-                var isToday = date == DateTime.Now.Date;
-                var label = isToday ? $"Hôm nay ({date:dd/MM})" : date.ToString("ddd dd/MM");
-                <button type="button" class="btn btn-outline-secondary btn-sm cr-touch px-3 cr-date-tab" data-date-value="@dateKey" role="tab" aria-selected="false">
-                    @label
-                </button>
-            }
-        </div>
-
-        <div id="detailShowtimeGroups" class="d-flex flex-column gap-3">
-            @foreach (var cinemaGroup in showtimes.GroupBy(s => new { s.CinemaId, s.CinemaName, s.City }))
-            {
-                <div class="cr-card cr-cinema-showtime-card" data-cinema-id="@cinemaGroup.Key.CinemaId">
-                    <div class="card-header px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="fw-semibold">
-                            @cinemaGroup.Key.CinemaName
-                            <span class="text-secondary fw-normal small ms-1">(@cinemaGroup.Key.City)</span>
-                        </div>
-                        <a asp-controller="Cinemas" asp-action="Details" asp-route-id="@cinemaGroup.Key.CinemaId"
-                           class="small text-decoration-none">Thông tin rạp &rarr;</a>
-                    </div>
-                    <div class="card-body px-4 py-3">
-                        <div class="d-flex flex-wrap gap-2">
-                            @foreach (var st in cinemaGroup)
-                            {
-                                var localTime = st.StartsAt.ToLocalTime();
-                                <a asp-controller="Bookings" asp-action="SelectSeats" asp-route-showtimeId="@st.Id"
-                                   class="cr-showtime-chip"
-                                   data-showtime-date="@localTime.ToString("yyyy-MM-dd")">
-                                    <span class="fw-bold">@localTime.ToString("dd/MM · HH:mm")</span>
-                                    <span class="small text-secondary">
-                                        @st.AuditoriumName &bull; Còn @st.AvailableSeats/@st.TotalSeats ghế &bull; @st.BasePrice.ToString("N0") đ
-                                    </span>
-                                </a>
-                            }
-                        </div>
-                    </div>
-                </div>
-            }
-        </div>
-
-        <div id="detailNoShowtimeFilterMsg" class="d-none mt-3">
-            <partial name="Partials/_EmptyState"
-                     model='new EmptyStateViewModel("Không có suất chiếu phù hợp", "Thử chọn ngày hoặc cụm rạp khác để xem thêm suất chiếu.")' />
-        </div>
-    }
-</section>
-
-<!-- Audience Reviews -->
-<section class="mt-4" aria-labelledby="headingReviews">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 id="headingReviews" class="cr-section-title mb-0">Đánh giá từ khán giả</h2>
-        @if (reviewsSummary is { TotalReviews: > 0 })
-        {
-            <partial name="Partials/_RatingStars" model="new RatingStarsViewModel(reviewsSummary.AverageRating, reviewsSummary.TotalReviews)" />
-        }
-    </div>
-
-    @if (TempData["SuccessMessage"] is string reviewOk)
-    {
-        <div class="alert alert-success py-2 small">@reviewOk</div>
-    }
-    @if (TempData["ErrorMessage"] is string reviewErr)
-    {
-        <div class="alert alert-danger py-2 small">@reviewErr</div>
-    }
-
-    @if (User.Identity?.IsAuthenticated == true)
-    {
-        <div class="cr-card p-3 p-md-4 mb-3">
-            <form asp-action="SubmitReview" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
-                <div class="col-sm-4 col-md-3">
-                    <label for="reviewRating" class="form-label small mb-1">Chấm điểm</label>
-                    <select id="reviewRating" name="rating" class="form-select cr-touch">
-                        <option value="5">5 ★ Xuất sắc</option>
-                        <option value="4">4 ★ Rất hay</option>
-                        <option value="3">3 ★ Khá ổn</option>
-                        <option value="2">2 ★ Trung bình</option>
-                        <option value="1">1 ★ Chưa hài lòng</option>
-                    </select>
-                </div>
-                <div class="col-sm-8 col-md-7">
-                    <label for="reviewComment" class="form-label small mb-1">Cảm nhận của bạn</label>
-                    <input id="reviewComment" type="text" name="comment" class="form-control cr-touch"
-                           placeholder="Chia sẻ cảm nhận của bạn về bộ phim..." maxlength="2000" />
-                </div>
-                <div class="col-12 col-md-2 d-grid">
-                    <button type="submit" class="btn btn-brand cr-touch">Gửi đánh giá</button>
-                </div>
-            </form>
-        </div>
-    }
-
-    @if (reviewsSummary is null || !reviewsSummary.Reviews.Any())
-    {
-        <p class="text-secondary small">Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ cảm nhận về bộ phim này!</p>
-    }
-    else
-    {
-        <div class="d-flex flex-column gap-2">
-            @foreach (var review in reviewsSummary.Reviews)
-            {
-                <div class="cr-card p-3">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-                        <div class="d-flex align-items-center gap-2">
-                            <strong>@review.UserName</strong>
-                            @if (review.IsVerifiedViewer)
-                            {
-                                <span class="badge text-bg-success" style="font-size: 0.7rem;">✓ Đã xem tại rạp</span>
-                            }
-                        </div>
-                        <span class="cr-stars" aria-label="@review.Rating trên 5 sao">@(new string('★', review.Rating))@(new string('☆', 5 - review.Rating))</span>
-                    </div>
-                    <p class="small mb-2 mt-2">@review.Comment</p>
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                        <div class="text-secondary" style="font-size: 0.75rem;">@review.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <details class="small">
-                                <summary class="text-secondary" style="cursor: pointer; list-style: none;">Báo cáo</summary>
-                                <form asp-action="ReportReview" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-2">
-                                    <input type="hidden" name="reviewId" value="@review.Id" />
-                                    <input type="text" name="reason" class="form-control form-control-sm"
-                                           placeholder="Lý do (spoiler, ngôn từ...)" required maxlength="500" />
-                                    <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap">Gửi</button>
-                                </form>
-                            </details>
-                        }
-                    </div>
-                </div>
-            }
-        </div>
-    }
-</section>
-
-@if (ViewBag.RecommendedMovies is IReadOnlyCollection<MovieSummaryDto> recommended && recommended.Any())
-{
-    <section class="mt-5" aria-labelledby="headingRecommended">
-        <h2 id="headingRecommended" class="cr-section-title mb-3">Có thể bạn cũng thích</h2>
-        <div class="row g-3 row-cols-2 row-cols-md-4">
-            @foreach (var rec in recommended)
-            {
-                <div class="col">
-                    <partial name="Partials/_MovieCard" model="rec" />
-                </div>
-            }
         </div>
     </section>
-}
+
+    <!-- Showtimes: 7-14 Day Grid, Grouped by Cinema -> Format & Language -->
+    <section id="showtimesSection" class="mb-5 pb-2" aria-labelledby="headingShowtimes">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+            <div>
+                <h2 id="headingShowtimes" class="cr-section-title mb-1">Lịch chiếu</h2>
+                <p class="small text-secondary mb-0">
+                    Đóng bán trực tuyến @cutoffMinutes phút trước giờ chiếu.
+                </p>
+            </div>
+
+            @if (uniqueCinemas.Count > 1)
+            {
+                <div class="d-flex align-items-center gap-2">
+                    <label for="detailCinemaFilter" class="small text-secondary mb-0">Rạp:</label>
+                    <select id="detailCinemaFilter" class="form-select form-select-sm cr-touch" style="min-width: 220px;">
+                        <option value="">Tất cả cụm rạp</option>
+                        @foreach (var c in uniqueCinemas)
+                        {
+                            <option value="@c.CinemaId" selected="@(string.Equals(selectedCity, c.City, StringComparison.OrdinalIgnoreCase) && uniqueCinemas.Count(x => string.Equals(x.City, selectedCity, StringComparison.OrdinalIgnoreCase)) == 1)">
+                                @c.CinemaName (@c.City)
+                            </option>
+                        }
+                    </select>
+                </div>
+            }
+        </div>
+
+        @if (!showtimes.Any())
+        {
+            <partial name="Partials/_EmptyState"
+                     model='new EmptyStateViewModel("Chưa có lịch chiếu", "Suất chiếu cho bộ phim này sẽ sớm được mở bán.")' />
+        }
+        else
+        {
+            <div id="detailDateTabs" class="cr-tabs mb-4" role="tablist" aria-label="Chọn ngày chiếu">
+                <button type="button" class="cr-tab cr-date-tab is-active" data-date-value="" role="tab" aria-selected="true">
+                    Tất cả ngày
+                </button>
+                @foreach (var date in uniqueDates)
+                {
+                    var dateKey = date.ToString("yyyy-MM-dd");
+                    var isToday = date == DateTime.Now.Date;
+                    var label = isToday ? $"Hôm nay ({date:dd/MM})" : date.ToString("ddd dd/MM");
+                    <button type="button" class="cr-tab cr-date-tab" data-date-value="@dateKey" role="tab" aria-selected="false">
+                        @label
+                    </button>
+                }
+            </div>
+
+            <div id="detailShowtimeGroups" class="d-flex flex-column gap-3">
+                @foreach (var cinemaGroup in showtimes.GroupBy(s => new { s.CinemaId, s.CinemaName, s.City }))
+                {
+                    <div class="cr-card cr-cinema-showtime-card" data-cinema-id="@cinemaGroup.Key.CinemaId" data-cinema-city="@cinemaGroup.Key.City">
+                        <div class="card-header px-4 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="fw-medium">
+                                @cinemaGroup.Key.CinemaName
+                                <span class="text-secondary fw-normal small ms-1">(@cinemaGroup.Key.City)</span>
+                            </div>
+                            <a asp-controller="Cinemas" asp-action="Details" asp-route-id="@cinemaGroup.Key.CinemaId"
+                               class="small text-decoration-none">Thông tin rạp &rarr;</a>
+                        </div>
+                        <div class="card-body px-4 py-3 d-flex flex-column gap-3">
+                            @foreach (var formatGroup in cinemaGroup.GroupBy(s =>
+                            {
+                                var hallFormat = s.AuditoriumName.Contains("IMAX", StringComparison.OrdinalIgnoreCase) ? "IMAX"
+                                    : s.AuditoriumName.Contains("Dolby", StringComparison.OrdinalIgnoreCase) ? "Dolby Atmos"
+                                    : s.AuditoriumName.Contains("4DX", StringComparison.OrdinalIgnoreCase) ? "4DX"
+                                    : (string.IsNullOrWhiteSpace(Model.Format) ? "2D" : Model.Format);
+                                var lang = string.IsNullOrWhiteSpace(Model.Language) ? "Phụ đề" : Model.Language;
+                                return $"{hallFormat} · {lang}";
+                            }))
+                            {
+                                <div class="cr-format-group">
+                                    <div class="small fw-medium text-secondary mb-2">@formatGroup.Key</div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        @foreach (var st in formatGroup)
+                                        {
+                                            var localStart = st.StartsAt.ToLocalTime();
+                                            var localEnd = st.EndsAt.ToLocalTime();
+                                            var isClosed = st.StartsAt <= nowUtc.AddMinutes(cutoffMinutes);
+                                            var isSoldOut = st.AvailableSeats <= 0;
+                                            var isLow = !isSoldOut && st.AvailableSeats <= Math.Max(5, (int)(st.TotalSeats * 0.2));
+                                            var availText = isClosed ? "Đã đóng bán"
+                                                : isSoldOut ? "Hết vé"
+                                                : isLow ? $"Sắp hết ({st.AvailableSeats})"
+                                                : $"Còn nhiều ({st.AvailableSeats})";
+                                            var availColor = (isClosed || isSoldOut) ? "var(--cr-accent-red)"
+                                                : isLow ? "var(--cr-accent-yellow-text)"
+                                                : "var(--cr-accent-green)";
+
+                                            if (isClosed || isSoldOut)
+                                            {
+                                                <span class="cr-showtime-chip opacity-50"
+                                                      style="cursor: not-allowed;"
+                                                      aria-disabled="true"
+                                                      data-showtime-date="@localStart.ToString("yyyy-MM-dd")">
+                                                    <span class="fw-medium">@localStart.ToString("HH:mm") – @localEnd.ToString("HH:mm")</span>
+                                                    <span class="small text-secondary">@st.AuditoriumName &middot; Từ @st.BasePrice.ToString("N0") đ</span>
+                                                    <span class="small fw-medium" style="color: @availColor;">@availText</span>
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <a asp-controller="Bookings" asp-action="SelectSeats" asp-route-showtimeId="@st.Id"
+                                                   class="cr-showtime-chip"
+                                                   data-showtime-date="@localStart.ToString("yyyy-MM-dd")">
+                                                    <span class="fw-medium">@localStart.ToString("HH:mm") – @localEnd.ToString("HH:mm")</span>
+                                                    <span class="small text-secondary">@st.AuditoriumName &middot; Từ @st.BasePrice.ToString("N0") đ</span>
+                                                    <span class="small fw-medium" style="color: @availColor;">@availText</span>
+                                                </a>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div id="detailNoShowtimeFilterMsg" class="d-none mt-3">
+                <partial name="Partials/_EmptyState"
+                         model='new EmptyStateViewModel("Không có suất chiếu phù hợp", "Thử chọn ngày hoặc cụm rạp khác để xem thêm suất chiếu.")' />
+            </div>
+        }
+    </section>
+
+    <hr class="cr-divider" />
+
+    <!-- Audience Reviews -->
+    <section class="mb-5" aria-labelledby="headingReviews">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 id="headingReviews" class="cr-section-title mb-0">Đánh giá từ khán giả</h2>
+            @if (reviewsSummary is { TotalReviews: > 0 })
+            {
+                <partial name="Partials/_RatingStars" model="new RatingStarsViewModel(reviewsSummary.AverageRating, reviewsSummary.TotalReviews)" />
+            }
+        </div>
+
+        @if (TempData["SuccessMessage"] is string reviewOk)
+        {
+            <div class="alert alert-success py-2 small">@reviewOk</div>
+        }
+        @if (TempData["ErrorMessage"] is string reviewErr)
+        {
+            <div class="alert alert-danger py-2 small">@reviewErr</div>
+        }
+
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <div class="cr-card p-3 p-md-4 mb-3">
+                <form asp-action="SubmitReview" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+                    <div class="col-sm-4 col-md-3">
+                        <label for="reviewRating" class="form-label small text-secondary mb-1">Chấm điểm</label>
+                        <select id="reviewRating" name="rating" class="form-select cr-touch">
+                            <option value="5">5 ★ Xuất sắc</option>
+                            <option value="4">4 ★ Rất hay</option>
+                            <option value="3">3 ★ Khá ổn</option>
+                            <option value="2">2 ★ Trung bình</option>
+                            <option value="1">1 ★ Chưa hài lòng</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-8 col-md-7">
+                        <label for="reviewComment" class="form-label small text-secondary mb-1">Cảm nhận của bạn</label>
+                        <input id="reviewComment" type="text" name="comment" class="form-control cr-touch"
+                               placeholder="Chia sẻ cảm nhận về bộ phim..." maxlength="2000" />
+                    </div>
+                    <div class="col-12 col-md-2 d-grid">
+                        <button type="submit" class="btn btn-cr-primary cr-touch">Gửi</button>
+                    </div>
+                </form>
+            </div>
+        }
+
+        @if (reviewsSummary is null || !reviewsSummary.Reviews.Any())
+        {
+            <p class="text-secondary small">Chưa có đánh giá nào cho bộ phim này.</p>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-2">
+                @foreach (var review in reviewsSummary.Reviews)
+                {
+                    <div class="cr-card p-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-medium">@review.UserName</span>
+                                @if (review.IsVerifiedViewer)
+                                {
+                                    <span class="small fw-medium" style="color: var(--cr-accent-green);">✓ Đã xem tại rạp</span>
+                                }
+                            </div>
+                            <span class="cr-stars" aria-label="@review.Rating trên 5 sao">@(new string('★', review.Rating))@(new string('☆', 5 - review.Rating))</span>
+                        </div>
+                        <p class="small mb-2 mt-2">@review.Comment</p>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="text-secondary" style="font-size: 0.75rem;">@review.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</div>
+                            @if (User.Identity?.IsAuthenticated == true)
+                            {
+                                <details class="small">
+                                    <summary class="text-secondary" style="cursor: pointer; list-style: none;">Báo cáo</summary>
+                                    <form asp-action="ReportReview" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-2">
+                                        <input type="hidden" name="reviewId" value="@review.Id" />
+                                        <input type="text" name="reason" class="form-control form-control-sm"
+                                               placeholder="Lý do (spoiler, ngôn từ...)" required maxlength="500" />
+                                        <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap">Gửi</button>
+                                    </form>
+                                </details>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+
+    <!-- Similar Movies -->
+    @if (ViewBag.RecommendedMovies is IReadOnlyCollection<MovieSummaryDto> recommended && recommended.Any())
+    {
+        <hr class="cr-divider" />
+        <section class="mb-4" aria-labelledby="headingRecommended">
+            <h2 id="headingRecommended" class="cr-section-title mb-4">Phim tương tự</h2>
+            <div class="cr-poster-rail">
+                @foreach (var rec in recommended)
+                {
+                    <partial name="Partials/_MovieCard" model="rec" />
+                }
+            </div>
+        </section>
+    }
+</div>
 
 <!-- Lazy-loaded YouTube NoCookie Trailer Modal -->
 <div class="modal fade" id="trailerModal" tabindex="-1" aria-labelledby="trailerModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content bg-dark text-white border-secondary">
-            <div class="modal-header border-secondary">
-                <h2 class="modal-title h6 fw-bold" id="trailerModalLabel">Xem trailer</h2>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        <div class="modal-content" style="border-radius: var(--cr-radius-lg); overflow: hidden;">
+            <div class="modal-header border-bottom">
+                <h2 class="modal-title h6 fw-medium" id="trailerModalLabel">Xem trailer</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
-            <div class="modal-body p-0">
+            <div class="modal-body p-0 bg-dark">
                 <div class="ratio ratio-16x9">
                     <iframe id="trailerIframe"
                             title="Trailer phim"

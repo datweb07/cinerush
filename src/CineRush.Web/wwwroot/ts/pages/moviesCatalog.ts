@@ -3,6 +3,16 @@ import { showToast } from "../components/toast";
 import type { MovieSuggestionDto, MovieSummaryDto } from "../types/movie";
 import { escapeHtml } from "../utils/format";
 
+const FILTER_STORAGE_KEY = "cinerush_movie_filters";
+const RECENT_STORAGE_KEY = "cinerush_recently_viewed";
+
+interface RecentMovieItem {
+  slug: string;
+  title: string;
+  poster: string;
+  meta: string;
+}
+
 function ageBadgeClass(label: string): string {
   const norm = (label || "P").trim().toUpperCase();
   switch (norm) {
@@ -23,56 +33,134 @@ function ageBadgeClass(label: string): string {
 }
 
 function renderMovieCardHtml(movie: MovieSummaryDto): string {
-  const isComingSoon = movie.status === "ComingSoon" || movie.status === 1;
-  const genresText = movie.genres.length > 0 ? movie.genres.join(" · ") : "Điện ảnh";
-  const formatBadge = movie.format
-    ? `<span class="badge text-bg-dark bg-opacity-75 fw-semibold">${escapeHtml(movie.format)}</span>`
-    : "";
+  const primaryGenre = movie.genres.length > 0 ? movie.genres[0] : "Điện ảnh";
+  const ratingLabel = (movie.ratingLabel || "P").trim().toUpperCase();
+  const metaLine = `${primaryGenre} · ${movie.durationMinutes} phút · ${ratingLabel}`;
   const posterHtml = movie.posterUrl
     ? `<img src="${escapeHtml(movie.posterUrl)}" alt="Poster phim ${escapeHtml(movie.title)}" loading="lazy" decoding="async" />`
     : `<div class="cr-poster-fallback">
-         <div class="fw-bold fs-6 px-2">${escapeHtml(movie.title)}</div>
-         <div class="small text-secondary mt-1">${movie.durationMinutes} phút</div>
+         <span class="fw-medium px-2">${escapeHtml(movie.title)}</span>
+         <span class="small mt-1">${movie.durationMinutes} phút</span>
        </div>`;
-
-  const releaseDateParts = movie.releaseDate.split("-");
-  const formattedDate =
-    releaseDateParts.length === 3
-      ? `${releaseDateParts[2]}/${releaseDateParts[1]}/${releaseDateParts[0]}`
-      : movie.releaseDate;
 
   return `
     <div class="col">
       <article class="cr-movie-card">
-        <div class="cr-movie-poster-wrap">
-          ${posterHtml}
-          <div class="position-absolute top-0 start-0 p-2 d-flex gap-1">
-            <span class="cr-age-badge ${ageBadgeClass(movie.ratingLabel)}">${escapeHtml(movie.ratingLabel)}</span>
-            ${formatBadge}
+        <a href="/phim/${encodeURIComponent(movie.slug)}" class="cr-movie-link">
+          <div class="cr-movie-poster-wrap">
+            ${posterHtml}
           </div>
-          ${isComingSoon ? '<span class="badge text-bg-info position-absolute top-0 end-0 m-2 fw-semibold">Sắp chiếu</span>' : ""}
-          <div class="cr-movie-overlay">
-            <a href="/phim/${encodeURIComponent(movie.slug)}" class="btn btn-brand btn-sm w-100 cr-touch">
-              ${isComingSoon ? "Xem thông tin" : "Mua vé ngay"}
-            </a>
+          <div class="cr-movie-body">
+            <h3 class="cr-movie-title">${escapeHtml(movie.title)}</h3>
+            <p class="cr-movie-meta mb-0" title="${escapeHtml(metaLine)}">${escapeHtml(metaLine)}</p>
           </div>
-        </div>
-        <div class="cr-movie-body">
-          <h3 class="cr-movie-title">
-            <a href="/phim/${encodeURIComponent(movie.slug)}">${escapeHtml(movie.title)}</a>
-          </h3>
-          <div class="small text-secondary mb-1 text-truncate">${escapeHtml(genresText)}</div>
-          <div class="small text-secondary mb-3 d-flex align-items-center justify-content-between">
-            <span>${movie.durationMinutes} phút</span>
-            <span>Khởi chiếu ${escapeHtml(formattedDate)}</span>
-          </div>
-          <a href="/phim/${encodeURIComponent(movie.slug)}" class="btn ${isComingSoon ? "btn-outline-secondary" : "btn-outline-primary"} btn-sm mt-auto cr-touch">
-            ${isComingSoon ? "Chi tiết phim" : "Xem lịch chiếu"}
-          </a>
-        </div>
+        </a>
       </article>
     </div>
   `;
+}
+
+function initFilterPersistence(): void {
+  const form = document.getElementById("movieFilterForm") as HTMLFormElement | null;
+  const resetBtn = document.getElementById("btnResetMovieFilters") as HTMLButtonElement | null;
+  if (!form) return;
+
+  const persistableKeys = ["genre", "ratingLabel", "format", "language", "timeOfDay", "sortBy"];
+
+  // Restore saved filters only when visiting /Movies with no query string
+  if (window.location.search === "") {
+    try {
+      const raw = window.localStorage.getItem(FILTER_STORAGE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as Record<string, string>;
+        const qs = new URLSearchParams();
+        for (const key of persistableKeys) {
+          if (saved[key]) qs.set(key, saved[key]);
+        }
+        if (qs.toString().length > 0) {
+          window.location.replace(`${window.location.pathname}?${qs.toString()}`);
+          return;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  form.addEventListener("submit", () => {
+    try {
+      const data = new FormData(form);
+      const saved: Record<string, string> = {};
+      for (const key of persistableKeys) {
+        const val = String(data.get(key) ?? "").trim();
+        if (val) saved[key] = val;
+      }
+      if (Object.keys(saved).length > 0) {
+        window.localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(saved));
+      } else {
+        window.localStorage.removeItem(FILTER_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  });
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      try {
+        window.localStorage.removeItem(FILTER_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+      window.location.href = "/Movies";
+    });
+  }
+}
+
+function initRecentlyViewed(): void {
+  const section = document.getElementById("recentlyViewedSection");
+  const rail = document.getElementById("recentlyViewedRail");
+  const clearBtn = document.getElementById("btnClearRecentlyViewed");
+  if (!section || !rail) return;
+
+  try {
+    const raw = window.localStorage.getItem(RECENT_STORAGE_KEY);
+    if (!raw) return;
+    const items = JSON.parse(raw) as RecentMovieItem[];
+    if (!Array.isArray(items) || items.length === 0) return;
+
+    rail.innerHTML = items
+      .slice(0, 8)
+      .map((item) => {
+        const posterHtml = item.poster
+          ? `<img src="${escapeHtml(item.poster)}" alt="Poster phim ${escapeHtml(item.title)}" loading="lazy" decoding="async" />`
+          : `<div class="cr-poster-fallback"><span class="fw-medium px-2">${escapeHtml(item.title)}</span></div>`;
+        return `
+          <article class="cr-movie-card">
+            <a href="/phim/${encodeURIComponent(item.slug)}" class="cr-movie-link">
+              <div class="cr-movie-poster-wrap">${posterHtml}</div>
+              <div class="cr-movie-body">
+                <h3 class="cr-movie-title">${escapeHtml(item.title)}</h3>
+                <p class="cr-movie-meta mb-0" title="${escapeHtml(item.meta)}">${escapeHtml(item.meta)}</p>
+              </div>
+            </a>
+          </article>
+        `;
+      })
+      .join("");
+
+    section.classList.remove("d-none");
+
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        window.localStorage.removeItem(RECENT_STORAGE_KEY);
+        section.classList.add("d-none");
+        rail.innerHTML = "";
+      });
+    }
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function initAutocomplete(): void {
@@ -114,8 +202,8 @@ function initAutocomplete(): void {
         (m) => `
       <a href="/phim/${encodeURIComponent(m.slug)}" class="cr-suggest-item" role="option" aria-selected="false">
         <div class="flex-grow-1 min-w-0">
-          <div class="fw-semibold text-truncate">${escapeHtml(m.title)}</div>
-          <div class="small text-secondary">${escapeHtml(m.format)} &bull; ${m.durationMinutes} phút</div>
+          <div class="fw-medium text-truncate">${escapeHtml(m.title)}</div>
+          <div class="small text-secondary">${escapeHtml(m.format)} &middot; ${m.durationMinutes} phút</div>
         </div>
         <span class="cr-age-badge ${ageBadgeClass(m.ratingLabel)}">${escapeHtml(m.ratingLabel)}</span>
       </a>`
@@ -196,6 +284,8 @@ function initLoadMore(): void {
       ratingLabel: btn.dataset.rating || undefined,
       language: btn.dataset.language || undefined,
       format: btn.dataset.format || undefined,
+      timeOfDay: btn.dataset.timeOfDay || undefined,
+      city: btn.dataset.city || undefined,
       pageSize: 12,
     });
 
@@ -221,6 +311,8 @@ function initLoadMore(): void {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  initFilterPersistence();
+  initRecentlyViewed();
   initAutocomplete();
   initLoadMore();
 });

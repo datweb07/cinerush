@@ -13,7 +13,8 @@ public sealed record CinemaListItemDto(
     double? Longitude,
     string OpeningHours,
     int AuditoriumCount,
-    int UpcomingShowtimeCount);
+    int UpcomingShowtimeCount,
+    double? DistanceKm = null);
 
 public sealed record CinemaMovieShowtimesDto(
     Guid MovieId,
@@ -23,7 +24,8 @@ public sealed record CinemaMovieShowtimesDto(
     string RatingLabel,
     int DurationMinutes,
     string Format,
-    IReadOnlyCollection<ShowtimeSummaryDto> Showtimes);
+    IReadOnlyCollection<ShowtimeSummaryDto> Showtimes,
+    string Language = "");
 
 public sealed record CinemaDetailDto(
     Guid Id,

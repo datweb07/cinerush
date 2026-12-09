@@ -1,3 +1,5 @@
+using CineRush.Application.Admin;
+using CineRush.Application.Cinemas;
 using CineRush.Application.Common.Interfaces;
 using CineRush.Application.Movies.Interfaces;
 using CineRush.Application.Reviews;
@@ -16,19 +18,25 @@ public sealed class MoviesController : Controller
     private readonly IWatchlistService _watchlistService;
     private readonly IReviewService _reviewService;
     private readonly ICurrentUserService _currentUser;
+    private readonly ICinemaCatalogService _cinemaService;
+    private readonly ICmsAndSettingsService _settingsService;
 
     public MoviesController(
         IMovieCatalogService catalogService,
         IMovieRecommendationService recommendationService,
         IWatchlistService watchlistService,
         IReviewService reviewService,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        ICinemaCatalogService cinemaService,
+        ICmsAndSettingsService settingsService)
     {
         _catalogService = catalogService;
         _recommendationService = recommendationService;
         _watchlistService = watchlistService;
         _reviewService = reviewService;
         _currentUser = currentUser;
+        _cinemaService = cinemaService;
+        _settingsService = settingsService;
     }
 
     [HttpGet]
@@ -40,9 +48,15 @@ public sealed class MoviesController : Controller
         string? language = null,
         string? format = null,
         string? sortBy = null,
+        string? timeOfDay = null,
+        string? city = null,
         int page = 1,
         CancellationToken cancellationToken = default)
     {
+        var effectiveCity = Request.Query.ContainsKey("city")
+            ? city
+            : Request.Cookies["cinerush_city"];
+
         ViewData["SelectedStatus"] = status;
         ViewData["Search"] = search;
         ViewData["Genre"] = genre;
@@ -50,8 +64,12 @@ public sealed class MoviesController : Controller
         ViewData["Language"] = language;
         ViewData["Format"] = format;
         ViewData["SortBy"] = sortBy;
+        ViewData["TimeOfDay"] = timeOfDay;
+        ViewData["SelectedCity"] = effectiveCity;
 
         ViewBag.FilterOptions = await _catalogService.GetFilterOptionsAsync(cancellationToken);
+        var cinemas = await _cinemaService.GetCinemasAsync(null, cancellationToken);
+        ViewBag.Cities = cinemas.Select(c => c.City).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c).ToArray();
 
         // When default sort ("newest" / null) and page == 1, also supply initial keyset cursor for "Xem thêm"
         var useKeysetLoadMore = string.IsNullOrWhiteSpace(sortBy) && page <= 1;
@@ -59,14 +77,16 @@ public sealed class MoviesController : Controller
         {
             var cursorPage = await _catalogService.GetMoviesByCursorAsync(
                 status, search, genre, null, 12, cancellationToken: cancellationToken,
-                ratingLabel: ratingLabel, language: language, format: format);
+                ratingLabel: ratingLabel, language: language, format: format,
+                timeOfDay: timeOfDay, city: effectiveCity);
             ViewData["NextCursor"] = cursorPage.NextCursor;
             ViewData["HasMore"] = cursorPage.HasMore;
         }
 
         var result = await _catalogService.GetMoviesAsync(
             status, search, genre, page, 12, cancellationToken: cancellationToken,
-            ratingLabel: ratingLabel, language: language, format: format, sortBy: sortBy);
+            ratingLabel: ratingLabel, language: language, format: format, sortBy: sortBy,
+            timeOfDay: timeOfDay, city: effectiveCity);
         return View(result);
     }
 
@@ -96,6 +116,9 @@ public sealed class MoviesController : Controller
             cancellationToken: cancellationToken);
         ViewBag.IsInWatchlist = _currentUser.UserId.HasValue
             && await _watchlistService.IsInWatchlistAsync(_currentUser.UserId.Value, movieId, cancellationToken);
+        var cutoffRaw = await _settingsService.GetSettingAsync("Booking.OnlineSalesCutoffMinutes", cancellationToken);
+        ViewData["OnlineSalesCutoffMinutes"] = int.TryParse(cutoffRaw, out var cutoff) && cutoff >= 0 ? cutoff : 15;
+        ViewData["SelectedCity"] = Request.Cookies["cinerush_city"];
     }
 
     [HttpPost]

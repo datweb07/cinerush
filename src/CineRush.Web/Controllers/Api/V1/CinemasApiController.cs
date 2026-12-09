@@ -28,9 +28,22 @@ public sealed class CinemasApiController : ControllerBase
     [ProducesResponseType(typeof(IReadOnlyCollection<CinemaListItemDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyCollection<CinemaListItemDto>>> GetCinemas(
         [FromQuery] string? city = null,
+        [FromQuery] double? lat = null,
+        [FromQuery] double? lng = null,
         CancellationToken cancellationToken = default)
     {
-        return Ok(await _cinemaService.GetCinemasAsync(city, cancellationToken));
+        var cinemas = await _cinemaService.GetCinemasAsync(city, cancellationToken);
+        if (lat.HasValue && lng.HasValue && lat.Value is >= -90 and <= 90 && lng.Value is >= -180 and <= 180)
+        {
+            cinemas = cinemas
+                .Select(c => c.Latitude.HasValue && c.Longitude.HasValue
+                    ? c with { DistanceKm = GeoDistanceHelper.HaversineKm(lat.Value, lng.Value, c.Latitude.Value, c.Longitude.Value) }
+                    : c)
+                .OrderBy(c => c.DistanceKm ?? double.MaxValue)
+                .ThenBy(c => c.Name)
+                .ToArray();
+        }
+        return Ok(cinemas);
     }
 
     [HttpGet("{cinemaId:guid}")]

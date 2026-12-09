@@ -11,51 +11,54 @@
     var language = ViewData["Language"] as string;
     var format = ViewData["Format"] as string;
     var sortBy = ViewData["SortBy"] as string;
+    var timeOfDay = ViewData["TimeOfDay"] as string;
+    var selectedCity = ViewData["SelectedCity"] as string;
     var nextCursor = ViewData["NextCursor"] as string;
     var hasMore = ViewData["HasMore"] as bool? ?? false;
     var filterOptions = ViewBag.FilterOptions as MovieFilterOptionsDto;
+    var cities = ViewBag.Cities as IReadOnlyCollection<string> ?? Array.Empty<string>();
+    var isComingSoon = selectedStatus == MovieStatus.ComingSoon;
 
     var breadcrumbs = new[]
     {
         new BreadcrumbItem("Trang chủ", Url.Action("Index", "Home")),
-        new BreadcrumbItem("Danh sách phim")
+        new BreadcrumbItem("Phim")
     };
 }
 
 <partial name="Partials/_Breadcrumb" model="breadcrumbs" />
 
-<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
     <div>
-        <h1 class="cr-section-title mb-1">Danh sách phim</h1>
-        <p class="text-secondary small mb-0">Hiển thị @Model.TotalCount bộ phim</p>
+        <h1 class="cr-section-title mb-1">Phim</h1>
+        <p class="text-secondary small mb-0">
+            Hiển thị @Model.TotalCount bộ phim@(string.IsNullOrWhiteSpace(selectedCity) ? "" : $" tại {selectedCity}")
+        </p>
     </div>
 
-    <ul class="nav nav-pills gap-1" role="tablist" aria-label="Trạng thái phim">
-        <li class="nav-item">
-            <a class="nav-link cr-touch px-3 @(selectedStatus is null ? "active" : "")"
-               asp-action="Index" asp-route-search="@search" asp-route-genre="@genre"
-               asp-route-ratingLabel="@ratingLabel" asp-route-language="@language"
-               asp-route-format="@format" asp-route-sortBy="@sortBy">Tất cả</a>
-        </li>
-        <li class="nav-item">
-            <a class="nav-link cr-touch px-3 @(selectedStatus == MovieStatus.NowShowing ? "active" : "")"
-               asp-action="Index" asp-route-status="@MovieStatus.NowShowing"
-               asp-route-search="@search" asp-route-genre="@genre"
-               asp-route-ratingLabel="@ratingLabel" asp-route-language="@language"
-               asp-route-format="@format" asp-route-sortBy="@sortBy">Đang chiếu</a>
-        </li>
-        <li class="nav-item">
-            <a class="nav-link cr-touch px-3 @(selectedStatus == MovieStatus.ComingSoon ? "active" : "")"
-               asp-action="Index" asp-route-status="@MovieStatus.ComingSoon"
-               asp-route-search="@search" asp-route-genre="@genre"
-               asp-route-ratingLabel="@ratingLabel" asp-route-language="@language"
-               asp-route-format="@format" asp-route-sortBy="@sortBy">Sắp chiếu</a>
-        </li>
-    </ul>
+    <div class="cr-tabs" role="tablist" aria-label="Trạng thái phim">
+        <a class="cr-tab @(selectedStatus is null ? "is-active" : "")"
+           asp-action="Index" asp-route-search="@search" asp-route-genre="@genre"
+           asp-route-ratingLabel="@ratingLabel" asp-route-language="@language"
+           asp-route-format="@format" asp-route-timeOfDay="@timeOfDay"
+           asp-route-city="@selectedCity" asp-route-sortBy="@sortBy">Tất cả</a>
+        <a class="cr-tab @(selectedStatus == MovieStatus.NowShowing ? "is-active" : "")"
+           asp-action="Index" asp-route-status="@MovieStatus.NowShowing"
+           asp-route-search="@search" asp-route-genre="@genre"
+           asp-route-ratingLabel="@ratingLabel" asp-route-language="@language"
+           asp-route-format="@format" asp-route-timeOfDay="@timeOfDay"
+           asp-route-city="@selectedCity" asp-route-sortBy="@sortBy">Đang chiếu</a>
+        <a class="cr-tab @(isComingSoon ? "is-active" : "")"
+           asp-action="Index" asp-route-status="@MovieStatus.ComingSoon"
+           asp-route-search="@search" asp-route-genre="@genre"
+           asp-route-ratingLabel="@ratingLabel" asp-route-language="@language"
+           asp-route-format="@format" asp-route-sortBy="@sortBy">Lịch sắp chiếu</a>
+    </div>
 </div>
 
-<section class="cr-card p-3 p-md-4 mb-4" aria-label="Tìm kiếm và bộ lọc phim">
-    <form method="get" class="row g-2 align-items-end">
+<!-- Minimalist Search & Filter Controls -->
+<section class="mb-4 pb-3 border-bottom" style="border-color: var(--cr-border-subtle) !important;" aria-label="Tìm kiếm và bộ lọc phim">
+    <form id="movieFilterForm" method="get" class="row g-2 align-items-end">
         @if (selectedStatus.HasValue)
         {
             <input type="hidden" name="status" value="@selectedStatus" />
@@ -69,6 +72,7 @@
                        name="search"
                        value="@search"
                        class="form-control cr-touch"
+                       style="border-radius: var(--cr-radius-pill); padding-inline: 1rem;"
                        placeholder="Tên phim, đạo diễn, diễn viên..."
                        autocomplete="off"
                        role="combobox"
@@ -79,7 +83,7 @@
             </div>
         </div>
 
-        <div class="col-6 col-md-3 col-lg-2">
+        <div class="col-6 col-md-4 col-lg-2">
             <label for="genreFilter" class="form-label small text-secondary mb-1">Thể loại</label>
             <select id="genreFilter" name="genre" class="form-select cr-touch">
                 <option value="">Tất cả thể loại</option>
@@ -93,7 +97,7 @@
             </select>
         </div>
 
-        <div class="col-6 col-md-3 col-lg-2">
+        <div class="col-6 col-md-4 col-lg-2">
             <label for="ratingFilter" class="form-label small text-secondary mb-1">Độ tuổi</label>
             <select id="ratingFilter" name="ratingLabel" class="form-select cr-touch">
                 <option value="">Mọi độ tuổi</option>
@@ -107,7 +111,7 @@
             </select>
         </div>
 
-        <div class="col-6 col-md-3 col-lg-2">
+        <div class="col-6 col-md-4 col-lg-2">
             <label for="formatFilter" class="form-label small text-secondary mb-1">Định dạng</label>
             <select id="formatFilter" name="format" class="form-select cr-touch">
                 <option value="">Tất cả định dạng</option>
@@ -121,7 +125,7 @@
             </select>
         </div>
 
-        <div class="col-6 col-md-3 col-lg-2">
+        <div class="col-6 col-md-4 col-lg-2">
             <label for="languageFilter" class="form-label small text-secondary mb-1">Ngôn ngữ</label>
             <select id="languageFilter" name="language" class="form-select cr-touch">
                 <option value="">Tất cả ngôn ngữ</option>
@@ -136,6 +140,31 @@
         </div>
 
         <div class="col-6 col-md-4 col-lg-3">
+            <label for="timeOfDayFilter" class="form-label small text-secondary mb-1">Khung giờ chiếu</label>
+            <select id="timeOfDayFilter" name="timeOfDay" class="form-select cr-touch">
+                <option value="" selected="@(string.IsNullOrWhiteSpace(timeOfDay))">Mọi khung giờ</option>
+                <option value="morning" selected="@(timeOfDay == "morning")">Sáng (05:00 – 12:00)</option>
+                <option value="afternoon" selected="@(timeOfDay == "afternoon")">Chiều (12:00 – 17:00)</option>
+                <option value="evening" selected="@(timeOfDay == "evening")">Tối (17:00 – 22:00)</option>
+                <option value="late" selected="@(timeOfDay == "late")">Khuya (sau 22:00)</option>
+            </select>
+        </div>
+
+        @if (cities.Any())
+        {
+            <div class="col-6 col-md-4 col-lg-2">
+                <label for="cityFilter" class="form-label small text-secondary mb-1">Thành phố</label>
+                <select id="cityFilter" name="city" class="form-select cr-touch">
+                    <option value="">Toàn quốc</option>
+                    @foreach (var c in cities)
+                    {
+                        <option value="@c" selected="@(string.Equals(selectedCity, c, StringComparison.OrdinalIgnoreCase))">@c</option>
+                    }
+                </select>
+            </div>
+        }
+
+        <div class="col-6 col-md-4 col-lg-3">
             <label for="sortFilter" class="form-label small text-secondary mb-1">Sắp xếp</label>
             <select id="sortFilter" name="sortBy" class="form-select cr-touch">
                 <option value="" selected="@(string.IsNullOrWhiteSpace(sortBy))">Mới nhất</option>
@@ -145,21 +174,91 @@
             </select>
         </div>
 
-        <div class="col-6 col-md-8 col-lg-9 d-flex flex-wrap justify-content-end gap-2">
-            <a asp-action="Index" class="btn btn-outline-secondary cr-touch px-3">Đặt lại</a>
-            <button type="submit" class="btn btn-brand cr-touch px-4">Áp dụng lọc</button>
+        <div class="col-12 col-lg-4 d-flex flex-wrap justify-content-lg-end gap-2">
+            <button id="btnResetMovieFilters" type="button" class="btn btn-cr-secondary cr-touch px-3">Đặt lại</button>
+            <button type="submit" class="btn btn-cr-primary cr-touch px-4">Lọc phim</button>
         </div>
     </form>
+
+    <partial name="Partials/_AgeRatingLegend" />
+</section>
+
+<!-- Recently Viewed Rail (populated client-side from localStorage) -->
+<section id="recentlyViewedSection" class="mb-5 d-none" aria-labelledby="headingRecentlyViewed">
+    <div class="cr-section-header">
+        <h2 id="headingRecentlyViewed" class="cr-section-title">Đã xem gần đây</h2>
+        <button id="btnClearRecentlyViewed" type="button" class="btn btn-cr-ghost btn-sm">Xoá lịch sử</button>
+    </div>
+    <div id="recentlyViewedRail" class="cr-poster-rail"></div>
 </section>
 
 @if (!Model.Items.Any())
 {
     <partial name="Partials/_EmptyState"
-             model='new EmptyStateViewModel("Không tìm thấy phim phù hợp", "Thử đổi từ khóa tìm kiếm hoặc bỏ bớt bộ lọc để xem toàn bộ danh sách phim.", "Xem tất cả phim", Url.Action("Index", "Movies"))' />
+             model='new EmptyStateViewModel("Không tìm thấy phim phù hợp", "Thử đổi từ khoá hoặc bỏ bớt bộ lọc để xem toàn bộ danh sách phim.", "Xem tất cả phim", Url.Action("Index", "Movies"))' />
+}
+else if (isComingSoon)
+{
+    <!-- Upcoming Release Calendar View (P1) -->
+    <div class="d-flex flex-column gap-4">
+        @foreach (var monthGroup in Model.Items.OrderBy(m => m.ReleaseDate).GroupBy(m => new { m.ReleaseDate.Year, m.ReleaseDate.Month }))
+        {
+            <section>
+                <h2 class="h5 fw-medium mb-3 pb-2 border-bottom" style="border-color: var(--cr-border-subtle) !important;">
+                    Tháng @monthGroup.Key.Month/@monthGroup.Key.Year
+                </h2>
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var movie in monthGroup)
+                    {
+                        <article class="cr-card p-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="text-center px-3 py-2 rounded-3" style="background: var(--cr-surface-subtle); min-width: 72px;">
+                                    <div class="fw-medium fs-5 lh-1">@movie.ReleaseDate.ToString("dd")</div>
+                                    <div class="small text-secondary">Th@movie.ReleaseDate.Month</div>
+                                </div>
+                                <div>
+                                    <h3 class="h6 fw-medium mb-1">
+                                        <a href="/phim/@movie.Slug" class="text-decoration-none text-body">@movie.Title</a>
+                                    </h3>
+                                    <div class="small text-secondary">
+                                        @(movie.Genres.Any() ? string.Join(" · ", movie.Genres) : "Điện ảnh")
+                                        &middot; @movie.DurationMinutes phút
+                                        &middot; <partial name="Partials/_AgeRatingBadge" model="movie.RatingLabel" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                @if (User.Identity?.IsAuthenticated == true)
+                                {
+                                    <form asp-controller="Watchlist" asp-action="Toggle" method="post" class="d-inline">
+                                        <input type="hidden" name="movieId" value="@movie.Id" />
+                                        <input type="hidden" name="notifyOnRelease" value="true" />
+                                        <input type="hidden" name="returnUrl" value="@($"{Context.Request.Path}{Context.Request.QueryString}")" />
+                                        <button type="submit" class="btn btn-cr-secondary btn-sm cr-touch px-3">
+                                            Nhắc tôi khi mở bán
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <a asp-controller="Account" asp-action="Login"
+                                       asp-route-returnUrl="@($"{Context.Request.Path}{Context.Request.QueryString}")"
+                                       class="btn btn-cr-secondary btn-sm cr-touch px-3">
+                                        Nhắc tôi khi mở bán
+                                    </a>
+                                }
+                                <a href="/phim/@movie.Slug" class="btn btn-cr-ghost btn-sm cr-touch px-3">Chi tiết</a>
+                            </div>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+    </div>
 }
 else
 {
-    <div id="moviesGrid" class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 g-md-4">
+    <div id="moviesGrid" class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-4">
         @foreach (var movie in Model.Items)
         {
             <div class="col">
@@ -170,17 +269,19 @@ else
 
     @if (hasMore && !string.IsNullOrWhiteSpace(nextCursor))
     {
-        <div class="text-center mt-4">
+        <div class="text-center mt-5">
             <button id="btnLoadMoreMovies"
                     type="button"
-                    class="btn btn-outline-primary cr-touch px-5"
+                    class="btn btn-cr-secondary cr-touch px-5"
                     data-next-cursor="@nextCursor"
                     data-status="@selectedStatus"
                     data-search="@search"
                     data-genre="@genre"
                     data-rating="@ratingLabel"
                     data-language="@language"
-                    data-format="@format">
+                    data-format="@format"
+                    data-time-of-day="@timeOfDay"
+                    data-city="@selectedCity">
                 Xem thêm phim
             </button>
         </div>
@@ -188,7 +289,7 @@ else
     else if (Model.TotalPages > 1)
     {
         <partial name="Partials/_Pagination"
-                 model='new PaginationViewModel(Model.Page, Model.TotalPages, p => Url.Action("Index", "Movies", new { status = selectedStatus, search, genre, ratingLabel, language, format, sortBy, page = p }) ?? "#")' />
+                 model='new PaginationViewModel(Model.Page, Model.TotalPages, p => Url.Action("Index", "Movies", new { status = selectedStatus, search, genre, ratingLabel, language, format, timeOfDay, city = selectedCity, sortBy, page = p }) ?? "#")' />
     }
 }
 
