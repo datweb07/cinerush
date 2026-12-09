@@ -31,6 +31,9 @@ public sealed class AuditoriumConfiguration : IEntityTypeConfiguration<Auditoriu
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Name).HasMaxLength(80).IsRequired();
+        builder.Property(x => x.AisleAfterColumns).HasMaxLength(200);
+        builder.Property(x => x.Experience).HasMaxLength(32).HasDefaultValue("Standard").IsRequired();
+        builder.Property(x => x.LayoutVersion).HasDefaultValue(1).IsRequired();
 
         builder.HasOne(x => x.Cinema)
             .WithMany(c => c.Auditoriums)
@@ -50,6 +53,7 @@ public sealed class SeatConfiguration : IEntityTypeConfiguration<Seat>
 
         builder.Property(x => x.RowLabel).HasMaxLength(8).IsRequired();
         builder.Property(x => x.SeatType).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(x => x.IsAccessible).HasDefaultValue(false).IsRequired();
         builder.Ignore(x => x.SeatCode);
 
         builder.HasOne(x => x.Auditorium)

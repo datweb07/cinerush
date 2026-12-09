@@ -218,12 +218,15 @@ public sealed class DatabaseSeeder
         await _db.Cinemas.AddRangeAsync([cinema1, cinema2], cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
-        var auditoriums = new[]
-        {
-            new Auditorium(cinema1.Id, "Hall 1 - IMAX", 6, 8),
-            new Auditorium(cinema1.Id, "Hall 2 - Standard", 6, 8),
-            new Auditorium(cinema2.Id, "Hall 1 - Dolby", 6, 8)
-        };
+        var now = DateTimeOffset.UtcNow;
+        var hall1Imax = new Auditorium(cinema1.Id, "Hall 1 - IMAX", 6, 8);
+        hall1Imax.UpdateGeometry("IMAX", 14.5, 7.6, 0.18, 4.2, 1.15, 0.62, 0.42, [2, 6], now);
+        var hall2Std = new Auditorium(cinema1.Id, "Hall 2 - Standard", 6, 8);
+        hall2Std.UpdateGeometry("Standard", 9.5, 4.2, 0.0, 3.6, 1.00, 0.58, 0.26, [4], now);
+        var hall1Dolby = new Auditorium(cinema2.Id, "Hall 1 - Dolby", 6, 8);
+        hall1Dolby.UpdateGeometry("Dolby", 12.0, 5.2, 0.08, 3.8, 1.10, 0.62, 0.34, [2, 6], now);
+
+        var auditoriums = new[] { hall1Imax, hall2Std, hall1Dolby };
         await _db.Auditoriums.AddRangeAsync(auditoriums, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -244,7 +247,8 @@ public sealed class DatabaseSeeder
 
                 for (var c = 1; c <= auditorium.TotalCols; c++)
                 {
-                    seats.Add(new Seat(auditorium.Id, rowLabels[r], c, seatType));
+                    var isAccessible = r == 0 && (c == 1 || c == auditorium.TotalCols) && auditorium.Experience == "Standard";
+                    seats.Add(new Seat(auditorium.Id, rowLabels[r], c, seatType, isActive: true, isAccessible: isAccessible));
                 }
             }
 
@@ -383,6 +387,8 @@ public sealed class DatabaseSeeder
                 new SystemSetting("Booking.CancellationNoticeHours", "2", "Booking", "Hạn hủy vé trước giờ chiếu (giờ)"),
                 new SystemSetting("Feature.EnableLoyalty", "true", "FeatureFlags", "Bật chương trình tích & đổi điểm thành viên"),
                 new SystemSetting("Feature.EnableFoodOrdering", "true", "FeatureFlags", "Cho phép đặt bắp nước/combo cùng vé"),
+                new SystemSetting("feature.seat3d.enabled", "true", "FeatureFlags", "Bật chế độ xem phòng chiếu 3D và xem thử từ ghế"),
+                new SystemSetting("Booking.OnlineSalesCutoffMinutes", "15", "Booking", "Đóng bán vé trực tuyến trước giờ chiếu (phút)"),
                 new SystemSetting("Reviews.RequireConfirmedBooking", "false", "Reviews", "Chỉ cho phép khách đã mua vé gửi đánh giá"),
                 new SystemSetting("Brand.Hotline", "1900 6868", "Brand", "Số hotline chăm sóc khách hàng"),
                 new SystemSetting("Brand.SupportEmail", "hotro@cinerush.vn", "Brand", "Email hỗ trợ khách hàng")

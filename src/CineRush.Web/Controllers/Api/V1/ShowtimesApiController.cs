@@ -6,7 +6,9 @@ using CineRush.Domain.Constants;
 using CineRush.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Net.Http.Headers;
 
 namespace CineRush.Web.Controllers.Api.V1;
 
@@ -17,20 +19,51 @@ namespace CineRush.Web.Controllers.Api.V1;
 public sealed class ShowtimesApiController : ControllerBase
 {
     private readonly IBookingService _bookingService;
+    private readonly IRoomLayoutService _roomLayoutService;
     private readonly ICurrentUserService _currentUser;
     private readonly IHostEnvironment _environment;
     private readonly IConfiguration _configuration;
 
     public ShowtimesApiController(
         IBookingService bookingService,
+        IRoomLayoutService roomLayoutService,
         ICurrentUserService currentUser,
         IHostEnvironment environment,
         IConfiguration configuration)
     {
         _bookingService = bookingService;
+        _roomLayoutService = roomLayoutService;
         _currentUser = currentUser;
         _environment = environment;
         _configuration = configuration;
+    }
+
+    /// <summary>
+    /// Returns static 3D room geometry and seat coordinates (no live seat availability) with Redis cache-aside, Output Cache, and ETag.
+    /// </summary>
+    [HttpGet("{showtimeId:guid}/room-layout")]
+    [AllowAnonymous]
+    [OutputCache(PolicyName = OutputCachePolicyNames.MoviesCatalog)]
+    [EnableRateLimiting(RateLimitPolicies.ApiGlobal)]
+    [ProducesResponseType(typeof(RoomLayoutDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status304NotModified)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RoomLayoutDto>> GetRoomLayout(
+        Guid showtimeId,
+        CancellationToken cancellationToken)
+    {
+        var layout = await _roomLayoutService.GetShowtimeRoomLayoutAsync(showtimeId, cancellationToken);
+        var etag = $"\"aud-{layout.AuditoriumId:N}-v{layout.LayoutVersion}\"";
+        Response.Headers[HeaderNames.ETag] = etag;
+        Response.Headers[HeaderNames.CacheControl] = "public, max-age=300";
+
+        var ifNoneMatch = Request.Headers[HeaderNames.IfNoneMatch].ToString();
+        if (string.Equals(ifNoneMatch, etag, StringComparison.Ordinal))
+        {
+            return StatusCode(StatusCodes.Status304NotModified);
+        }
+
+        return Ok(layout);
     }
 
     /// <summary>

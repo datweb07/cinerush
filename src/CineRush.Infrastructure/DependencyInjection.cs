@@ -321,6 +321,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentGateway, MockPaymentGateway>();
         services.AddScoped<IPaymentGateway, VnPaySandboxPaymentGateway>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<CineRush.Application.Bookings.DTOs.IRoomLayoutService, RoomLayoutService>();
         services.AddScoped<IReviewService, ReviewService>();
         services.AddScoped<ITicketCheckInService, TicketCheckInService>();
         services.AddScoped<IAdminManagementService, AdminManagementService>();

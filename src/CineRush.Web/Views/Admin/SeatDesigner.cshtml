@@ -1,51 +1,123 @@
 @using CineRush.Application.Admin
+@using CineRush.Domain.Entities
 @model AuditoriumSeatLayoutDto
 @{
-    ViewData["Title"] = $"Thiết kế sơ đồ ghế — {Model.AuditoriumName}";
+    ViewData["Title"] = $"Thiết kế phòng chiếu — {Model.AuditoriumName}";
     var rows = Model.Seats.GroupBy(s => s.RowLabel).OrderBy(g => g.Key);
+    var aislesText = Model.AisleAfterColumns is { Count: > 0 } ? string.Join(", ", Model.AisleAfterColumns) : "";
 }
 
 <partial name="_AdminNav" />
 
-<div class="cr-card p-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-            <h1 class="h5 fw-bold mb-1">@Model.CinemaName — @Model.AuditoriumName</h1>
-            <div class="small text-secondary">Nhấn vào từng ghế để chuyển đổi: <strong>Thường &rarr; VIP &rarr; Đôi &rarr; Lối đi (Ẩn)</strong></div>
-        </div>
-        <button id="btnSaveLayout" type="button" class="btn btn-brand btn-sm cr-touch px-3">Lưu sơ đồ ghế</button>
-    </div>
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="cr-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h1 class="h5 fw-medium mb-1">@Model.CinemaName — @Model.AuditoriumName</h1>
+                    <div class="small text-secondary">
+                        Nhấn vào ghế để đổi: <strong>Thường &rarr; VIP &rarr; Đôi &rarr; Xe lăn &rarr; Lối đi (Ẩn)</strong>
+                        &middot; Phiên bản bố cục: <span id="layoutVersionBadge">v@(Model.LayoutVersion)</span>
+                    </div>
+                </div>
+                <button id="btnSaveLayout" type="button" class="btn btn-cr-primary btn-sm cr-touch px-4">Lưu phòng chiếu</button>
+            </div>
 
-    <div id="designerAlert" class="alert d-none py-2 small"></div>
+            <div id="designerAlert" class="alert d-none py-2 small"></div>
 
-    <div class="cr-screen-arc">Màn hình</div>
+            <div class="cr-screen-arc">Màn hình</div>
 
-    <div class="cr-seat-scroll">
-        <div class="d-flex flex-column gap-2 align-items-center mb-4">
-            @foreach (var row in rows)
-            {
-                <div class="d-flex align-items-center gap-2">
-                    <span class="fw-bold small text-secondary text-center" style="width: 22px;">@row.Key</span>
-                    @foreach (var s in row.OrderBy(x => x.ColNumber))
+            <div class="cr-seat-scroll">
+                <div class="d-flex flex-column gap-2 align-items-center mb-4">
+                    @foreach (var row in rows)
                     {
-                        <button type="button"
-                                class="btn btn-sm designer-seat-btn seat-btn"
-                                data-seat-id="@s.SeatId"
-                                data-seat-type="@s.SeatType"
-                                data-active="@s.IsActive.ToString().ToLowerInvariant()">
-                            @s.SeatCode
-                        </button>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-medium small text-secondary text-center" style="width: 22px;">@row.Key</span>
+                            @foreach (var s in row.OrderBy(x => x.ColNumber))
+                            {
+                                <button type="button"
+                                        class="seat designer-seat-btn seat-btn"
+                                        data-seat-id="@s.SeatId"
+                                        data-row="@s.RowLabel"
+                                        data-col="@s.ColNumber"
+                                        data-seat-type="@s.SeatType"
+                                        data-accessible="@s.IsAccessible.ToString().ToLowerInvariant()"
+                                        data-active="@s.IsActive.ToString().ToLowerInvariant()">
+                                    @s.SeatCode
+                                </button>
+                            }
+                        </div>
                     }
                 </div>
-            }
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-center gap-3 small text-secondary border-top pt-3" style="border-color: var(--cr-border-subtle) !important;">
+                <span class="d-inline-flex align-items-center gap-1"><span class="seat cr-legend-swatch" data-state="available" data-type="standard"></span> Thường</span>
+                <span class="d-inline-flex align-items-center gap-1"><span class="seat cr-legend-swatch" data-state="available" data-type="vip">★</span> VIP</span>
+                <span class="d-inline-flex align-items-center gap-1"><span class="seat cr-legend-swatch" data-state="available" data-type="couple">♥</span> Đôi</span>
+                <span class="d-inline-flex align-items-center gap-1"><span class="seat cr-legend-swatch" data-state="available" data-type="accessible">♿</span> Xe lăn</span>
+                <span class="d-inline-flex align-items-center gap-1"><span class="seat cr-legend-swatch" data-state="sold" data-type="standard">&times;</span> Lối đi (Ẩn)</span>
+            </div>
         </div>
     </div>
 
-    <div class="d-flex flex-wrap justify-content-center gap-3 small text-secondary">
-        <span><span class="badge text-bg-success">&nbsp;</span> Thường</span>
-        <span><span class="badge text-bg-primary">&nbsp;</span> VIP</span>
-        <span><span class="badge text-bg-danger">&nbsp;</span> Đôi</span>
-        <span><span class="badge text-bg-light border text-dark">&nbsp;</span> Lối đi (Ẩn)</span>
+    <!-- 3D Geometry Settings & Live Preview -->
+    <div class="col-lg-4">
+        <div class="cr-card p-4 mb-4">
+            <h2 class="h6 fw-medium mb-3">Thông số hình học 3D</h2>
+            <div class="row g-2 small">
+                <div class="col-12">
+                    <label for="geoExperience" class="form-label text-secondary mb-1">Định dạng phòng (Experience)</label>
+                    <select id="geoExperience" class="form-select form-select-sm">
+                        @foreach (var exp in Auditorium.AllowedExperiences)
+                        {
+                            <option value="@exp" selected="@(string.Equals(Model.Experience, exp, StringComparison.OrdinalIgnoreCase))">@exp</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label for="geoScreenWidth" class="form-label text-secondary mb-1">Rộng màn hình (m)</label>
+                    <input id="geoScreenWidth" type="number" step="0.1" min="3" max="30" class="form-control form-control-sm" value="@Model.ScreenWidthM" placeholder="Tự động" />
+                </div>
+                <div class="col-6">
+                    <label for="geoScreenHeight" class="form-label text-secondary mb-1">Cao màn hình (m)</label>
+                    <input id="geoScreenHeight" type="number" step="0.1" min="1.8" max="20" class="form-control form-control-sm" value="@Model.ScreenHeightM" placeholder="Tự động" />
+                </div>
+                <div class="col-6">
+                    <label for="geoScreenCurvature" class="form-label text-secondary mb-1">Độ cong (0–0.5)</label>
+                    <input id="geoScreenCurvature" type="number" step="0.02" min="0" max="0.5" class="form-control form-control-sm" value="@Model.ScreenCurvature" placeholder="0" />
+                </div>
+                <div class="col-6">
+                    <label for="geoScreenDistance" class="form-label text-secondary mb-1">Cách màn hình (m)</label>
+                    <input id="geoScreenDistance" type="number" step="0.1" min="2" max="15" class="form-control form-control-sm" value="@Model.ScreenDistanceM" placeholder="Tự động" />
+                </div>
+                <div class="col-4">
+                    <label for="geoRowPitch" class="form-label text-secondary mb-1">Bước hàng</label>
+                    <input id="geoRowPitch" type="number" step="0.05" min="0.8" max="2.2" class="form-control form-control-sm" value="@Model.RowPitchM" placeholder="1.05" />
+                </div>
+                <div class="col-4">
+                    <label for="geoSeatPitch" class="form-label text-secondary mb-1">Bước ghế</label>
+                    <input id="geoSeatPitch" type="number" step="0.02" min="0.45" max="1.2" class="form-control form-control-sm" value="@Model.SeatPitchM" placeholder="0.60" />
+                </div>
+                <div class="col-4">
+                    <label for="geoRiserHeight" class="form-label text-secondary mb-1">Độ dốc (m)</label>
+                    <input id="geoRiserHeight" type="number" step="0.02" min="0" max="0.8" class="form-control form-control-sm" value="@Model.RiserHeightM" placeholder="0.30" />
+                </div>
+                <div class="col-12">
+                    <label for="geoAisles" class="form-label text-secondary mb-1">Lối đi dọc sau cột (vd: 2, 6)</label>
+                    <input id="geoAisles" type="text" class="form-control form-control-sm" value="@aislesText" placeholder="Ví dụ: 2, 6 (1..@(Model.TotalCols - 1))" />
+                </div>
+            </div>
+        </div>
+
+        <div class="cr-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h2 class="h6 fw-medium mb-0">Xem trước phối cảnh 3D</h2>
+                <span class="small text-secondary">@Model.TotalRows hàng &times; @Model.TotalCols cột</span>
+            </div>
+            <canvas id="seatDesigner3dPreview" width="360" height="240" class="w-100 rounded-3 border" style="background: #181a1f; border-color: var(--cr-border) !important;"></canvas>
+            <div class="small text-secondary mt-2">Cập nhật trực tiếp theo độ dốc, lối đi và kích thước màn hình.</div>
+        </div>
     </div>
 </div>
 
@@ -53,46 +125,171 @@
     <script>
         (() => {
             const auditoriumId = '@Model.AuditoriumId';
+            const totalCols = @Model.TotalCols;
             const buttons = Array.from(document.querySelectorAll('.designer-seat-btn'));
             const alertBox = document.getElementById('designerAlert');
+            const canvas = document.getElementById('seatDesigner3dPreview');
+            const ctx = canvas ? canvas.getContext('2d') : null;
+
+            const geoInputs = {
+                experience: document.getElementById('geoExperience'),
+                screenWidthM: document.getElementById('geoScreenWidth'),
+                screenHeightM: document.getElementById('geoScreenHeight'),
+                screenCurvature: document.getElementById('geoScreenCurvature'),
+                screenDistanceM: document.getElementById('geoScreenDistance'),
+                rowPitchM: document.getElementById('geoRowPitch'),
+                seatPitchM: document.getElementById('geoSeatPitch'),
+                riserHeightM: document.getElementById('geoRiserHeight'),
+                aisles: document.getElementById('geoAisles'),
+            };
+
+            function parseNum(input) {
+                if (!input || input.value.trim() === '') return null;
+                const n = Number(input.value);
+                return Number.isFinite(n) ? n : null;
+            }
+
+            function parseAisles() {
+                const raw = (geoInputs.aisles?.value || '').trim();
+                if (!raw) return [];
+                return raw.split(',')
+                    .map(x => parseInt(x.trim(), 10))
+                    .filter(n => Number.isInteger(n) && n >= 1 && n < totalCols);
+            }
 
             function styleBtn(btn) {
                 const active = btn.dataset.active === 'true';
+                const accessible = btn.dataset.accessible === 'true';
                 const type = btn.dataset.seatType;
-                btn.className = 'btn btn-sm designer-seat-btn seat-btn ' + (
-                    !active ? 'btn-outline-secondary opacity-50'
-                    : type === 'Vip' ? 'btn-primary'
-                    : type === 'Couple' ? 'btn-danger'
-                    : 'btn-success'
-                );
+                btn.dataset.state = active ? 'available' : 'sold';
+                btn.dataset.type = accessible ? 'accessible' : type === 'Vip' ? 'vip' : type === 'Couple' ? 'couple' : 'standard';
+            }
+
+            function drawPreview() {
+                if (!ctx || !canvas) return;
+                const w = canvas.width;
+                const h = canvas.height;
+                ctx.clearRect(0, 0, w, h);
+
+                const screenW = parseNum(geoInputs.screenWidthM) || 11;
+                const curvature = parseNum(geoInputs.screenCurvature) || 0;
+                const riser = parseNum(geoInputs.riserHeightM) || 0.3;
+                const aisles = new Set(parseAisles());
+
+                // Draw curved/flat screen at top
+                const swPx = Math.min(w - 48, Math.max(120, screenW * 16));
+                const sx0 = (w - swPx) / 2;
+                const sy = 26;
+                ctx.strokeStyle = '#e8eaed';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(sx0, sy + curvature * 45);
+                ctx.quadraticCurveTo(w / 2, sy - curvature * 30, sx0 + swPx, sy + curvature * 45);
+                ctx.stroke();
+
+                ctx.fillStyle = '#9aa0a6';
+                ctx.font = '10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('MÀN HÌNH (' + screenW.toFixed(1) + 'm)', w / 2, sy - 6);
+
+                // Group buttons by row
+                const rowMap = new Map();
+                for (const b of buttons) {
+                    const r = b.dataset.row || 'A';
+                    if (!rowMap.has(r)) rowMap.set(r, []);
+                    rowMap.get(r).push(b);
+                }
+                const rowKeys = Array.from(rowMap.keys()).sort();
+                const rowCount = Math.max(1, rowKeys.length);
+
+                rowKeys.forEach((rk, rIdx) => {
+                    const rowBtns = rowMap.get(rk).sort((a, b) => Number(a.dataset.col) - Number(b.dataset.col));
+                    const depthT = rIdx / Math.max(1, rowCount - 1);
+                    const perspectiveScale = 0.72 + depthT * 0.28;
+                    const y = 66 + rIdx * Math.min(26, (h - 90) / rowCount) - rIdx * riser * 4;
+                    const seatW = 16 * perspectiveScale;
+                    const gap = 4 * perspectiveScale;
+                    const aisleGap = 14 * perspectiveScale;
+                    const totalW = rowBtns.length * (seatW + gap) + aisles.size * aisleGap;
+                    let cx = (w - totalW) / 2;
+
+                    for (const b of rowBtns) {
+                        const col = Number(b.dataset.col);
+                        const active = b.dataset.active === 'true';
+                        const accessible = b.dataset.accessible === 'true';
+                        const type = b.dataset.seatType;
+
+                        if (active) {
+                            ctx.fillStyle = accessible ? '#8ab4f8' : type === 'Vip' ? '#f9ab00' : type === 'Couple' ? '#f28b82' : '#81c995';
+                            ctx.fillRect(cx, y, seatW, 10 * perspectiveScale);
+                        }
+                        cx += seatW + gap;
+                        if (aisles.has(col)) cx += aisleGap;
+                    }
+                });
             }
 
             buttons.forEach(btn => {
                 styleBtn(btn);
                 btn.addEventListener('click', () => {
                     const active = btn.dataset.active === 'true';
+                    const accessible = btn.dataset.accessible === 'true';
                     const type = btn.dataset.seatType;
                     if (!active) {
                         btn.dataset.active = 'true';
                         btn.dataset.seatType = 'Standard';
+                        btn.dataset.accessible = 'false';
+                    } else if (accessible) {
+                        btn.dataset.active = 'false';
+                        btn.dataset.accessible = 'false';
                     } else if (type === 'Standard') {
                         btn.dataset.seatType = 'Vip';
                     } else if (type === 'Vip') {
                         btn.dataset.seatType = 'Couple';
                     } else {
-                        btn.dataset.active = 'false';
+                        btn.dataset.seatType = 'Standard';
+                        btn.dataset.accessible = 'true';
                     }
                     styleBtn(btn);
+                    drawPreview();
                 });
             });
 
+            Object.values(geoInputs).forEach(el => {
+                if (el) el.addEventListener('input', drawPreview);
+            });
+
+            drawPreview();
+
             document.getElementById('btnSaveLayout').addEventListener('click', async () => {
+                const rawAisles = (geoInputs.aisles?.value || '').trim();
+                const parsedAisles = rawAisles
+                    ? rawAisles.split(',').map(x => parseInt(x.trim(), 10))
+                    : [];
+                if (parsedAisles.some(n => !Number.isInteger(n) || n < 1 || n >= totalCols)) {
+                    alertBox.className = 'alert alert-danger py-2 small';
+                    alertBox.textContent = `Chỉ số cột lối đi phải là số nguyên từ 1 đến ${totalCols - 1}.`;
+                    return;
+                }
+
                 const payload = {
                     seats: buttons.map(b => ({
                         seatId: b.dataset.seatId,
                         seatType: b.dataset.seatType === 'Vip' ? 1 : b.dataset.seatType === 'Couple' ? 2 : 0,
-                        isActive: b.dataset.active === 'true'
-                    }))
+                        isActive: b.dataset.active === 'true',
+                        isAccessible: b.dataset.accessible === 'true'
+                    })),
+                    geometry: {
+                        experience: geoInputs.experience?.value || 'Standard',
+                        screenWidthM: parseNum(geoInputs.screenWidthM),
+                        screenHeightM: parseNum(geoInputs.screenHeightM),
+                        screenCurvature: parseNum(geoInputs.screenCurvature),
+                        screenDistanceM: parseNum(geoInputs.screenDistanceM),
+                        rowPitchM: parseNum(geoInputs.rowPitchM),
+                        seatPitchM: parseNum(geoInputs.seatPitchM),
+                        riserHeightM: parseNum(geoInputs.riserHeightM),
+                        aisleAfterColumns: parsedAisles
+                    }
                 };
                 const res = await fetch(`/api/v1/admin/auditoriums/${auditoriumId}/seats`, {
                     method: 'PUT',
@@ -100,9 +297,14 @@
                     body: JSON.stringify(payload)
                 });
                 alertBox.className = `alert ${res.ok ? 'alert-success' : 'alert-danger'} py-2 small`;
-                alertBox.textContent = res.ok
-                    ? 'Đã lưu sơ đồ ghế! Các suất chiếu mới tạo sẽ áp dụng sơ đồ này.'
-                    : 'Không thể lưu sơ đồ ghế. Vui lòng thử lại.';
+                if (res.ok) {
+                    const updated = await res.json();
+                    const badge = document.getElementById('layoutVersionBadge');
+                    if (badge && updated.layoutVersion) badge.textContent = 'v' + updated.layoutVersion;
+                    alertBox.textContent = 'Đã lưu sơ đồ ghế & thông số hình học 3D thành công!';
+                } else {
+                    alertBox.textContent = 'Không thể lưu phòng chiếu. Kiểm tra lại các thông số hình học.';
+                }
             });
         })();
     </script>
