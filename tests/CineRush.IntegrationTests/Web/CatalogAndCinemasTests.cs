@@ -38,11 +38,11 @@ public sealed class MediaEmbedHelperTests
     }
 }
 
-public sealed class Phase2CatalogAndCinemasTests : IClassFixture<CineRushWebFactory>
+public sealed class CatalogAndCinemasTests : IClassFixture<CineRushWebFactory>
 {
     private readonly CineRushWebFactory _factory;
 
-    public Phase2CatalogAndCinemasTests(CineRushWebFactory factory)
+    public CatalogAndCinemasTests(CineRushWebFactory factory)
     {
         _factory = factory;
     }

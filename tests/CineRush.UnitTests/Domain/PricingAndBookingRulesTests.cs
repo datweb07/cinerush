@@ -5,7 +5,7 @@ using CineRush.Domain.Services;
 
 namespace CineRush.UnitTests.Domain;
 
-public sealed class Phase5PricingAndBookingRulesTests
+public sealed class PricingAndBookingRulesTests
 {
     [Fact]
     public void PricingEngine_DefaultFallback_ReproducesVip125AndCouple210()

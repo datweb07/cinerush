@@ -14,22 +14,22 @@ namespace CineRush.Web.Controllers.Api.V1;
 [ApiVersion("1.0")]
 [Route("api/v{version:apiVersion}")]
 [Produces("application/json")]
-public sealed class Phase7OperationsApiController : ControllerBase
+public sealed class OperationsAndShiftsApiController : ControllerBase
 {
-    private readonly IAdminPhase7Service _phase7;
+    private readonly IShowtimeAndShiftOperationsService _ops;
     private readonly IBookingService _bookingService;
     private readonly IAuditLogService _audit;
     private readonly ICurrentUserService _currentUser;
     private readonly IOutputCacheStore _outputCache;
 
-    public Phase7OperationsApiController(
-        IAdminPhase7Service phase7,
+    public OperationsAndShiftsApiController(
+        IShowtimeAndShiftOperationsService ops,
         IBookingService bookingService,
         IAuditLogService audit,
         ICurrentUserService currentUser,
         IOutputCacheStore outputCache)
     {
-        _phase7 = phase7;
+        _ops = ops;
         _bookingService = bookingService;
         _audit = audit;
         _currentUser = currentUser;
@@ -40,7 +40,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
     [Authorize(Policy = AuthPolicies.RequireAdmin)]
     public async Task<ActionResult<object>> ToggleSalesLock(Guid showtimeId, CancellationToken ct = default)
     {
-        var locked = await _phase7.ToggleShowtimeSalesLockAsync(showtimeId, ct);
+        var locked = await _ops.ToggleShowtimeSalesLockAsync(showtimeId, ct);
         await _outputCache.EvictByTagAsync("movies", ct);
         await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "admin", "Showtime.ToggleSalesLock", "Showtime", showtimeId.ToString(),
             locked ? "Khóa bán vé suất chiếu" : "Mở bán vé suất chiếu", cancellationToken: ct);
@@ -51,7 +51,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
     [Authorize(Policy = AuthPolicies.RequireAdmin)]
     public async Task<IActionResult> CloseShowtime(Guid showtimeId, CancellationToken ct = default)
     {
-        await _phase7.CloseShowtimeAsync(showtimeId, ct);
+        await _ops.CloseShowtimeAsync(showtimeId, ct);
         await _outputCache.EvictByTagAsync("movies", ct);
         await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "admin", "Showtime.Close", "Showtime", showtimeId.ToString(),
             "Đóng suất chiếu hoàn tất", cancellationToken: ct);
@@ -64,7 +64,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
         [FromBody] CopyWeekScheduleRequest request,
         CancellationToken ct = default)
     {
-        var res = await _phase7.CopyWeekScheduleAsync(request, ct);
+        var res = await _ops.CopyWeekScheduleAsync(request, ct);
         await _outputCache.EvictByTagAsync("movies", ct);
         await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "admin", "Showtime.CopyWeek", "Cinema", request.CinemaId.ToString(),
             $"Sao chép lịch tuần: tạo {res.CreatedShowtimes} suất, bỏ qua {res.SkippedConflicts} xung đột", cancellationToken: ct);
@@ -74,7 +74,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
     [HttpGet("admin/ops/showtimes/{showtimeId:guid}/seat-blocks")]
     [Authorize(Policy = AuthPolicies.RequireStaffOrAdmin)]
     public async Task<ActionResult<IReadOnlyCollection<SeatBlockDto>>> GetSeatBlocks(Guid showtimeId, CancellationToken ct = default)
-        => Ok(await _phase7.GetActiveSeatBlocksAsync(showtimeId, ct));
+        => Ok(await _ops.GetActiveSeatBlocksAsync(showtimeId, ct));
 
     [HttpPost("admin/ops/showtimes/{showtimeId:guid}/seat-blocks")]
     [Authorize(Policy = AuthPolicies.RequireAdmin)]
@@ -83,7 +83,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
         [FromBody] BlockSeatRequest request,
         CancellationToken ct = default)
     {
-        var block = await _phase7.BlockSeatAsync(showtimeId, request, _currentUser.UserId, ct);
+        var block = await _ops.BlockSeatAsync(showtimeId, request, _currentUser.UserId, ct);
         await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "admin", "Seat.Block", "SeatBlock", block.Id.ToString(),
             $"Chặn ghế {block.SeatCode} ({block.Reason})", cancellationToken: ct);
         return Ok(block);
@@ -93,7 +93,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
     [Authorize(Policy = AuthPolicies.RequireAdmin)]
     public async Task<IActionResult> UnblockSeat(Guid blockId, CancellationToken ct = default)
     {
-        await _phase7.UnblockSeatAsync(blockId, ct);
+        await _ops.UnblockSeatAsync(blockId, ct);
         await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "admin", "Seat.Unblock", "SeatBlock", blockId.ToString(),
             "Mở lại ghế bị chặn", cancellationToken: ct);
         return NoContent();
@@ -106,7 +106,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
         [FromQuery] DateOnly? toDate = null,
         [FromQuery] Guid? cinemaId = null,
         CancellationToken ct = default)
-        => Ok(await _phase7.GetExtendedReportAsync(fromDate, toDate, cinemaId, ct));
+        => Ok(await _ops.GetExtendedReportAsync(fromDate, toDate, cinemaId, ct));
 
     [HttpGet("admin/ops/reports/excel")]
     [Authorize(Policy = AuthPolicies.RequireAdmin)]
@@ -116,7 +116,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
         [FromQuery] Guid? cinemaId = null,
         CancellationToken ct = default)
     {
-        var bytes = await _phase7.ExportExtendedReportCsvAsync(fromDate, toDate, cinemaId, ct);
+        var bytes = await _ops.ExportExtendedReportCsvAsync(fromDate, toDate, cinemaId, ct);
         return File(bytes, "application/vnd.ms-excel; charset=utf-8", $"cinerush-report-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
@@ -126,7 +126,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
         [FromBody] AssignCinemaStaffRequest request,
         CancellationToken ct = default)
     {
-        var res = await _phase7.AssignStaffToCinemaAsync(request, ct);
+        var res = await _ops.AssignStaffToCinemaAsync(request, ct);
         await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "admin", "CinemaStaff.Assign", "CinemaStaffAssignment", res.Id.ToString(),
             $"Phân quyền {res.RoleScope} tại {res.CinemaName}", cancellationToken: ct);
         return Ok(res);
@@ -135,7 +135,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
     [HttpGet("admin/ops/cinema-assignments/{userId:guid}")]
     [Authorize(Policy = AuthPolicies.RequireAdmin)]
     public async Task<ActionResult<IReadOnlyCollection<CinemaStaffAssignmentDto>>> GetAssignments(Guid userId, CancellationToken ct = default)
-        => Ok(await _phase7.GetStaffAssignmentsAsync(userId, ct));
+        => Ok(await _ops.GetStaffAssignmentsAsync(userId, ct));
 
     [HttpPost("admin/ops/bookings/{bookingId:guid}/override-refund")]
     [Authorize(Policy = AuthPolicies.RequireAdmin)]
@@ -158,7 +158,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
     public async Task<ActionResult<CashShiftDto>> OpenShift([FromBody] OpenCashShiftRequest request, CancellationToken ct = default)
     {
         if (!_currentUser.UserId.HasValue) return Unauthorized();
-        return Ok(await _phase7.OpenShiftAsync(_currentUser.UserId.Value, request, ct));
+        return Ok(await _ops.OpenShiftAsync(_currentUser.UserId.Value, request, ct));
     }
 
     [HttpPost("staff/shifts/{shiftId:guid}/close")]
@@ -166,7 +166,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
     public async Task<ActionResult<CashShiftDto>> CloseShift(Guid shiftId, [FromBody] CloseCashShiftRequest request, CancellationToken ct = default)
     {
         if (!_currentUser.UserId.HasValue) return Unauthorized();
-        var closed = await _phase7.CloseShiftAsync(shiftId, _currentUser.UserId.Value, request, ct);
+        var closed = await _ops.CloseShiftAsync(shiftId, _currentUser.UserId.Value, request, ct);
         await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "staff", "PosShift.Close", "CashShift", shiftId.ToString(),
             $"Đóng ca POS: Thực đếm {closed.ActualCash:N0} đ / Kỳ vọng {closed.ExpectedCash:N0} đ (Chênh lệch {closed.Variance:+#,##0;-#,##0;0} đ)", cancellationToken: ct);
         return Ok(closed);
@@ -177,7 +177,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
     public async Task<ActionResult<CashShiftDto?>> GetCurrentShift(CancellationToken ct = default)
     {
         if (!_currentUser.UserId.HasValue) return Unauthorized();
-        return Ok(await _phase7.GetOpenShiftAsync(_currentUser.UserId.Value, ct));
+        return Ok(await _ops.GetOpenShiftAsync(_currentUser.UserId.Value, ct));
     }
 
     [HttpPost("staff/tickets/reissue")]
@@ -185,7 +185,7 @@ public sealed class Phase7OperationsApiController : ControllerBase
     public async Task<ActionResult<ReissuedTicketDto>> ReissueLostTicket([FromBody] ReissueTicketRequest request, CancellationToken ct = default)
     {
         if (!_currentUser.UserId.HasValue) return Unauthorized();
-        var reissued = await _phase7.ReissueLostTicketAsync(request, _currentUser.UserId.Value, ct);
+        var reissued = await _ops.ReissueLostTicketAsync(request, _currentUser.UserId.Value, ct);
         await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "staff", "Ticket.Reissue", "Ticket", reissued.TicketId.ToString(),
             $"Phát lại vé mất {reissued.OldTicketCode} -> {reissued.NewTicketCode} (Ghế {reissued.SeatCode})", cancellationToken: ct);
         return Ok(reissued);

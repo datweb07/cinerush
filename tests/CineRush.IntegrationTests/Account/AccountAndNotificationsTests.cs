@@ -15,11 +15,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CineRush.IntegrationTests.Account;
 
-public sealed class Phase4AccountAndNotificationsTests : IClassFixture<CineRushWebFactory>
+public sealed class AccountAndNotificationsTests : IClassFixture<CineRushWebFactory>
 {
     private readonly CineRushWebFactory _factory;
 
-    public Phase4AccountAndNotificationsTests(CineRushWebFactory factory)
+    public AccountAndNotificationsTests(CineRushWebFactory factory)
     {
         _factory = factory;
     }

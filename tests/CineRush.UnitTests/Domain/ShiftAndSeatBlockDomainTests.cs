@@ -4,7 +4,7 @@ using CineRush.Domain.Enums;
 
 namespace CineRush.UnitTests.Domain;
 
-public sealed class Phase7AdminStaffOpsTests
+public sealed class ShiftAndSeatBlockDomainTests
 {
     [Fact]
     public void CashShift_OpenRecordAndClose_ComputesVarianceAndPreventsReclose()

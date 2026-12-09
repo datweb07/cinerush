@@ -12,11 +12,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CineRush.IntegrationTests.Bookings;
 
-public sealed class Phase5PricingAndCancellationTests : IClassFixture<CineRushWebFactory>
+public sealed class PricingAndCancellationTests : IClassFixture<CineRushWebFactory>
 {
     private readonly CineRushWebFactory _factory;
 
-    public Phase5PricingAndCancellationTests(CineRushWebFactory factory)
+    public PricingAndCancellationTests(CineRushWebFactory factory)
     {
         _factory = factory;
     }

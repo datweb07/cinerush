@@ -13,11 +13,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CineRush.IntegrationTests.Loyalty;
 
-public sealed class Phase5LoyaltyWatchlistAndReviewsTests : IClassFixture<CineRushWebFactory>
+public sealed class LoyaltyWatchlistAndReviewsTests : IClassFixture<CineRushWebFactory>
 {
     private readonly CineRushWebFactory _factory;
 
-    public Phase5LoyaltyWatchlistAndReviewsTests(CineRushWebFactory factory)
+    public LoyaltyWatchlistAndReviewsTests(CineRushWebFactory factory)
     {
         _factory = factory;
     }
