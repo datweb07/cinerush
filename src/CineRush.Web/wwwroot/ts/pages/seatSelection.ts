@@ -207,7 +207,30 @@ function initBookingWizard(): void {
     flyToSeatByCode(seatCode: string, instant?: boolean): boolean;
     stepSeat(direction: "left" | "right" | "up" | "down"): boolean;
     getPreviewSeat(): LazyPovSeat | null;
+    getStats(): { triangles: number; drawCalls: number };
     dispose(): void;
+  }
+
+  function sendSeat3dTelemetry(
+    eventType: "open" | "pov_preview" | "fallback",
+    reason?: string
+  ): void {
+    try {
+      const payload = JSON.stringify({ eventType, reason: reason ?? null });
+      if (typeof navigator.sendBeacon === "function") {
+        const blob = new Blob([payload], { type: "application/json" });
+        navigator.sendBeacon("/api/v1/system/telemetry/seat3d", blob);
+        return;
+      }
+      void fetch("/api/v1/system/telemetry/seat3d", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        keepalive: true,
+      });
+    } catch {
+      // Non-fatal telemetry
+    }
   }
 
   let activeMode: "2d" | "3d" = "2d";
@@ -300,6 +323,7 @@ function initBookingWizard(): void {
       mode = "2d";
     }
     if (mode === "3d" && !hasWebGL2Support()) {
+      sendSeat3dTelemetry("fallback", "no_webgl2");
       showToast("Chế độ 2D", "Trình duyệt không hỗ trợ WebGL2 nên hệ thống giữ sơ đồ 2D.", "info");
       mode = "2d";
     }
@@ -367,6 +391,9 @@ function initBookingWizard(): void {
               activePreviewSeatId = seat?.showtimeSeatId ?? null;
               activePreviewMetrics = metrics;
               seat3dTooltip?.classList.add("d-none");
+              if (seat) {
+                sendSeat3dTelemetry("pov_preview");
+              }
               renderPovCard();
             },
             onSeatDoubleClick: (seat) => {
@@ -396,6 +423,7 @@ function initBookingWizard(): void {
               seat3dTooltip.classList.remove("d-none");
             },
             onContextLost: () => {
+              sendSeat3dTelemetry("fallback", "context_lost");
               showToast(
                 "Đã chuyển về sơ đồ 2D",
                 "Kết nối đồ hoạ 3D bị gián đoạn, bạn có thể tiếp tục chọn ghế trên sơ đồ 2D.",
@@ -404,9 +432,16 @@ function initBookingWizard(): void {
               void setViewMode("2d", false);
             },
           });
+          (
+            window as unknown as {
+              __cinerushSeat3d?: LazySeat3dController | null;
+            }
+          ).__cinerushSeat3d = seat3dController;
+          sendSeat3dTelemetry("open");
           seat3dLoading?.classList.add("d-none");
         } catch {
           seat3dLoading?.classList.add("d-none");
+          sendSeat3dTelemetry("fallback", "load_error");
           showToast(
             "Không thể mở góc nhìn 3D",
             "Hệ thống đã chuyển về sơ đồ ghế 2D để bạn tiếp tục đặt vé.",

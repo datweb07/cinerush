@@ -14,6 +14,9 @@ public sealed class CineRushBusinessMetrics
     private readonly Counter<long> _posSales;
     private readonly Counter<long> _loyaltyRedemptions;
     private readonly Counter<long> _ticketCheckIns;
+    private readonly Counter<long> _seat3dOpens;
+    private readonly Counter<long> _seat3dPovPreviews;
+    private readonly Counter<long> _seat3dFallbacks;
 
     public CineRushBusinessMetrics()
     {
@@ -23,6 +26,9 @@ public sealed class CineRushBusinessMetrics
         _posSales = meter.CreateCounter<long>("cinerush_pos_sales_total", description: "Total counter POS ticket sales");
         _loyaltyRedemptions = meter.CreateCounter<long>("cinerush_loyalty_redemptions_total", description: "Total loyalty point redemptions");
         _ticketCheckIns = meter.CreateCounter<long>("cinerush_checkins_total", description: "Total QR check-in attempts");
+        _seat3dOpens = meter.CreateCounter<long>("cinerush_seat3d_opens_total", description: "Total times 3D auditorium view was opened");
+        _seat3dPovPreviews = meter.CreateCounter<long>("cinerush_seat3d_pov_previews_total", description: "Total 3D seat POV preview actions");
+        _seat3dFallbacks = meter.CreateCounter<long>("cinerush_seat3d_fallbacks_total", description: "Total 3D to 2D fallback occurrences");
     }
 
     public void RecordBookingConfirmed(decimal totalAmountVnd, string channel = "online")
@@ -35,4 +41,9 @@ public sealed class CineRushBusinessMetrics
     public void RecordLoyaltyRedemption() => _loyaltyRedemptions.Add(1);
     public void RecordTicketCheckIn(bool success) =>
         _ticketCheckIns.Add(1, new KeyValuePair<string, object?>("result", success ? "valid" : "rejected"));
+
+    public void RecordSeat3dOpen() => _seat3dOpens.Add(1);
+    public void RecordSeat3dPovPreview() => _seat3dPovPreviews.Add(1);
+    public void RecordSeat3dFallback(string reason) =>
+        _seat3dFallbacks.Add(1, new KeyValuePair<string, object?>("reason", string.IsNullOrWhiteSpace(reason) ? "unknown" : reason));
 }
