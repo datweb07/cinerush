@@ -42,10 +42,18 @@ public sealed class LoyaltyService : ILoyaltyService
             .OrderBy(t => t.MinPoints)
             .ToListAsync(cancellationToken);
 
+        var twelveMonthsAgo = _clock.UtcNow.AddDays(-365);
+        var annualSpendVnd = await _db.Bookings
+            .AsNoTracking()
+            .Where(b => b.UserId == userId && b.Status == BookingStatus.Confirmed && b.CreatedAt >= twelveMonthsAgo)
+            .SumAsync(b => (decimal?)b.TotalAmount, cancellationToken) ?? 0m;
+
         var tierDtos = tiers.Select(MapTier).ToArray();
         var currentTier = tiers
-            .Where(t => user.LifetimeLoyaltyPoints >= t.MinPoints)
-            .OrderByDescending(t => t.MinPoints)
+            .Where(t => user.LifetimeLoyaltyPoints >= t.MinPoints ||
+                        (t.MinAnnualSpendVnd > 0 && annualSpendVnd >= t.MinAnnualSpendVnd))
+            .OrderByDescending(t => t.SortOrder)
+            .ThenByDescending(t => t.MinPoints)
             .FirstOrDefault()
             ?? tiers.FirstOrDefault()
             ?? new MembershipTier("MEMBER", "Thành viên", 0, 1.0m, 0m, "#6c757d", 1);

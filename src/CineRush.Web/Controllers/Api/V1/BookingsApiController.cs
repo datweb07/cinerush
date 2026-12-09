@@ -106,6 +106,20 @@ public sealed class BookingsApiController : ControllerBase
         return Ok(preview);
     }
 
+    /// <summary>
+    /// Evaluates active vouchers against showtime/movie/cinema/category rules and suggests the best eligible voucher.
+    /// </summary>
+    [HttpPost("suggest-vouchers")]
+    [EnableRateLimiting(RateLimitPolicies.ApiGlobal)]
+    [ProducesResponseType(typeof(SuggestVouchersResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SuggestVouchersResponse>> SuggestVouchers(
+        [FromBody] SuggestVouchersRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!_currentUser.UserId.HasValue) return Unauthorized();
+        return Ok(await _bookingService.SuggestBestVouchersAsync(request, _currentUser.UserId.Value, cancellationToken));
+    }
+
     [HttpPost("{bookingId:guid}/resend-email")]
     [EnableRateLimiting(RateLimitPolicies.BookingWrite)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

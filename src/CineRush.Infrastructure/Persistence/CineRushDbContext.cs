@@ -40,6 +40,12 @@ public class CineRushDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<TicketCategory> TicketCategories => Set<TicketCategory>();
     public DbSet<SeatSurchargeRule> SeatSurchargeRules => Set<SeatSurchargeRule>();
     public DbSet<CancellationPolicyTier> CancellationPolicyTiers => Set<CancellationPolicyTier>();
+    public DbSet<WalletAccount> WalletAccounts => Set<WalletAccount>();
+    public DbSet<WalletLedgerEntry> WalletLedgerEntries => Set<WalletLedgerEntry>();
+    public DbSet<GiftCard> GiftCards => Set<GiftCard>();
+    public DbSet<InvoiceRequest> InvoiceRequests => Set<InvoiceRequest>();
+    public DbSet<CinemaFoodInventory> CinemaFoodInventories => Set<CinemaFoodInventory>();
+    public DbSet<BirthdayReward> BirthdayRewards => Set<BirthdayReward>();
     public DbSet<Banner> Banners => Set<Banner>();
     public DbSet<CmsPage> CmsPages => Set<CmsPage>();
     public DbSet<FaqItem> Faqs => Set<FaqItem>();

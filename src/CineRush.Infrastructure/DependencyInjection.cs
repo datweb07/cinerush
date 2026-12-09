@@ -315,6 +315,11 @@ public static class DependencyInjection
         services.AddScoped<ICinemaCatalogService, CinemaCatalogService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ILoyaltyService, LoyaltyService>();
+        services.AddScoped<CineRush.Application.Wallet.IWalletService, CineRush.Infrastructure.Wallet.WalletService>();
+        services.AddScoped<CineRush.Application.Wallet.IGiftCardService, CineRush.Infrastructure.Wallet.GiftCardService>();
+        services.AddScoped<CineRush.Application.Wallet.IInvoiceService, CineRush.Infrastructure.Invoices.InvoiceService>();
+        services.AddScoped<CineRush.Application.Wallet.IBirthdayRewardService, BirthdayRewardService>();
+        services.AddHostedService<BirthdayRewardBackgroundService>();
         services.AddScoped<IWatchlistService, WatchlistService>();
         services.AddSingleton<IPaymentSignatureService, HmacPaymentSignatureService>();
         services.TryAddScoped<IRealtimeSeatNotifier, NullRealtimeSeatNotifier>();

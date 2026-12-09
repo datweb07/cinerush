@@ -64,7 +64,35 @@ public sealed record BookingFoodItemDto(
     string Name,
     decimal UnitPrice,
     int Quantity,
-    decimal LineTotal);
+    decimal LineTotal,
+    string? PickupCode = null);
+
+public sealed record PaymentStatusDto(
+    Guid BookingId,
+    string BookingCode,
+    string BookingStatus,
+    string PaymentStatus,
+    string PaymentMethod,
+    bool CanRetry,
+    int HoldRemainingSeconds);
+
+public sealed record SuggestVouchersRequest(
+    Guid ShowtimeId,
+    decimal SubtotalAmount,
+    string? TicketCategoryCode = null);
+
+public sealed record VoucherSuggestionItemDto(
+    string Code,
+    string DiscountType,
+    decimal DiscountValue,
+    bool IsEligible,
+    decimal DiscountAmount,
+    string? IneligibleReason);
+
+public sealed record SuggestVouchersResponse(
+    string? BestVoucherCode,
+    decimal BestDiscountAmount,
+    IReadOnlyCollection<VoucherSuggestionItemDto> Suggestions);
 
 public sealed record CreateBookingRequest(
     Guid ShowtimeId,

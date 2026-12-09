@@ -14,10 +14,19 @@ public class OrderFoodItem : BaseEntity
     public decimal UnitPrice { get; private set; }
     public int Quantity { get; private set; }
     public decimal LineTotal { get; private set; }
+    public string? PickupCode { get; private set; }
+    public string? PickupNote { get; private set; }
 
     private OrderFoodItem() { }
 
-    public OrderFoodItem(Guid bookingId, Guid foodItemId, string itemNameSnapshot, decimal unitPrice, int quantity)
+    public OrderFoodItem(
+        Guid bookingId,
+        Guid foodItemId,
+        string itemNameSnapshot,
+        decimal unitPrice,
+        int quantity,
+        string? pickupCode = null,
+        string? pickupNote = null)
     {
         if (quantity <= 0 || quantity > 20)
             throw new DomainException("FOOD_QUANTITY_INVALID", "Food item quantity must be between 1 and 20.");
@@ -30,5 +39,7 @@ public class OrderFoodItem : BaseEntity
         UnitPrice = unitPrice;
         Quantity = quantity;
         LineTotal = unitPrice * quantity;
+        PickupCode = string.IsNullOrWhiteSpace(pickupCode) ? null : pickupCode.Trim().ToUpperInvariant();
+        PickupNote = string.IsNullOrWhiteSpace(pickupNote) ? null : pickupNote.Trim();
     }
 }

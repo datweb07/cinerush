@@ -2,6 +2,7 @@ using Asp.Versioning;
 using CineRush.Application.Bookings.DTOs;
 using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Common.Interfaces;
+using CineRush.Application.Wallet;
 using CineRush.Domain.Constants;
 using CineRush.Web.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -17,6 +18,7 @@ namespace CineRush.Web.Controllers.Api.V1;
 public sealed class PaymentsApiController : ControllerBase
 {
     private readonly IBookingService _bookingService;
+    private readonly IWalletService _walletService;
     private readonly ICurrentUserService _currentUser;
     private readonly IHostEnvironment _environment;
     private readonly IConfiguration _configuration;
@@ -26,6 +28,7 @@ public sealed class PaymentsApiController : ControllerBase
 
     public PaymentsApiController(
         IBookingService bookingService,
+        IWalletService walletService,
         ICurrentUserService currentUser,
         IHostEnvironment environment,
         IConfiguration configuration,
@@ -34,6 +37,7 @@ public sealed class PaymentsApiController : ControllerBase
         IDateTimeProvider clock)
     {
         _bookingService = bookingService;
+        _walletService = walletService;
         _currentUser = currentUser;
         _environment = environment;
         _configuration = configuration;
@@ -65,6 +69,36 @@ public sealed class PaymentsApiController : ControllerBase
             request.BookingId, _currentUser.UserId.Value, isStaffOrAdmin: false, cancellationToken);
 
         var method = string.IsNullOrWhiteSpace(request.PaymentMethod) ? "VietQR" : request.PaymentMethod.Trim();
+
+        // Phase 6 (6.4 P1): Pay directly from CineRush Wallet (atomic row-locked debit + immutable ledger)
+        if (string.Equals(method, "CineRushWallet", StringComparison.OrdinalIgnoreCase))
+        {
+            if (booking.TotalAmount > 0)
+            {
+                await _walletService.DebitAsync(
+                    _currentUser.UserId.Value,
+                    booking.TotalAmount,
+                    "BookingPayment",
+                    $"Thanh toán đơn vé {booking.BookingCode}",
+                    $"wallet-pay-booking:{booking.Id:N}",
+                    booking.Id,
+                    cancellationToken);
+            }
+
+            var walletConfirmed = await _bookingService.CompleteMockPaymentAsync(
+                new CompleteMockPaymentRequest(request.BookingId, Succeed: true, PaymentMethod: "CineRushWallet"),
+                _currentUser.UserId.Value,
+                processSynchronously: false,
+                cancellationToken);
+
+            return Ok(new CheckoutPaymentResponse(
+                walletConfirmed.Id,
+                walletConfirmed.BookingCode,
+                "CineRushWallet",
+                RequiresRedirect: false,
+                RedirectUrl: null,
+                Booking: walletConfirmed));
+        }
 
         // Pick configured external gateway (e.g. VNPay Sandbox) if requested and configured; otherwise fallback to default
         var gateway = _paymentGateways.FirstOrDefault(g =>
@@ -108,6 +142,21 @@ public sealed class PaymentsApiController : ControllerBase
             RequiresRedirect: false,
             RedirectUrl: null,
             Booking: confirmed));
+    }
+
+    /// <summary>
+    /// Returns live payment status (Processing / Succeeded / Failed / Expired) and whether retry is available while seats are held.
+    /// </summary>
+    [HttpGet("status/{bookingId:guid}")]
+    [Authorize(Policy = AuthPolicies.RequireAuthenticated)]
+    [EnableRateLimiting(RateLimitPolicies.ApiGlobal)]
+    [ProducesResponseType(typeof(PaymentStatusDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PaymentStatusDto>> GetPaymentStatus(
+        Guid bookingId,
+        CancellationToken cancellationToken)
+    {
+        if (!_currentUser.UserId.HasValue) return Unauthorized();
+        return Ok(await _bookingService.GetPaymentStatusAsync(bookingId, _currentUser.UserId.Value, cancellationToken));
     }
 
     /// <summary>
