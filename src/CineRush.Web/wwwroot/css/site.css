@@ -124,6 +124,65 @@
   padding: 0.75rem 0;
 }
 
+/* 2D / 3D Mode Toggle & 3D Auditorium Stage */
+.cr-mode-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--cr-radius-pill);
+  border: 1px solid var(--cr-border);
+  background-color: var(--cr-surface-subtle);
+}
+
+.cr-mode-btn {
+  border: 0;
+  background: transparent;
+  color: var(--cr-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  padding: 0.35rem 0.85rem;
+  min-height: 36px;
+  border-radius: var(--cr-radius-pill);
+  transition: background-color var(--cr-duration) var(--cr-ease),
+    color var(--cr-duration) var(--cr-ease);
+}
+
+.cr-mode-btn.is-active {
+  background-color: var(--cr-primary);
+  color: var(--cr-primary-text);
+}
+
+.cr-seat3d-wrapper {
+  position: relative;
+  border-radius: var(--cr-radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--cr-border);
+  background-color: #111317;
+}
+
+.cr-seat3d-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(340px, 52vh, 520px);
+}
+
+.cr-seat3d-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #111317;
+  z-index: 2;
+}
+
+.cr-seat3d-skip {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 3;
+  border-radius: var(--cr-radius-pill);
+}
+
 .seat-btn-couple {
   min-width: 58px;
 }

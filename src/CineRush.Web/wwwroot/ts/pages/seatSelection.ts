@@ -52,7 +52,9 @@ function initBookingWizard(): void {
   const showtimeId = root.dataset.showtimeId ?? "";
   const currentUserId = (root.dataset.currentUserId ?? "").toLowerCase();
   const initialHoldExpires = root.dataset.initialHoldExpires ?? "";
+  const seat3dFeatureEnabled = root.dataset.seat3dEnabled === "true";
   const storageKey = `cinerush_wizard_${showtimeId}`;
+  const modeStorageKey = "cinerush_seat_mode";
 
   const seatButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".seat-btn"));
   const seatById = new Map<string, HTMLButtonElement>();
@@ -162,6 +164,146 @@ function initBookingWizard(): void {
   const finalTotalText = document.getElementById("finalTotalText") as HTMLElement;
   const btnPayNow = document.getElementById("btnPayNow") as HTMLButtonElement;
 
+  // Lazy 3D mode hooks
+  const btnMode2d = document.getElementById("btnMode2d") as HTMLButtonElement | null;
+  const btnMode3d = document.getElementById("btnMode3d") as HTMLButtonElement | null;
+  const seat2dWrapper = document.getElementById("seat2dWrapper") as HTMLElement | null;
+  const seat2dZoomGroup = document.getElementById("seat2dZoomGroup") as HTMLElement | null;
+  const seat3dWrapper = document.getElementById("seat3dWrapper") as HTMLElement | null;
+  const seat3dStage = document.getElementById("seat3dStage") as HTMLElement | null;
+  const seat3dLoading = document.getElementById("seat3dLoading") as HTMLElement | null;
+  const btnSkip3dIntro = document.getElementById("btnSkip3dIntro") as HTMLButtonElement | null;
+
+  interface LazySeat3dController {
+    skipIntro(): void;
+    setPaused(paused: boolean): void;
+    dispose(): void;
+  }
+
+  let activeMode: "2d" | "3d" = "2d";
+  let seat3dController: LazySeat3dController | null = null;
+  let seat3dLoadingPromise: Promise<void> | null = null;
+
+  function hasWebGL2Support(): boolean {
+    try {
+      const testCanvas = document.createElement("canvas");
+      return Boolean(testCanvas.getContext("webgl2"));
+    } catch {
+      return false;
+    }
+  }
+
+  function shouldDefaultTo3d(): boolean {
+    if (!seat3dFeatureEnabled || !btnMode3d || !seat3dStage) return false;
+    if (!hasWebGL2Support()) return false;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+    const nav = navigator as Navigator & {
+      connection?: { saveData?: boolean };
+      deviceMemory?: number;
+    };
+    if (nav.connection?.saveData) return false;
+    if (typeof nav.hardwareConcurrency === "number" && nav.hardwareConcurrency < 4) return false;
+    if (typeof nav.deviceMemory === "number" && nav.deviceMemory < 4) return false;
+    const isDesktop = window.matchMedia("(min-width: 992px)").matches;
+    return isDesktop;
+  }
+
+  async function setViewMode(mode: "2d" | "3d", persist = true): Promise<void> {
+    if (mode === "3d" && (!seat3dFeatureEnabled || !seat3dWrapper || !seat3dStage)) {
+      mode = "2d";
+    }
+    if (mode === "3d" && !hasWebGL2Support()) {
+      showToast("Chế độ 2D", "Trình duyệt không hỗ trợ WebGL2 nên hệ thống giữ sơ đồ 2D.", "info");
+      mode = "2d";
+    }
+
+    activeMode = mode;
+    if (persist) {
+      try {
+        window.localStorage.setItem(modeStorageKey, mode);
+      } catch {
+        // Ignore
+      }
+    }
+
+    const is3d = mode === "3d";
+    btnMode2d?.classList.toggle("is-active", !is3d);
+    btnMode2d?.setAttribute("aria-pressed", String(!is3d));
+    btnMode3d?.classList.toggle("is-active", is3d);
+    btnMode3d?.setAttribute("aria-pressed", String(is3d));
+    seat2dWrapper?.classList.toggle("d-none", is3d);
+    seat2dZoomGroup?.classList.toggle("d-none", is3d);
+    seat3dWrapper?.classList.toggle("d-none", !is3d);
+
+    if (!is3d) {
+      seat3dController?.setPaused(true);
+      return;
+    }
+
+    if (seat3dController) {
+      seat3dController.setPaused(currentStep > 1);
+      return;
+    }
+
+    if (!seat3dLoadingPromise && seat3dStage) {
+      seat3dLoading?.classList.remove("d-none");
+      seat3dLoadingPromise = (async () => {
+        try {
+          const chunkPath = "/js/dist/seat3d/seat3dEntry.js";
+          const mod = (await import(/* @vite-ignore */ chunkPath)) as {
+            mountSeat3d: (opts: {
+              container: HTMLElement;
+              showtimeId: string;
+              seatStore: SeatStore;
+              onIntroStateChange?: (playing: boolean) => void;
+              onSeatClick?: (seat: { showtimeSeatId: string }) => void;
+              onContextLost?: () => void;
+            }) => Promise<LazySeat3dController>;
+          };
+
+          seat3dController = await mod.mountSeat3d({
+            container: seat3dStage,
+            showtimeId,
+            seatStore,
+            onIntroStateChange: (playing) => {
+              btnSkip3dIntro?.classList.toggle("d-none", !playing);
+            },
+            onSeatClick: (seat) => {
+              hideAlert();
+              const res = seatStore.toggleSelect(seat.showtimeSeatId, 8);
+              if (!res.ok && res.reason === "max_limit") {
+                showAlert("warning", "Bạn chỉ có thể chọn tối đa 8 ghế trong một lần đặt vé.");
+              }
+            },
+            onContextLost: () => {
+              showToast(
+                "Đã chuyển về sơ đồ 2D",
+                "Kết nối đồ hoạ 3D bị gián đoạn, bạn có thể tiếp tục chọn ghế trên sơ đồ 2D.",
+                "warning"
+              );
+              void setViewMode("2d", false);
+            },
+          });
+          seat3dLoading?.classList.add("d-none");
+        } catch {
+          seat3dLoading?.classList.add("d-none");
+          showToast(
+            "Không thể mở góc nhìn 3D",
+            "Hệ thống đã chuyển về sơ đồ ghế 2D để bạn tiếp tục đặt vé.",
+            "warning"
+          );
+          await setViewMode("2d", false);
+        } finally {
+          seat3dLoadingPromise = null;
+        }
+      })();
+    }
+  }
+
+  btnMode2d?.addEventListener("click", () => void setViewMode("2d", true));
+  btnMode3d?.addEventListener("click", () => void setViewMode("3d", true));
+  btnSkip3dIntro?.addEventListener("click", () => seat3dController?.skipIntro());
+
   function saveWizardState(): void {
     try {
       const state: PersistedWizardState = {
@@ -234,6 +376,9 @@ function initBookingWizard(): void {
     btnHold.classList.toggle("d-none", currentStep > 1);
     if (mobileSheet) {
       mobileSheet.classList.toggle("d-none", currentStep > 1);
+    }
+    if (seat3dController) {
+      seat3dController.setPaused(currentStep > 1 || activeMode !== "3d");
     }
     updateSummary();
     saveWizardState();
@@ -772,8 +917,21 @@ function initBookingWizard(): void {
     .catch(() => setConnectionState("disconnected"));
 
   window.addEventListener("beforeunload", () => {
+    seat3dController?.dispose();
     void hubClient.stop();
   });
+
+  if (seat3dFeatureEnabled && btnMode3d) {
+    let savedMode: string | null = null;
+    try {
+      savedMode = window.localStorage.getItem(modeStorageKey);
+    } catch {
+      savedMode = null;
+    }
+    if (savedMode === "3d" || (savedMode === null && shouldDefaultTo3d())) {
+      void setViewMode("3d", false);
+    }
+  }
 
   updateSummary();
 }

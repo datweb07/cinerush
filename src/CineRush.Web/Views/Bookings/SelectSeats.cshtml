@@ -9,6 +9,7 @@
     var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
     var foodItems = ViewBag.FoodItems as IReadOnlyCollection<FoodItemDto> ?? Array.Empty<FoodItemDto>();
     var vnPayEnabled = ViewBag.VnPayEnabled as bool? ?? false;
+    var seat3dEnabled = ViewBag.Seat3dEnabled as bool? ?? true;
 
     var earliestMyHoldExpiry = Model.Seats
         .Where(s => s.IsHeldByCurrentUser && s.HoldExpiresAt.HasValue)
@@ -53,6 +54,7 @@
      data-showtime-id="@Model.ShowtimeId"
      data-current-user-id="@currentUserId"
      data-initial-hold-expires="@initialHoldExpiresIso"
+     data-seat3d-enabled="@seat3dEnabled.ToString().ToLowerInvariant()"
      class="row g-4 pb-5 pb-lg-0">
     <div class="col-lg-8">
         <div id="connectionBanner" class="alert d-none py-2 small mb-3" role="status" aria-live="polite"></div>
@@ -69,7 +71,14 @@
                 </div>
 
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Thu phóng sơ đồ ghế">
+                    @if (seat3dEnabled)
+                    {
+                        <div id="seatModeToggle" class="cr-mode-toggle" role="group" aria-label="Chế độ hiển thị sơ đồ ghế">
+                            <button id="btnMode2d" type="button" class="cr-mode-btn is-active" aria-pressed="true">Sơ đồ 2D</button>
+                            <button id="btnMode3d" type="button" class="cr-mode-btn" aria-pressed="false">Góc nhìn 3D</button>
+                        </div>
+                    }
+                    <div id="seat2dZoomGroup" class="btn-group btn-group-sm" role="group" aria-label="Thu phóng sơ đồ ghế">
                         <button id="btnZoomOut" type="button" class="btn btn-cr-secondary cr-touch px-2" title="Thu nhỏ" aria-label="Thu nhỏ sơ đồ ghế">&minus;</button>
                         <button id="btnZoomReset" type="button" class="btn btn-cr-secondary cr-touch px-2" title="Mặc định">100%</button>
                         <button id="btnZoomIn" type="button" class="btn btn-cr-secondary cr-touch px-2" title="Phóng to" aria-label="Phóng to sơ đồ ghế">+</button>
@@ -79,6 +88,27 @@
                     </button>
                 </div>
             </div>
+
+            <!-- 3D Auditorium Stage (Lazy-loaded ONLY when 3D mode is active) -->
+            @if (seat3dEnabled)
+            {
+                <div id="seat3dWrapper" class="cr-seat3d-wrapper d-none mb-4">
+                    <div id="seat3dStage" class="cr-seat3d-stage">
+                        <div id="seat3dLoading" class="cr-seat3d-loading small text-light">
+                            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                            Đang dựng phòng chiếu 3D...
+                        </div>
+                    </div>
+                    <button id="btnSkip3dIntro" type="button" class="btn btn-light btn-sm cr-seat3d-skip d-none">
+                        Bỏ qua intro
+                    </button>
+                    <div class="visually-hidden" aria-live="polite">
+                        Khung nhìn 3D phòng chiếu @Model.AuditoriumName. Bạn có thể chuyển sang Sơ đồ 2D để chọn ghế bằng bàn phím hoặc trình đọc màn hình.
+                    </div>
+                </div>
+            }
+
+            <div id="seat2dWrapper">
 
             <!-- Best Contiguous Seats Recommender -->
             <div class="d-flex flex-wrap align-items-center gap-2 mb-4 p-2 px-3 rounded-pill border" style="border-color: var(--cr-border-subtle) !important; background: var(--cr-surface-subtle);">
@@ -151,6 +181,7 @@
                         }
                     </div>
                 </div>
+            </div>
             </div>
 
             <!-- Semantic Legend (Color + Shape/Icon + Label — WCAG Accessible) -->
