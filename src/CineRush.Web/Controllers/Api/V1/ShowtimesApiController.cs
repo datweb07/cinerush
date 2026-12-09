@@ -148,4 +148,71 @@ public sealed class ShowtimesApiController : ControllerBase
         await _bookingService.ReleaseSeatsAsync(showtimeId, request, _currentUser.UserId.Value, cancellationToken);
         return NoContent();
     }
+
+    /// <summary>
+    /// Extends the authenticated user's active seat hold for a showtime once by the configured duration.
+    /// </summary>
+    [HttpPost("{showtimeId:guid}/holds/extend")]
+    [Authorize(Policy = AuthPolicies.RequireAuthenticated)]
+    [EnableRateLimiting(RateLimitPolicies.BookingWrite)]
+    [ProducesResponseType(typeof(ExtendHoldResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<ExtendHoldResponse>> ExtendHoldOnce(
+        Guid showtimeId,
+        CancellationToken cancellationToken)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return Unauthorized();
+
+        var response = await _bookingService.ExtendHoldOnceAsync(showtimeId, _currentUser.UserId.Value, cancellationToken);
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Non-blocking check for overlapping confirmed bookings owned by the authenticated user.
+    /// </summary>
+    [HttpGet("{showtimeId:guid}/overlap-check")]
+    [Authorize(Policy = AuthPolicies.RequireAuthenticated)]
+    [EnableRateLimiting(RateLimitPolicies.ApiGlobal)]
+    [ProducesResponseType(typeof(ShowtimeOverlapWarningDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ShowtimeOverlapWarningDto>> CheckOverlap(
+        Guid showtimeId,
+        CancellationToken cancellationToken)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return Unauthorized();
+
+        var warning = await _bookingService.CheckOverlappingShowtimesAsync(showtimeId, _currentUser.UserId.Value, cancellationToken);
+        return Ok(warning);
+    }
+
+    /// <summary>
+    /// Returns active ticket categories (Adult, Student/U22, Child, Senior, Member) with channel availability and ID-check requirements.
+    /// </summary>
+    [HttpGet("ticket-categories")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.ApiGlobal)]
+    [ProducesResponseType(typeof(IReadOnlyCollection<TicketCategoryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyCollection<TicketCategoryDto>>> GetTicketCategories(
+        [FromQuery] bool onlineOnly = false,
+        CancellationToken cancellationToken = default)
+    {
+        var items = await _bookingService.GetTicketCategoriesAsync(onlineOnly, cancellationToken);
+        return Ok(items);
+    }
+
+    /// <summary>
+    /// Returns active tiered cancellation & refund policies configured by administrators.
+    /// </summary>
+    [HttpGet("cancellation-policies")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.ApiGlobal)]
+    [ProducesResponseType(typeof(IReadOnlyCollection<CancellationPolicyTierDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyCollection<CancellationPolicyTierDto>>> GetCancellationPolicies(
+        CancellationToken cancellationToken = default)
+    {
+        var tiers = await _bookingService.GetCancellationPolicyTiersAsync(cancellationToken);
+        return Ok(tiers);
+    }
 }

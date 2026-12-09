@@ -70,7 +70,42 @@ public sealed record CreateBookingRequest(
     Guid ShowtimeId,
     IReadOnlyCollection<Guid> ShowtimeSeatIds,
     string? VoucherCode,
-    IReadOnlyCollection<BookingFoodItemRequest>? FoodItems = null);
+    IReadOnlyCollection<BookingFoodItemRequest>? FoodItems = null,
+    string? TicketCategoryCode = null);
+
+public sealed record TicketCategoryDto(
+    Guid Id,
+    string Code,
+    string Name,
+    string Description,
+    string DiscountType,
+    decimal DiscountValue,
+    bool OnlineEnabled,
+    bool PosEnabled,
+    bool RequiresIdCheck,
+    int? MinAge,
+    int? MaxAge);
+
+public sealed record CancellationPolicyTierDto(
+    Guid Id,
+    string Name,
+    double MinHoursBeforeShowtime,
+    decimal RefundPercentage,
+    bool AllowCancellation,
+    string Description);
+
+public sealed record ExtendHoldResponse(
+    Guid ShowtimeId,
+    IReadOnlyCollection<Guid> ShowtimeSeatIds,
+    DateTimeOffset NewHoldExpiresAt,
+    int ExtendedMinutes);
+
+public sealed record ShowtimeOverlapWarningDto(
+    bool HasOverlap,
+    string? ConflictingMovieTitle,
+    DateTimeOffset? ConflictingStartsAt,
+    string? ConflictingBookingCode,
+    string? Message);
 
 public sealed record PreviewVoucherRequest(
     string VoucherCode,
@@ -140,4 +175,7 @@ public sealed record BookingDetailDto(
     IReadOnlyCollection<string> SeatCodes,
     BookingPaymentDto? LatestPayment,
     IReadOnlyCollection<BookingTicketDto> Tickets,
-    IReadOnlyCollection<BookingFoodItemDto>? FoodItems = null);
+    IReadOnlyCollection<BookingFoodItemDto>? FoodItems = null,
+    string? PriceBreakdownJson = null,
+    decimal? RefundAmount = null,
+    string? CancellationReason = null);

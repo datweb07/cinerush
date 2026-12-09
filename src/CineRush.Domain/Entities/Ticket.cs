@@ -20,6 +20,10 @@ public class Ticket : BaseEntity
     public DateTimeOffset? CheckedInAt { get; private set; }
     public Guid? CheckedInByUserId { get; private set; }
 
+    // Additive Phase 5 ticket category & ID-check metadata
+    public string? TicketCategoryCode { get; private set; }
+    public bool RequiresIdCheck { get; private set; }
+
     private Ticket() { }
 
     public Ticket(
@@ -28,7 +32,9 @@ public class Ticket : BaseEntity
         string ticketCode,
         string qrPayloadHash,
         string? qrImageUrl = null,
-        string? qrImagePublicId = null)
+        string? qrImagePublicId = null,
+        string? ticketCategoryCode = null,
+        bool requiresIdCheck = false)
     {
         if (string.IsNullOrWhiteSpace(ticketCode))
             throw new DomainException("TICKET_CODE_REQUIRED", "Ticket code is required.");
@@ -41,6 +47,8 @@ public class Ticket : BaseEntity
         QrPayloadHash = qrPayloadHash.Trim();
         QrImageUrl = qrImageUrl;
         QrImagePublicId = qrImagePublicId;
+        TicketCategoryCode = string.IsNullOrWhiteSpace(ticketCategoryCode) ? "ADULT" : ticketCategoryCode.Trim().ToUpperInvariant();
+        RequiresIdCheck = requiresIdCheck;
         Status = TicketStatus.Issued;
     }
 

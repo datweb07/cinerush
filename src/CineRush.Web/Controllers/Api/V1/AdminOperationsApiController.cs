@@ -1,5 +1,6 @@
 using Asp.Versioning;
 using CineRush.Application.Admin;
+using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Common.Interfaces;
 using CineRush.Domain.Constants;
 using CineRush.Domain.Enums;
@@ -8,6 +9,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
 
 namespace CineRush.Web.Controllers.Api.V1;
+
+public sealed record AdminCancelShowtimeRequest(
+    string? Reason = null,
+    DateTimeOffset? RescheduledStartsAt = null,
+    bool ProcessSynchronously = false);
 
 [ApiController]
 [ApiVersion("1.0")]
@@ -21,19 +27,25 @@ public sealed class AdminOperationsApiController : ControllerBase
     private readonly IAuditLogService _audit;
     private readonly ICurrentUserService _currentUser;
     private readonly IOutputCacheStore _outputCache;
+    private readonly IShowtimeCancelledPublisher _showtimeCancelledPublisher;
+    private readonly IShowtimeCancellationProcessor _showtimeCancellationProcessor;
 
     public AdminOperationsApiController(
         IAdminOperationsService ops,
         ICmsAndSettingsService cms,
         IAuditLogService audit,
         ICurrentUserService currentUser,
-        IOutputCacheStore outputCache)
+        IOutputCacheStore outputCache,
+        IShowtimeCancelledPublisher showtimeCancelledPublisher,
+        IShowtimeCancellationProcessor showtimeCancellationProcessor)
     {
         _ops = ops;
         _cms = cms;
         _audit = audit;
         _currentUser = currentUser;
         _outputCache = outputCache;
+        _showtimeCancelledPublisher = showtimeCancelledPublisher;
+        _showtimeCancellationProcessor = showtimeCancellationProcessor;
     }
 
     [HttpGet("dashboard")]
@@ -66,6 +78,38 @@ public sealed class AdminOperationsApiController : ControllerBase
         await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "admin", "Showtime.BulkCreate", "Showtime", request.MovieId.ToString(),
             $"Tạo hàng loạt {result.CreatedCount} suất chiếu (bỏ qua {result.SkippedOverlapCount} suất trùng giờ)", cancellationToken: ct);
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Cancels a showtime and triggers idempotent 100% bulk refund + notifications via RabbitMQ (or inline if ProcessSynchronously=true).
+    /// </summary>
+    [HttpPost("showtimes/{showtimeId:guid}/cancel")]
+    public async Task<ActionResult<object>> CancelShowtimeBulk(
+        Guid showtimeId,
+        [FromBody] AdminCancelShowtimeRequest? request = null,
+        CancellationToken ct = default)
+    {
+        var req = request ?? new AdminCancelShowtimeRequest();
+        var msg = new ShowtimeCancelledMessage(
+            Guid.NewGuid(),
+            showtimeId,
+            string.IsNullOrWhiteSpace(req.Reason) ? "Rạp hủy suất chiếu vì lý do vận hành." : req.Reason.Trim(),
+            req.RescheduledStartsAt,
+            _currentUser.UserId,
+            DateTimeOffset.UtcNow);
+
+        await _outputCache.EvictByTagAsync("movies", ct);
+        await _audit.LogAsync(_currentUser.UserId, _currentUser.Email ?? "admin", "Showtime.CancelBulk", "Showtime", showtimeId.ToString(),
+            $"Hủy suất chiếu và kích hoạt hoàn tiền 100%: {msg.Reason}", cancellationToken: ct);
+
+        if (req.ProcessSynchronously)
+        {
+            var result = await _showtimeCancellationProcessor.ProcessAsync(msg, ct);
+            return Ok(result);
+        }
+
+        await _showtimeCancelledPublisher.PublishShowtimeCancelledAsync(msg, ct);
+        return Accepted(new { messageId = msg.MessageId, showtimeId, status = "Queued" });
     }
 
     [HttpGet("bookings/csv")]

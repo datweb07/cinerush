@@ -305,6 +305,11 @@ public static class DependencyInjection
         services.AddScoped<IBookingPostConfirmationProcessor, BookingPostConfirmationProcessor>();
         services.AddHostedService<BookingConfirmedConsumerHostedService>();
 
+        services.AddSingleton<InProcessShowtimeCancellationChannel>();
+        services.AddSingleton<IShowtimeCancelledPublisher, RabbitMqShowtimeCancelledPublisher>();
+        services.AddScoped<IShowtimeCancellationProcessor, ShowtimeCancellationProcessor>();
+        services.AddHostedService<ShowtimeCancelledConsumerHostedService>();
+
         services.AddScoped<IMovieCatalogService, MovieCatalogService>();
         services.AddScoped<IMovieRecommendationService, MovieRecommendationService>();
         services.AddScoped<ICinemaCatalogService, CinemaCatalogService>();

@@ -18,6 +18,7 @@ public class ShowtimeSeat : BaseEntity
 
     public Guid? HeldByUserId { get; private set; }
     public DateTimeOffset? HoldExpiresAt { get; private set; }
+    public bool HoldExtended { get; private set; }
 
     public Guid? BookingId { get; private set; }
     public Booking? Booking { get; private set; }
@@ -70,7 +71,22 @@ public class ShowtimeSeat : BaseEntity
         Status = ShowtimeSeatStatus.Held;
         HeldByUserId = userId;
         HoldExpiresAt = utcNow.Add(duration);
+        HoldExtended = false;
         BookingId = null;
+        Touch(utcNow);
+    }
+
+    public void ExtendHoldOnce(Guid userId, DateTimeOffset utcNow, TimeSpan extraDuration)
+    {
+        if (Status != ShowtimeSeatStatus.Held || HeldByUserId != userId || !HoldExpiresAt.HasValue || HoldExpiresAt.Value <= utcNow)
+            throw new DomainException("SEAT_HOLD_EXPIRED_OR_INVALID", "Phiên giữ ghế đã hết hạn hoặc không thuộc về bạn.");
+        if (HoldExtended)
+            throw new DomainException("HOLD_ALREADY_EXTENDED", "Bạn chỉ có thể gia hạn giữ ghế tối đa 1 lần cho mỗi phiên đặt vé.");
+        if (extraDuration <= TimeSpan.Zero)
+            throw new DomainException("HOLD_DURATION_INVALID", "Thời gian gia hạn phải lớn hơn 0.");
+
+        HoldExpiresAt = HoldExpiresAt.Value.Add(extraDuration);
+        HoldExtended = true;
         Touch(utcNow);
     }
 
@@ -134,6 +150,7 @@ public class ShowtimeSeat : BaseEntity
         Status = ShowtimeSeatStatus.Available;
         HeldByUserId = null;
         HoldExpiresAt = null;
+        HoldExtended = false;
         BookingId = null;
         Touch(utcNow);
     }

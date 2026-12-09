@@ -22,4 +22,10 @@ public class ActiveSeatHold
         ExpiresAt = expiresAt;
         CreatedAt = createdAt;
     }
+
+    public void ExtendExpiration(DateTimeOffset newExpiresAt)
+    {
+        if (newExpiresAt > ExpiresAt)
+            ExpiresAt = newExpiresAt;
+    }
 }
