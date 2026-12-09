@@ -1,3 +1,4 @@
+using CineRush.Application.Admin;
 using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Common.Interfaces;
 using CineRush.Domain.Constants;
@@ -12,17 +13,20 @@ public sealed class BookingsController : Controller
     private readonly IFoodCatalogService _foodCatalogService;
     private readonly IEnumerable<IPaymentGateway> _paymentGateways;
     private readonly ICurrentUserService _currentUser;
+    private readonly ICmsAndSettingsService _settingsService;
 
     public BookingsController(
         IBookingService bookingService,
         IFoodCatalogService foodCatalogService,
         IEnumerable<IPaymentGateway> paymentGateways,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        ICmsAndSettingsService settingsService)
     {
         _bookingService = bookingService;
         _foodCatalogService = foodCatalogService;
         _paymentGateways = paymentGateways;
         _currentUser = currentUser;
+        _settingsService = settingsService;
     }
 
     [HttpGet]
@@ -32,6 +36,8 @@ public sealed class BookingsController : Controller
         var seatMap = await _bookingService.GetShowtimeSeatMapAsync(showtimeId, _currentUser.UserId, cancellationToken);
         ViewBag.FoodItems = await _foodCatalogService.GetActiveFoodItemsAsync(cancellationToken);
         ViewBag.VnPayEnabled = _paymentGateways.Any(g => g.Name == "VNPay" && g.IsConfigured);
+        var seat3dRaw = await _settingsService.GetSettingAsync("feature.seat3d.enabled", cancellationToken);
+        ViewBag.Seat3dEnabled = !string.Equals(seat3dRaw, "false", StringComparison.OrdinalIgnoreCase);
         return View(seatMap);
     }
 
