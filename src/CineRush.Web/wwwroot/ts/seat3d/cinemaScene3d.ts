@@ -17,6 +17,7 @@ import {
   PointLight,
   Raycaster,
   Scene,
+  SphereGeometry,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
@@ -33,7 +34,18 @@ import {
   type SemanticSeatType,
 } from "../state/seatStore";
 import type { RoomLayoutDto, RoomSeatGeometryDto } from "./roomLayoutTypes";
-import { computeOverviewCamera, easeInOutCubic, lerp } from "./viewQuality";
+import {
+  computeArcPosition,
+  computeOverviewCamera,
+  computeSeatPovCamera,
+  easeInOutCubic,
+  lerp,
+  type Vec3,
+} from "./viewQuality";
+
+const BASE_FOV_DEG = 48;
+const MAX_POV_YAW_RAD = (35 * Math.PI) / 180;
+const MAX_POV_PITCH_RAD = (20 * Math.PI) / 180;
 
 const SEAT_COLORS: Record<SemanticSeatState, Record<SemanticSeatType, number>> = {
   available: {
@@ -68,7 +80,8 @@ export interface CinemaScene3dOptions {
   seatStore: SeatStore;
   skipIntroInitially?: boolean;
   onIntroStateChange?: (playing: boolean) => void;
-  onSeatClick?: (seat: RoomSeatGeometryDto) => void;
+  onPreviewSeatChange?: (seat: RoomSeatGeometryDto | null) => void;
+  onSeatDoubleClick?: (seat: RoomSeatGeometryDto) => void;
   onSeatHover?: (seat: RoomSeatGeometryDto | null, clientX: number, clientY: number) => void;
   onContextLost?: () => void;
 }
@@ -80,25 +93,27 @@ interface SeatInstanceRef {
   semanticType: SemanticSeatType;
 }
 
-/**
- * Merges simple box primitives into a single low-poly seat BufferGeometry
- * so all seats of a type render in ONE InstancedMesh draw call.
- */
+interface CameraFlight {
+  fromPos: Vec3;
+  toPos: Vec3;
+  fromTarget: Vec3;
+  toTarget: Vec3;
+  arcLiftM: number;
+  startMs: number;
+  durationMs: number;
+  destMode: "overview" | "pov";
+}
+
 function createLowPolySeatGeometry(widthM: number, isVip: boolean): BufferGeometry {
   const depth = isVip ? 0.54 : 0.48;
   const backH = isVip ? 0.72 : 0.62;
   const armW = 0.06;
 
   const boxes: Array<{ w: number; h: number; d: number; x: number; y: number; z: number }> = [
-    // Cushion
     { w: widthM - armW * 2, h: 0.12, d: depth, x: 0, y: 0.36, z: 0 },
-    // Pedestal base
     { w: widthM * 0.5, h: 0.3, d: depth * 0.55, x: 0, y: 0.15, z: 0.04 },
-    // Backrest (faces -z toward screen, so backrest sits at +z)
     { w: widthM - armW * 1.4, h: backH, d: 0.1, x: 0, y: 0.36 + backH / 2, z: depth / 2 - 0.04 },
-    // Left armrest
     { w: armW, h: 0.24, d: depth * 0.85, x: -(widthM - armW) / 2, y: 0.48, z: 0.02 },
-    // Right armrest
     { w: armW, h: 0.24, d: depth * 0.85, x: (widthM - armW) / 2, y: 0.48, z: 0.02 },
   ];
 
@@ -149,7 +164,7 @@ function createCurvedScreenGeometry(
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
-    const normX = x / (widthM / 2); // -1..1
+    const normX = x / (widthM / 2);
     const zOffset = normX * normX * maxCurveZ;
     pos.setZ(i, zOffset);
   }
@@ -231,6 +246,7 @@ export class CinemaScene3d {
 
   private screenMaterial!: MeshStandardMaterial;
   private screenBounceLight!: PointLight;
+  private silhouetteMesh: InstancedMesh | null = null;
   private unsubscribeStore: (() => void) | null = null;
 
   // Animation & render-on-demand state
@@ -242,17 +258,37 @@ export class CinemaScene3d {
   private introStartMs = 0;
   private readonly introDurationMs = 2100;
 
-  // Overview orbit state (bounded inside room)
+  // Camera mode: overview vs POV
+  private cameraMode: "overview" | "pov" = "overview";
+  private previewSeat: RoomSeatGeometryDto | null = null;
+  private activeFlight: CameraFlight | null = null;
+  private currentLookTarget = new Vector3();
+
+  // Overview orbit state
   private orbitYaw = 0;
   private orbitPitch = 0.34;
   private orbitRadius = 1;
   private overviewTarget = new Vector3();
   private baseOverviewRadius = 1;
+
+  // POV look-around state (clamped yaw +-35 deg, pitch +-20 deg)
+  private povBaseYaw = 0;
+  private povBasePitch = 0;
+  private povOffsetYaw = 0;
+  private povOffsetPitch = 0;
+  private povFov = BASE_FOV_DEG;
+
+  // Realtime pulse tracking (seatId -> endMs)
+  private readonly pulseDeadlines = new Map<string, number>();
+
+  // Pointer interaction state
   private isDragging = false;
   private dragMoved = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
   private hoveredSeatId: string | null = null;
+  private lastClickSeatId: string | null = null;
+  private lastClickMs = 0;
 
   constructor(options: CinemaScene3dOptions) {
     this.options = options;
@@ -264,7 +300,7 @@ export class CinemaScene3d {
     const height = Math.max(240, this.container.clientHeight || 420);
 
     this.scene.background = new Color(0x111317);
-    this.camera = new PerspectiveCamera(46, width / height, 0.15, 90);
+    this.camera = new PerspectiveCamera(BASE_FOV_DEG, width / height, 0.12, 90);
 
     this.renderer = new WebGLRenderer({
       antialias: true,
@@ -285,12 +321,20 @@ export class CinemaScene3d {
     this.buildRoomShell();
     this.buildScreen();
     this.buildSeats();
+    this.buildSilhouettes();
     this.setupOverviewCamera();
     this.bindEvents();
 
     this.unsubscribeStore = this.seatStore.subscribe((_store, event) => {
+      const now = performance.now();
       for (const id of event.changedSeatIds) {
+        if (event.reason === "realtime") {
+          this.pulseDeadlines.set(id, now + 550);
+        }
         this.updateSeatColor(id);
+      }
+      if (this.cameraMode === "pov") {
+        this.updateOcclusionSilhouettes();
       }
       this.requestRender();
     });
@@ -334,12 +378,15 @@ export class CinemaScene3d {
       roughness: 0.95,
       metalness: 0.02,
     });
-    const riserMat = new MeshStandardMaterial({ color: 0x20232a, roughness: 0.9, metalness: 0.04 });
+    const riserMat = new MeshStandardMaterial({
+      color: 0x20232a,
+      roughness: 0.9,
+      metalness: 0.04,
+    });
     const ledMat = new MeshBasicMaterial({ color: 0xf9ab00 });
     const speakerMat = new MeshStandardMaterial({ color: 0x2a2e36, roughness: 0.7 });
     this.disposableMaterials.push(wallMat, floorMat, riserMat, ledMat, speakerMat);
 
-    // Base floor
     const floorGeo = new PlaneGeometry(roomWidthM, roomDepthM);
     this.disposableGeometries.push(floorGeo);
     const floor = new Mesh(floorGeo, floorMat);
@@ -347,7 +394,6 @@ export class CinemaScene3d {
     floor.position.set(0, -0.02, roomDepthM / 2 - 0.5);
     this.scene.add(floor);
 
-    // Stepped risers + warm step LED strips
     const riserGeo = new BoxGeometry(roomWidthM - 0.3, 0.14, rowPitchM);
     const ledGeo = new BoxGeometry(roomWidthM - 1.2, 0.025, 0.03);
     this.disposableGeometries.push(riserGeo, ledGeo);
@@ -366,7 +412,6 @@ export class CinemaScene3d {
       }
     }
 
-    // Side walls & back wall
     const sideWallGeo = new PlaneGeometry(roomDepthM, roomHeightM);
     const backWallGeo = new PlaneGeometry(roomWidthM, roomHeightM);
     this.disposableGeometries.push(sideWallGeo, backWallGeo);
@@ -390,7 +435,6 @@ export class CinemaScene3d {
     frontWall.position.set(0, roomHeightM / 2, -0.35);
     this.scene.add(frontWall);
 
-    // Minimal wall speakers (left & right)
     const speakerGeo = new BoxGeometry(0.28, 0.65, 0.32);
     this.disposableGeometries.push(speakerGeo);
     for (let i = 0; i < 3; i++) {
@@ -403,7 +447,6 @@ export class CinemaScene3d {
       this.scene.add(spL, spR);
     }
 
-    // Subtle green EXIT signs near front corners
     const exitLeft = createLabelSprite("EXIT", "#1e8e3e", "#ffffff", 0.72, 0.3);
     exitLeft.position.set(-roomWidthM / 2 + 0.9, 2.6, 0.3);
     const exitRight = createLabelSprite("EXIT", "#1e8e3e", "#ffffff", 0.72, 0.3);
@@ -438,7 +481,6 @@ export class CinemaScene3d {
     screenMesh.position.set(0, screen.bottomElevationM + screen.heightM / 2, 0);
     this.scene.add(screenMesh);
 
-    // Load static movie backdrop/poster with CORS anonymous; fallback stays active on error
     const imgUrl = this.layout.movieBackdropUrl || this.layout.moviePosterUrl;
     if (imgUrl) {
       const loader = new TextureLoader();
@@ -459,7 +501,7 @@ export class CinemaScene3d {
         },
         undefined,
         () => {
-          // CORS or network error: keep neutral fallback texture silently
+          // CORS or network failure: keep fallback texture
         }
       );
     }
@@ -529,7 +571,6 @@ export class CinemaScene3d {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
 
-    // Row label sprites along left edge
     for (const [label, info] of rowEdgeX.entries()) {
       const sprite = createLabelSprite(label, "rgba(32,33,36,0.75)", "#e8eaed", 0.42, 0.28);
       sprite.position.set(info.minX - 0.72, info.y + 0.45, info.z);
@@ -537,6 +578,54 @@ export class CinemaScene3d {
       this.disposableMaterials.push(sprite.material);
       if (sprite.material.map) this.disposableTextures.push(sprite.material.map);
     }
+  }
+
+  /**
+   * Minimalist dark head silhouettes rendered ONLY on sold seats in front rows during POV mode
+   * so users can realistically judge sightline occlusion.
+   */
+  private buildSilhouettes(): void {
+    const count = Math.max(1, this.layout.seats.length);
+    const headGeo = new SphereGeometry(0.115, 10, 8);
+    const mat = new MeshStandardMaterial({
+      color: 0x0b0c0f,
+      roughness: 0.95,
+      metalness: 0.0,
+    });
+    this.disposableGeometries.push(headGeo);
+    this.disposableMaterials.push(mat);
+
+    const mesh = new InstancedMesh(headGeo, mat, count);
+    mesh.visible = false;
+    mesh.count = 0;
+    this.silhouetteMesh = mesh;
+    this.scene.add(mesh);
+  }
+
+  private updateOcclusionSilhouettes(): void {
+    if (!this.silhouetteMesh) return;
+    if (this.cameraMode !== "pov" || !this.previewSeat) {
+      this.silhouetteMesh.visible = false;
+      this.silhouetteMesh.count = 0;
+      return;
+    }
+
+    let idx = 0;
+    for (const seat of this.layout.seats) {
+      if (seat.rowIndex >= this.previewSeat.rowIndex) continue;
+      if (this.seatStore.getVisualState(seat.showtimeSeatId) !== "sold") continue;
+
+      this.dummy.position.set(seat.x, seat.y + this.layout.eyeHeightM + 0.04, seat.z);
+      this.dummy.scale.set(1, 1.15, 1);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.updateMatrix();
+      this.silhouetteMesh.setMatrixAt(idx, this.dummy.matrix);
+      idx++;
+    }
+
+    this.silhouetteMesh.count = idx;
+    this.silhouetteMesh.visible = idx > 0;
+    this.silhouetteMesh.instanceMatrix.needsUpdate = true;
   }
 
   private applyFinalSeatTransforms(): void {
@@ -553,16 +642,24 @@ export class CinemaScene3d {
     }
   }
 
-  private updateSeatColor(seatId: string): void {
+  private updateSeatColor(seatId: string, nowMs = performance.now()): void {
     const ref = this.seatInstances.get(seatId);
     if (!ref) return;
     const state = this.seatStore.getVisualState(seatId);
     const hex = SEAT_COLORS[state][ref.semanticType];
-    if (this.hoveredSeatId === seatId && state !== "sold") {
-      this.tempColor.setHex(hex).offsetHSL(0, 0, 0.14);
-    } else {
-      this.tempColor.setHex(hex);
+    this.tempColor.setHex(hex);
+
+    const pulseEnd = this.pulseDeadlines.get(seatId);
+    if (pulseEnd && nowMs < pulseEnd) {
+      const ratio = (pulseEnd - nowMs) / 550;
+      const flash = Math.sin(ratio * Math.PI) * 0.35;
+      this.tempColor.offsetHSL(0, 0, flash);
+    } else if (this.previewSeat?.showtimeSeatId === seatId) {
+      this.tempColor.offsetHSL(0, 0, 0.18);
+    } else if (this.hoveredSeatId === seatId && state !== "sold") {
+      this.tempColor.offsetHSL(0, 0, 0.14);
     }
+
     ref.mesh.setColorAt(ref.index, this.tempColor);
     if (ref.mesh.instanceColor) {
       ref.mesh.instanceColor.needsUpdate = true;
@@ -572,6 +669,7 @@ export class CinemaScene3d {
   private setupOverviewCamera(): void {
     const pose = computeOverviewCamera(this.layout);
     this.overviewTarget.set(pose.target.x, pose.target.y, pose.target.z);
+    this.currentLookTarget.copy(this.overviewTarget);
     const offset = new Vector3(
       pose.position.x - pose.target.x,
       pose.position.y - pose.target.y,
@@ -583,23 +681,156 @@ export class CinemaScene3d {
     this.orbitPitch = Math.asin(Math.max(-0.9, Math.min(0.9, offset.y / this.baseOverviewRadius)));
   }
 
-  private applyOverviewOrbitPose(): void {
+  private getOverviewPosition(): Vec3 {
     const r = this.orbitRadius;
     const cosP = Math.cos(this.orbitPitch);
     const x = this.overviewTarget.x + r * cosP * Math.sin(this.orbitYaw);
     const y = this.overviewTarget.y + r * Math.sin(this.orbitPitch);
     const z = this.overviewTarget.z + r * cosP * Math.cos(this.orbitYaw);
 
-    // Clamp inside room walls & ceiling
     const maxX = this.layout.roomWidthM / 2 - 0.6;
     const maxZ = this.layout.roomDepthM - 0.7;
     const maxY = this.layout.roomHeightM - 0.5;
-    this.camera.position.set(
-      Math.max(-maxX, Math.min(maxX, x)),
-      Math.max(1.2, Math.min(maxY, y)),
-      Math.max(1.8, Math.min(maxZ, z))
-    );
+    return {
+      x: Math.max(-maxX, Math.min(maxX, x)),
+      y: Math.max(1.2, Math.min(maxY, y)),
+      z: Math.max(1.8, Math.min(maxZ, z)),
+    };
+  }
+
+  private applyOverviewOrbitPose(): void {
+    const pos = this.getOverviewPosition();
+    this.camera.position.set(pos.x, pos.y, pos.z);
+    this.currentLookTarget.copy(this.overviewTarget);
     this.camera.lookAt(this.overviewTarget);
+    if (this.camera.fov !== BASE_FOV_DEG) {
+      this.camera.fov = BASE_FOV_DEG;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  private computePovLookTarget(): Vec3 {
+    const yaw = this.povBaseYaw + this.povOffsetYaw;
+    const pitch = this.povBasePitch + this.povOffsetPitch;
+    const dist = 10;
+    const cosP = Math.cos(pitch);
+    return {
+      x: this.camera.position.x + Math.sin(yaw) * cosP * dist,
+      y: this.camera.position.y + Math.sin(pitch) * dist,
+      z: this.camera.position.z + Math.cos(yaw) * cosP * dist,
+    };
+  }
+
+  private applyPovLookPose(): void {
+    if (!this.previewSeat) return;
+    const look = this.computePovLookTarget();
+    this.currentLookTarget.set(look.x, look.y, look.z);
+    this.camera.lookAt(this.currentLookTarget);
+    if (this.camera.fov !== this.povFov) {
+      this.camera.fov = this.povFov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  public flyToSeat(seat: RoomSeatGeometryDto, instant = false): void {
+    if (this.introPlaying) this.skipIntro();
+
+    const prevSeat = this.previewSeat;
+    const wasPov = this.cameraMode === "pov";
+    const sameRow = wasPov && prevSeat !== null && prevSeat.rowIndex === seat.rowIndex;
+
+    this.previewSeat = seat;
+    this.seatStore.setPreviewSeat(seat.showtimeSeatId);
+    if (prevSeat) this.updateSeatColor(prevSeat.showtimeSeatId);
+    this.updateSeatColor(seat.showtimeSeatId);
+
+    const povPose = computeSeatPovCamera(seat, this.layout.screen, this.layout.eyeHeightM);
+    const dx = povPose.target.x - povPose.position.x;
+    const dy = povPose.target.y - povPose.position.y;
+    const dz = povPose.target.z - povPose.position.z;
+    const horiz = Math.sqrt(dx * dx + dz * dz);
+    this.povBaseYaw = Math.atan2(dx, dz);
+    this.povBasePitch = Math.atan2(dy, Math.max(0.1, horiz));
+    this.povOffsetYaw = 0;
+    this.povOffsetPitch = 0;
+    this.povFov = BASE_FOV_DEG;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (instant || reducedMotion) {
+      this.activeFlight = null;
+      this.cameraMode = "pov";
+      this.camera.position.set(povPose.position.x, povPose.position.y, povPose.position.z);
+      this.applyPovLookPose();
+      this.updateOcclusionSilhouettes();
+      this.options.onPreviewSeatChange?.(seat);
+      this.requestRender();
+      return;
+    }
+
+    this.cameraMode = "pov";
+    this.updateOcclusionSilhouettes();
+    this.activeFlight = {
+      fromPos: { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z },
+      toPos: povPose.position,
+      fromTarget: {
+        x: this.currentLookTarget.x,
+        y: this.currentLookTarget.y,
+        z: this.currentLookTarget.z,
+      },
+      toTarget: povPose.target,
+      arcLiftM: sameRow ? 0.22 : wasPov ? 0.65 : 1.35,
+      startMs: performance.now(),
+      durationMs: sameRow ? 450 : wasPov ? 750 : 1100,
+      destMode: "pov",
+    };
+
+    this.options.onPreviewSeatChange?.(seat);
+    this.requestRender();
+  }
+
+  public flyToOverview(instant = false): void {
+    if (this.introPlaying) this.skipIntro();
+
+    const prevSeat = this.previewSeat;
+    this.previewSeat = null;
+    this.seatStore.setPreviewSeat(null);
+    if (prevSeat) this.updateSeatColor(prevSeat.showtimeSeatId);
+    this.cameraMode = "overview";
+    this.updateOcclusionSilhouettes();
+    this.options.onPreviewSeatChange?.(null);
+
+    const overviewPos = this.getOverviewPosition();
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (instant || reducedMotion) {
+      this.activeFlight = null;
+      this.applyOverviewOrbitPose();
+      this.requestRender();
+      return;
+    }
+
+    this.activeFlight = {
+      fromPos: { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z },
+      toPos: overviewPos,
+      fromTarget: {
+        x: this.currentLookTarget.x,
+        y: this.currentLookTarget.y,
+        z: this.currentLookTarget.z,
+      },
+      toTarget: {
+        x: this.overviewTarget.x,
+        y: this.overviewTarget.y,
+        z: this.overviewTarget.z,
+      },
+      arcLiftM: 0.9,
+      startMs: performance.now(),
+      durationMs: 900,
+      destMode: "overview",
+    };
+    this.requestRender();
+  }
+
+  public getPreviewSeat(): RoomSeatGeometryDto | null {
+    return this.previewSeat;
   }
 
   private startIntro(): void {
@@ -659,7 +890,6 @@ export class CinemaScene3d {
       const t = Math.min(1, elapsed / this.introDurationMs);
       const totalRows = Math.max(1, this.layout.totalRows);
 
-      // Staggered row rise (0..0.68 of intro)
       for (const ref of this.seatInstances.values()) {
         const rowStart = (ref.seat.rowIndex / totalRows) * 0.36;
         const rowT = easeInOutCubic((t - rowStart) / 0.34);
@@ -673,12 +903,10 @@ export class CinemaScene3d {
         mesh.instanceMatrix.needsUpdate = true;
       }
 
-      // Screen power-on (0.45..0.85)
       const screenT = easeInOutCubic((t - 0.42) / 0.42);
       this.screenMaterial.emissiveIntensity = lerp(0.06, 0.92, screenT);
       this.screenBounceLight.intensity = lerp(0.15, 1.6, screenT);
 
-      // Camera sweep from elevated side-back into overview pose
       const camT = easeInOutCubic(t);
       const savedYaw = this.orbitYaw;
       const savedPitch = this.orbitPitch;
@@ -695,6 +923,47 @@ export class CinemaScene3d {
         this.options.onIntroStateChange?.(false);
       } else {
         keepLooping = true;
+      }
+    }
+
+    if (this.activeFlight) {
+      const fl = this.activeFlight;
+      const t = Math.min(1, (nowMs - fl.startMs) / fl.durationMs);
+      const pos = computeArcPosition(fl.fromPos, fl.toPos, t, fl.arcLiftM);
+      const e = easeInOutCubic(t);
+      this.camera.position.set(pos.x, pos.y, pos.z);
+      this.currentLookTarget.set(
+        lerp(fl.fromTarget.x, fl.toTarget.x, e),
+        lerp(fl.fromTarget.y, fl.toTarget.y, e),
+        lerp(fl.fromTarget.z, fl.toTarget.z, e)
+      );
+      this.camera.lookAt(this.currentLookTarget);
+      if (this.camera.fov !== BASE_FOV_DEG) {
+        this.camera.fov = lerp(this.camera.fov, BASE_FOV_DEG, e);
+        this.camera.updateProjectionMatrix();
+      }
+
+      if (t >= 1) {
+        this.activeFlight = null;
+        if (fl.destMode === "overview") {
+          this.applyOverviewOrbitPose();
+        } else {
+          this.applyPovLookPose();
+        }
+      } else {
+        keepLooping = true;
+      }
+    }
+
+    // Active realtime pulses
+    if (this.pulseDeadlines.size > 0) {
+      for (const [id, endMs] of this.pulseDeadlines.entries()) {
+        this.updateSeatColor(id, nowMs);
+        if (nowMs >= endMs) {
+          this.pulseDeadlines.delete(id);
+        } else {
+          keepLooping = true;
+        }
       }
     }
 
@@ -763,14 +1032,33 @@ export class CinemaScene3d {
       this.lastPointerX = ev.clientX;
       this.lastPointerY = ev.clientY;
 
-      this.orbitYaw = Math.max(-0.62, Math.min(0.62, this.orbitYaw - dx * 0.0045));
-      this.orbitPitch = Math.max(0.12, Math.min(0.68, this.orbitPitch + dy * 0.0035));
-      this.applyOverviewOrbitPose();
-      this.requestRender();
+      if (this.cameraMode === "pov" && !this.activeFlight) {
+        this.povOffsetYaw = Math.max(
+          -MAX_POV_YAW_RAD,
+          Math.min(MAX_POV_YAW_RAD, this.povOffsetYaw + dx * 0.0038)
+        );
+        this.povOffsetPitch = Math.max(
+          -MAX_POV_PITCH_RAD,
+          Math.min(MAX_POV_PITCH_RAD, this.povOffsetPitch - dy * 0.0032)
+        );
+        this.applyPovLookPose();
+        this.requestRender();
+      } else if (this.cameraMode === "overview" && !this.activeFlight) {
+        this.orbitYaw = Math.max(-0.62, Math.min(0.62, this.orbitYaw - dx * 0.0045));
+        this.orbitPitch = Math.max(0.12, Math.min(0.68, this.orbitPitch + dy * 0.0035));
+        this.applyOverviewOrbitPose();
+        this.requestRender();
+      }
       return;
     }
 
-    if (this.introPlaying) return;
+    if (this.introPlaying || this.activeFlight) return;
+    if (this.cameraMode === "pov") {
+      this.options.onSeatHover?.(null, ev.clientX, ev.clientY);
+      this.renderer.domElement.style.cursor = "grab";
+      return;
+    }
+
     const seat = this.pickSeatAt(ev.clientX, ev.clientY);
     const nextHoverId = seat?.showtimeSeatId ?? null;
     if (nextHoverId !== this.hoveredSeatId) {
@@ -790,7 +1078,14 @@ export class CinemaScene3d {
     if (!this.dragMoved) {
       const seat = this.pickSeatAt(ev.clientX, ev.clientY);
       if (seat) {
-        this.options.onSeatClick?.(seat);
+        const now = performance.now();
+        if (this.lastClickSeatId === seat.showtimeSeatId && now - this.lastClickMs < 350) {
+          this.options.onSeatDoubleClick?.(seat);
+        } else {
+          this.flyToSeat(seat);
+        }
+        this.lastClickSeatId = seat.showtimeSeatId;
+        this.lastClickMs = now;
       }
     }
   };
@@ -798,6 +1093,14 @@ export class CinemaScene3d {
   private readonly handleWheel = (ev: WheelEvent): void => {
     ev.preventDefault();
     if (this.introPlaying) this.skipIntro();
+    if (this.cameraMode === "pov") {
+      // Very subtle FOV zoom in POV mode
+      this.povFov = Math.max(42, Math.min(54, this.povFov + ev.deltaY * 0.01));
+      this.applyPovLookPose();
+      this.requestRender();
+      return;
+    }
+
     this.orbitRadius = Math.max(
       this.baseOverviewRadius * 0.65,
       Math.min(this.baseOverviewRadius * 1.15, this.orbitRadius + ev.deltaY * 0.006)

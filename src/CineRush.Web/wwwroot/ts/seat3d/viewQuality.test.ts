@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { computeArcPosition, computeSeatViewMetrics, easeInOutCubic } from "./viewQuality";
+import {
+  computeArcPosition,
+  computeSeatViewMetrics,
+  easeInOutCubic,
+  findAdjacentSeat,
+} from "./viewQuality";
 import type { RoomScreenGeometryDto } from "./roomLayoutTypes";
 
 const sampleScreen: RoomScreenGeometryDto = {
@@ -50,5 +55,20 @@ describe("viewQuality pure 3D geometry helpers", () => {
     expect(mid.z).toBeCloseTo(8, 3);
     expect(easeInOutCubic(0)).toBe(0);
     expect(easeInOutCubic(1)).toBe(1);
+  });
+
+  it("navigates to adjacent seats across rows and columns", () => {
+    const grid = [
+      { showtimeSeatId: "a1", rowIndex: 0, colNumber: 1 },
+      { showtimeSeatId: "a2", rowIndex: 0, colNumber: 2 },
+      { showtimeSeatId: "b1", rowIndex: 1, colNumber: 1 },
+      { showtimeSeatId: "b2", rowIndex: 1, colNumber: 2 },
+      { showtimeSeatId: "b3", rowIndex: 1, colNumber: 3 },
+    ];
+    expect(findAdjacentSeat(grid, grid[3], "left")?.showtimeSeatId).toBe("b1");
+    expect(findAdjacentSeat(grid, grid[3], "right")?.showtimeSeatId).toBe("b3");
+    expect(findAdjacentSeat(grid, grid[3], "up")?.showtimeSeatId).toBe("a2");
+    expect(findAdjacentSeat(grid, grid[1], "down")?.showtimeSeatId).toBe("b2");
+    expect(findAdjacentSeat(grid, grid[0], "left")).toBeNull();
   });
 });

@@ -102,8 +102,37 @@
                     <button id="btnSkip3dIntro" type="button" class="btn btn-light btn-sm cr-seat3d-skip d-none">
                         Bỏ qua intro
                     </button>
+                    <div id="seat3dTooltip" class="cr-seat3d-tooltip d-none" role="tooltip"></div>
+
+                    <!-- Minimalist Floating POV Card -->
+                    <div id="seat3dPovCard" class="cr-seat3d-pov-card d-none" aria-live="polite">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <span id="povSeatTitle" class="fw-medium">Ghế E7 · VIP · 120.000 đ</span>
+                                <span id="povQualityBadge" class="cr-quality-badge" data-tone="green">Tối ưu</span>
+                            </div>
+                            <button id="btnPovOverview" type="button" class="btn btn-cr-ghost btn-sm px-2 py-1">
+                                Toàn cảnh (Esc)
+                            </button>
+                        </div>
+                        <div id="povMetricsRow" class="d-flex flex-wrap gap-3 small text-secondary mb-3">
+                            <span>Cách màn hình: <strong id="povMetricDist">-</strong></span>
+                            <span>Góc nhìn ngang: <strong id="povMetricFov">-</strong></span>
+                            <span>Góc ngửa cổ: <strong id="povMetricTilt">-</strong></span>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <div class="d-flex align-items-center gap-1">
+                                <button id="btnPovPrevSeat" type="button" class="btn btn-cr-secondary btn-sm px-3" title="Ghế bên trái (←)" aria-label="Xem ghế bên trái">&larr;</button>
+                                <button id="btnPovNextSeat" type="button" class="btn btn-cr-secondary btn-sm px-3" title="Ghế bên phải (→)" aria-label="Xem ghế bên phải">&rarr;</button>
+                            </div>
+                            <button id="btnPovToggleSelect" type="button" class="btn btn-cr-primary btn-sm cr-touch px-4">
+                                Chọn ghế này
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="visually-hidden" aria-live="polite">
-                        Khung nhìn 3D phòng chiếu @Model.AuditoriumName. Bạn có thể chuyển sang Sơ đồ 2D để chọn ghế bằng bàn phím hoặc trình đọc màn hình.
+                        Khung nhìn 3D phòng chiếu @Model.AuditoriumName. Chạm vào ghế để xem góc nhìn thực tế từ ghế đó, hoặc chuyển sang Sơ đồ 2D để chọn bằng bàn phím.
                     </div>
                 </div>
             }

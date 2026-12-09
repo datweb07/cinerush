@@ -166,3 +166,33 @@ export function computeSeatViewMetrics(
     tone,
   };
 }
+
+export function findAdjacentSeat<
+  T extends Pick<RoomSeatGeometryDto, "rowIndex" | "colNumber" | "showtimeSeatId">,
+>(seats: readonly T[], current: T, direction: "left" | "right" | "up" | "down"): T | null {
+  if (direction === "left" || direction === "right") {
+    const sameRow = seats
+      .filter((s) => s.rowIndex === current.rowIndex)
+      .sort((a, b) => a.colNumber - b.colNumber);
+    const idx = sameRow.findIndex((s) => s.showtimeSeatId === current.showtimeSeatId);
+    if (idx < 0) return null;
+    const nextIdx = direction === "left" ? idx - 1 : idx + 1;
+    return sameRow[nextIdx] ?? null;
+  }
+
+  // Up = closer to screen (rowIndex - 1), Down = further back (rowIndex + 1)
+  const targetRow = direction === "up" ? current.rowIndex - 1 : current.rowIndex + 1;
+  const candidates = seats.filter((s) => s.rowIndex === targetRow);
+  if (candidates.length === 0) return null;
+
+  let best = candidates[0];
+  let bestDist = Math.abs(best.colNumber - current.colNumber);
+  for (const c of candidates) {
+    const d = Math.abs(c.colNumber - current.colNumber);
+    if (d < bestDist) {
+      best = c;
+      bestDist = d;
+    }
+  }
+  return best;
+}
