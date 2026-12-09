@@ -37,6 +37,9 @@ public class CineRushDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<ReviewReport> ReviewReports => Set<ReviewReport>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<PricingRule> PricingRules => Set<PricingRule>();
+    public DbSet<TicketCategory> TicketCategories => Set<TicketCategory>();
+    public DbSet<SeatSurchargeRule> SeatSurchargeRules => Set<SeatSurchargeRule>();
+    public DbSet<CancellationPolicyTier> CancellationPolicyTiers => Set<CancellationPolicyTier>();
     public DbSet<Banner> Banners => Set<Banner>();
     public DbSet<CmsPage> CmsPages => Set<CmsPage>();
     public DbSet<FaqItem> Faqs => Set<FaqItem>();

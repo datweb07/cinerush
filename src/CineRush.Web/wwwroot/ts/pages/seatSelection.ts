@@ -1,6 +1,9 @@
 import {
+  checkShowtimeOverlap,
   checkoutPayment,
   createBooking,
+  extendHoldOnce,
+  getCancellationPolicies,
   holdSeats,
   previewVoucher,
   releaseSeats,
@@ -1136,6 +1139,62 @@ function initBookingWizard(): void {
     if (deepLinkSeatCode || savedMode === "3d" || (savedMode === null && shouldDefaultTo3d())) {
       void setViewMode("3d", false);
     }
+  }
+
+  const btnExtendHold = document.getElementById("btnExtendHold") as HTMLButtonElement | null;
+  const overlapWarningBanner = document.getElementById(
+    "overlapWarningBanner"
+  ) as HTMLDivElement | null;
+  const cancellationPolicySummary = document.getElementById(
+    "cancellationPolicySummary"
+  ) as HTMLDivElement | null;
+
+  if (btnExtendHold) {
+    btnExtendHold.addEventListener("click", async () => {
+      btnExtendHold.disabled = true;
+      const res = await extendHoldOnce(showtimeId);
+      if (!res.ok || !res.data) {
+        showToast(
+          "Không thể gia hạn",
+          getFriendlyErrorMessage(res.error, "Bạn đã sử dụng lượt gia hạn giữ ghế cho phiên này."),
+          "warning"
+        );
+        return;
+      }
+
+      startCountdown(res.data.newHoldExpiresAt);
+      btnExtendHold.textContent = "Đã gia hạn";
+      showToast(
+        "Đã gia hạn giữ ghế",
+        `Thời gian giữ ghế được cộng thêm ${res.data.extendedMinutes} phút.`,
+        "success"
+      );
+    });
+  }
+
+  if (currentUserId && overlapWarningBanner) {
+    void checkShowtimeOverlap(showtimeId).then((res) => {
+      if (res.ok && res.data?.hasOverlap && res.data.message) {
+        overlapWarningBanner.textContent = res.data.message;
+        overlapWarningBanner.classList.remove("d-none");
+      }
+    });
+  }
+
+  if (cancellationPolicySummary) {
+    void getCancellationPolicies().then((res) => {
+      if (!res.ok || !res.data || res.data.length === 0) {
+        cancellationPolicySummary.textContent =
+          "Hỗ trợ hủy vé trực tuyến trước giờ chiếu ít nhất 2 giờ.";
+        return;
+      }
+      const lines = res.data.map((t) =>
+        t.allowCancellation
+          ? `• ${t.name}: hoàn ${t.refundPercentage}%`
+          : `• ${t.name}: không hỗ trợ hoàn`
+      );
+      cancellationPolicySummary.innerHTML = `<div class="fw-medium mb-1">Chính sách hủy &amp; hoàn vé</div>${lines.join("<br />")}`;
+    });
   }
 
   updateSummary();

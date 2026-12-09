@@ -418,8 +418,15 @@
             <h2 class="h5 fw-medium mb-3">Tóm tắt vé</h2>
 
             <div id="countdownBox" class="alert alert-warning py-2 small d-none" role="timer" aria-live="polite">
-                Ghế bạn chọn được giữ trong: <strong id="countdownText">08:00</strong>
+                <div class="d-flex justify-content-between align-items-center gap-2">
+                    <span>Ghế được giữ trong: <strong id="countdownText">08:00</strong></span>
+                    <button id="btnExtendHold" type="button" class="btn btn-sm btn-cr-secondary py-0 px-2" style="font-size: 0.75rem;">
+                        +Gia hạn
+                    </button>
+                </div>
             </div>
+
+            <div id="overlapWarningBanner" class="alert alert-warning py-2 small d-none" role="status"></div>
 
             <div class="small mb-2">
                 <div class="text-secondary">Phim</div>
@@ -444,8 +451,12 @@
             </div>
 
             <div class="mb-3 mt-3">
-                <div class="small text-secondary">Tổng tạm tính</div>
+                <div class="small text-secondary">Tổng tạm tính <span class="text-muted">(đã gồm VAT)</span></div>
                 <div id="subtotalText" class="h4 fw-medium mb-0">0 đ</div>
+            </div>
+
+            <div id="cancellationPolicySummary" class="small text-secondary mb-3 p-2 rounded-3" style="background: var(--cr-surface-subtle); font-size: 0.8rem;">
+                Chính sách hủy/hoàn: Đang tải...
             </div>
 
             <div class="d-grid gap-2">

@@ -108,6 +108,23 @@ public interface IBookingService
         Guid userId,
         bool isStaffOrAdmin,
         CancellationToken cancellationToken = default);
+
+    Task<ExtendHoldResponse> ExtendHoldOnceAsync(
+        Guid showtimeId,
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<ShowtimeOverlapWarningDto> CheckOverlappingShowtimesAsync(
+        Guid showtimeId,
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyCollection<TicketCategoryDto>> GetTicketCategoriesAsync(
+        bool onlineOnly = false,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyCollection<CancellationPolicyTierDto>> GetCancellationPolicyTiersAsync(
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>

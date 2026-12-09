@@ -1,6 +1,7 @@
 using System.Data;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using CineRush.Application.Bookings.DTOs;
 using CineRush.Application.Bookings.Interfaces;
 using CineRush.Application.Common.Interfaces;
@@ -9,6 +10,7 @@ using CineRush.Application.Notifications;
 using CineRush.Domain.Common;
 using CineRush.Domain.Entities;
 using CineRush.Domain.Enums;
+using CineRush.Domain.Services;
 using CineRush.Infrastructure.Persistence;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
@@ -136,14 +138,102 @@ public sealed class BookingService : IBookingService
     {
         await _holdValidator.ValidateAndThrowAsync(request, cancellationToken);
 
-        var showtimeExists = await _db.Showtimes
+        var now = _clock.UtcNow;
+        var showtime = await _db.Showtimes
             .AsNoTracking()
-            .AnyAsync(s => s.Id == showtimeId && s.Status == ShowtimeStatus.Scheduled, cancellationToken);
+            .Include(s => s.Movie)
+            .Include(s => s.Auditorium)
+            .FirstOrDefaultAsync(s => s.Id == showtimeId && s.Status == ShowtimeStatus.Scheduled, cancellationToken);
 
-        if (!showtimeExists)
+        if (showtime is null)
             throw new DomainException("SHOWTIME_NOT_FOUND", "Active showtime not found.");
 
         var orderedSeatIds = request.ShowtimeSeatIds.Distinct().OrderBy(id => id).ToArray();
+
+        // Phase 5 configurable booking rules (Section 6.3)
+        var settings = await LoadBookingSettingsAsync(cancellationToken);
+        var cutoffMinutes = GetIntSetting(settings, "Booking.OnlineSalesCutoffMinutes", 15);
+        var maxSeatsPerUser = GetIntSetting(settings, "Booking.MaxSeatsPerUserPerShowtime", 8);
+        var enforceAge = GetBoolSetting(settings, "Booking.EnforceAgeRestriction", false);
+        var enforceNoOrphan = GetBoolSetting(settings, "Booking.EnforceNoOrphanSeat", false);
+        var youthCurfewHour = GetIntSetting(settings, "Booking.YouthCurfewHour", 22);
+
+        BookingRulesEngine.ValidateOnlineSalesCutoff(now, showtime.StartsAt, cutoffMinutes);
+
+        var existingConfirmedSeatCount = await _db.Tickets
+            .AsNoTracking()
+            .CountAsync(t =>
+                t.Booking.ShowtimeId == showtimeId &&
+                t.Booking.UserId == userId &&
+                t.Booking.Status == BookingStatus.Confirmed &&
+                t.Status != TicketStatus.Cancelled,
+                cancellationToken);
+
+        var existingOtherHeldCount = await _db.ShowtimeSeats
+            .AsNoTracking()
+            .CountAsync(ss =>
+                ss.ShowtimeId == showtimeId &&
+                ss.Status == ShowtimeSeatStatus.Held &&
+                ss.HeldByUserId == userId &&
+                ss.HoldExpiresAt > now &&
+                !orderedSeatIds.Contains(ss.Id),
+                cancellationToken);
+
+        BookingRulesEngine.ValidateMaxSeatsPerUserShowtime(
+            existingConfirmedSeatCount + existingOtherHeldCount,
+            orderedSeatIds.Length,
+            maxSeatsPerUser);
+
+        if (enforceAge)
+        {
+            var userDob = await _db.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => u.DateOfBirth)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var localStart = showtime.StartsAt.ToOffset(TimeSpan.FromHours(7));
+            BookingRulesEngine.ValidateAgeRestriction(
+                showtime.Movie.RatingLabel,
+                userDob,
+                localStart,
+                enforceAgeRestriction: true,
+                youthCurfewHour: youthCurfewHour);
+        }
+
+        if (enforceNoOrphan)
+        {
+            var allShowtimeSeats = await _db.ShowtimeSeats
+                .AsNoTracking()
+                .Include(ss => ss.Seat)
+                .Where(ss => ss.ShowtimeId == showtimeId)
+                .ToListAsync(cancellationToken);
+
+            var slots = allShowtimeSeats.Select(ss =>
+            {
+                var effectiveStatus = ss.GetEffectiveStatus(now);
+                var isAvail = effectiveStatus == ShowtimeSeatStatus.Available ||
+                              (effectiveStatus == ShowtimeSeatStatus.Held && ss.HeldByUserId == userId);
+                return new SeatGridSlot(
+                    ss.Id,
+                    ss.Seat.RowLabel,
+                    ss.Seat.ColNumber,
+                    ss.Seat.SeatCode,
+                    ss.Seat.SeatType,
+                    ss.Seat.IsAccessible,
+                    isAvail);
+            }).ToArray();
+
+            var aisles = showtime.Auditorium.ParseAisleAfterColumns();
+            var orphanCheck = BookingRulesEngine.ValidateNoOrphanSingleSeat(slots, orderedSeatIds, aisles);
+            if (!orphanCheck.IsValid)
+            {
+                throw new DomainException(
+                    "ORPHAN_SINGLE_SEAT",
+                    orphanCheck.Message ?? "Không thể để trống 1 ghế lẻ giữa các ghế đã chọn.");
+            }
+        }
+
         var selectedStrategy = strategyOverride ?? _options.DefaultLockStrategy;
 
         if (!_strategies.TryGetValue(selectedStrategy, out var strategy))
@@ -237,6 +327,7 @@ public sealed class BookingService : IBookingService
                 throw new DomainException("SHOWTIME_NOT_FOUND", "Showtime not found or no longer available.");
 
             var seats = await _db.ShowtimeSeats
+                .Include(s => s.Seat)
                 .Where(s => s.ShowtimeId == request.ShowtimeId && orderedSeatIds.Contains(s.Id))
                 .OrderBy(s => s.Id)
                 .ToListAsync(cancellationToken);
@@ -257,7 +348,38 @@ public sealed class BookingService : IBookingService
                 }
             }
 
-            var seatSubtotal = seats.Sum(s => s.Price);
+            TicketCategory? ticketCategory = null;
+            if (!string.IsNullOrWhiteSpace(request.TicketCategoryCode))
+            {
+                var catCode = request.TicketCategoryCode.Trim().ToUpperInvariant();
+                ticketCategory = await _db.TicketCategories
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(c => c.Code == catCode && c.IsActive, cancellationToken);
+
+                if (ticketCategory is null)
+                    throw new DomainException("TICKET_CATEGORY_NOT_FOUND", $"Loại vé '{catCode}' không tồn tại hoặc đã ngừng áp dụng.");
+                if (!ticketCategory.OnlineEnabled)
+                    throw new DomainException("TICKET_CATEGORY_POS_ONLY", $"Loại vé '{ticketCategory.Name}' chỉ bán trực tiếp tại quầy và yêu cầu xuất trình giấy tờ.");
+            }
+
+            var seatPriceLines = seats.Select(s =>
+            {
+                var finalSeatPrice = ticketCategory is not null
+                    ? ticketCategory.ApplyDiscount(s.Price)
+                    : s.Price;
+                return new
+                {
+                    seatCode = s.Seat.SeatCode,
+                    seatType = s.Seat.SeatType.ToString(),
+                    ticketCategoryCode = ticketCategory?.Code ?? "ADULT",
+                    requiresIdCheck = ticketCategory?.RequiresIdCheck ?? false,
+                    listPrice = s.Price,
+                    categoryDiscount = s.Price - finalSeatPrice,
+                    finalPrice = finalSeatPrice
+                };
+            }).ToArray();
+
+            var seatSubtotal = seatPriceLines.Sum(x => x.finalPrice);
             var orderFoodItems = new List<OrderFoodItem>();
             decimal foodSubtotal = 0m;
 
@@ -304,6 +426,22 @@ public sealed class BookingService : IBookingService
             var expiresAt = seats.Min(s => s.HoldExpiresAt!.Value);
             var bookingCode = GenerateCode("CR");
             var booking = new Booking(bookingCode, userId, showtime.Id, subtotal, discount, expiresAt, voucher?.Id);
+
+            var breakdownPayload = new
+            {
+                ticketCategoryCode = ticketCategory?.Code ?? "ADULT",
+                ticketCategoryName = ticketCategory?.Name ?? "Người lớn",
+                requiresIdCheck = ticketCategory?.RequiresIdCheck ?? false,
+                seats = seatPriceLines,
+                seatSubtotal,
+                foodSubtotal,
+                voucherCode = voucher?.Code,
+                voucherDiscount = discount,
+                totalAmount = booking.TotalAmount,
+                vatIncluded = true,
+                snapshotAtUtc = now
+            };
+            booking.AttachPriceBreakdown(JsonSerializer.Serialize(breakdownPayload), now);
 
             _db.Bookings.Add(booking);
 
@@ -432,6 +570,7 @@ public sealed class BookingService : IBookingService
                 booking.Confirm(now);
                 payment.MarkSucceeded(now);
 
+                var (ticketCategoryCode, requiresIdCheck) = ParseTicketCategoryFromBreakdown(booking.PriceBreakdownJson);
                 var seatIds = booking.ShowtimeSeats.Select(s => s.Id).ToArray();
                 foreach (var seat in booking.ShowtimeSeats)
                 {
@@ -441,7 +580,13 @@ public sealed class BookingService : IBookingService
                     {
                         var ticketCode = GenerateCode("TKT");
                         var qrPayloadHash = ComputeQrHash(booking.Id, seat.Id, ticketCode);
-                        _db.Tickets.Add(new Ticket(booking.Id, seat.Id, ticketCode, qrPayloadHash));
+                        _db.Tickets.Add(new Ticket(
+                            booking.Id,
+                            seat.Id,
+                            ticketCode,
+                            qrPayloadHash,
+                            ticketCategoryCode: ticketCategoryCode,
+                            requiresIdCheck: requiresIdCheck));
                     }
                 }
 
@@ -512,7 +657,7 @@ public sealed class BookingService : IBookingService
         var executionStrategy = _db.Database.CreateExecutionStrategy();
         var minimumNotice = TimeSpan.FromHours(_options.CancellationNoticeHours);
 
-        var (showtimeId, releasedSeatIds) = await executionStrategy.ExecuteAsync(async () =>
+        var (showtimeId, releasedSeatIds, refundAmount, policyLabel) = await executionStrategy.ExecuteAsync(async () =>
         {
             await using var tx = await _db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
             var now = _clock.UtcNow;
@@ -530,7 +675,30 @@ public sealed class BookingService : IBookingService
             if (!isAdmin && booking.UserId != userId)
                 throw new DomainException("BOOKING_FORBIDDEN", "You do not have permission to cancel this booking.");
 
-            booking.Cancel(now, booking.Showtime.StartsAt, minimumNotice);
+            decimal computedRefund = booking.TotalAmount;
+            string appliedReason = isAdmin ? "Hủy bởi quản trị viên" : "Khách hàng yêu cầu hủy vé";
+
+            var policyTiers = await _db.CancellationPolicyTiers
+                .AsNoTracking()
+                .Where(t => t.IsActive)
+                .ToListAsync(cancellationToken);
+
+            if (policyTiers.Count > 0)
+            {
+                var eval = PricingEngine.EvaluateCancellationTier(now, booking.Showtime.StartsAt, booking.TotalAmount, policyTiers);
+                if (!eval.Allowed && !isAdmin)
+                {
+                    throw new DomainException("BOOKING_CANCEL_TOO_LATE", eval.PolicyMessage);
+                }
+
+                computedRefund = isAdmin ? booking.TotalAmount : eval.RefundAmount;
+                appliedReason = isAdmin ? "Hủy bởi quản trị viên (hoàn 100%)" : eval.TierName;
+                booking.CancelWithRefund(now, computedRefund, appliedReason);
+            }
+            else
+            {
+                booking.Cancel(now, booking.Showtime.StartsAt, minimumNotice);
+            }
 
             foreach (var payment in booking.Payments.Where(p => p.Status == PaymentStatus.Succeeded))
             {
@@ -557,7 +725,7 @@ public sealed class BookingService : IBookingService
 
             await _db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
-            return (booking.ShowtimeId, seatIds);
+            return (booking.ShowtimeId, seatIds, computedRefund, appliedReason);
         });
 
         if (releasedSeatIds.Length > 0)
@@ -572,7 +740,7 @@ public sealed class BookingService : IBookingService
             userId,
             "BookingCancelled",
             "Đơn đặt vé đã được hủy",
-            "Đơn vé của bạn đã được hủy thành công và ghế đã được mở lại.",
+            $"Đơn vé của bạn đã được hủy ({policyLabel}). Số tiền hoàn dự kiến: {refundAmount:N0} đ.",
             "/Bookings/MyBookings",
             cancellationToken);
 
@@ -739,7 +907,180 @@ public sealed class BookingService : IBookingService
             seatCodes,
             latestPayment,
             tickets,
-            foodItems);
+            foodItems,
+            booking.PriceBreakdownJson,
+            booking.RefundAmount,
+            booking.CancellationReason);
+    }
+
+    public async Task<ExtendHoldResponse> ExtendHoldOnceAsync(
+        Guid showtimeId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var now = _clock.UtcNow;
+        var settings = await LoadBookingSettingsAsync(cancellationToken);
+        var extendMinutes = Math.Clamp(GetIntSetting(settings, "Booking.HoldExtendMinutes", 5), 1, 15);
+        var extra = TimeSpan.FromMinutes(extendMinutes);
+
+        var heldSeats = await _db.ShowtimeSeats
+            .Where(ss =>
+                ss.ShowtimeId == showtimeId &&
+                ss.Status == ShowtimeSeatStatus.Held &&
+                ss.HeldByUserId == userId &&
+                ss.HoldExpiresAt > now)
+            .ToListAsync(cancellationToken);
+
+        if (heldSeats.Count == 0)
+            throw new DomainException("SEAT_HOLD_EXPIRED_OR_INVALID", "Bạn không có ghế nào đang giữ cho suất chiếu này.");
+
+        foreach (var seat in heldSeats)
+        {
+            seat.ExtendHoldOnce(userId, now, extra);
+        }
+
+        var seatIds = heldSeats.Select(s => s.Id).ToArray();
+        var newExpiresAt = heldSeats.Min(s => s.HoldExpiresAt!.Value);
+
+        var activeHolds = await _db.ActiveSeatHolds
+            .Where(h => seatIds.Contains(h.ShowtimeSeatId) && h.UserId == userId)
+            .ToListAsync(cancellationToken);
+        foreach (var h in activeHolds)
+        {
+            h.ExtendExpiration(newExpiresAt);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await NotifySeatsSafeAsync(
+            showtimeId,
+            seatIds.Select(id => new SeatStateChangedEvent(id, ShowtimeSeatStatus.Held, userId, newExpiresAt, "HoldExtended")).ToArray(),
+            cancellationToken);
+
+        return new ExtendHoldResponse(showtimeId, seatIds, newExpiresAt, extendMinutes);
+    }
+
+    public async Task<ShowtimeOverlapWarningDto> CheckOverlappingShowtimesAsync(
+        Guid showtimeId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var target = await _db.Showtimes
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == showtimeId, cancellationToken);
+
+        if (target is null)
+            return new ShowtimeOverlapWarningDto(false, null, null, null, null);
+
+        var existingBookings = await _db.Bookings
+            .AsNoTracking()
+            .Include(b => b.Showtime).ThenInclude(s => s.Movie)
+            .Where(b =>
+                b.UserId == userId &&
+                b.Status == BookingStatus.Confirmed &&
+                b.ShowtimeId != showtimeId &&
+                b.Showtime.Status == ShowtimeStatus.Scheduled &&
+                b.Showtime.EndsAt > target.StartsAt &&
+                b.Showtime.StartsAt < target.EndsAt)
+            .OrderBy(b => b.Showtime.StartsAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (existingBookings is null)
+            return new ShowtimeOverlapWarningDto(false, null, null, null, null);
+
+        var localStart = existingBookings.Showtime.StartsAt.ToOffset(TimeSpan.FromHours(7));
+        return new ShowtimeOverlapWarningDto(
+            true,
+            existingBookings.Showtime.Movie.Title,
+            existingBookings.Showtime.StartsAt,
+            existingBookings.BookingCode,
+            $"Lưu ý: Suất chiếu này trùng giờ với vé \"{existingBookings.Showtime.Movie.Title}\" ({localStart:HH:mm dd/MM}) trong đơn {existingBookings.BookingCode} của bạn.");
+    }
+
+    public async Task<IReadOnlyCollection<TicketCategoryDto>> GetTicketCategoriesAsync(
+        bool onlineOnly = false,
+        CancellationToken cancellationToken = default)
+    {
+        var query = _db.TicketCategories.AsNoTracking().Where(c => c.IsActive);
+        if (onlineOnly)
+            query = query.Where(c => c.OnlineEnabled);
+
+        return await query
+            .OrderBy(c => c.SortOrder)
+            .ThenBy(c => c.Name)
+            .Select(c => new TicketCategoryDto(
+                c.Id,
+                c.Code,
+                c.Name,
+                c.Description,
+                c.DiscountType.ToString(),
+                c.DiscountValue,
+                c.OnlineEnabled,
+                c.PosEnabled,
+                c.RequiresIdCheck,
+                c.MinAge,
+                c.MaxAge))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<CancellationPolicyTierDto>> GetCancellationPolicyTiersAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _db.CancellationPolicyTiers
+            .AsNoTracking()
+            .Where(t => t.IsActive)
+            .OrderByDescending(t => t.MinHoursBeforeShowtime)
+            .Select(t => new CancellationPolicyTierDto(
+                t.Id,
+                t.Name,
+                t.MinHoursBeforeShowtime,
+                t.RefundPercentage,
+                t.AllowCancellation,
+                t.Description))
+            .ToListAsync(cancellationToken);
+    }
+
+    private async Task<Dictionary<string, string>> LoadBookingSettingsAsync(CancellationToken cancellationToken)
+    {
+        var keys = new[]
+        {
+            "Booking.OnlineSalesCutoffMinutes",
+            "Booking.MaxSeatsPerUserPerShowtime",
+            "Booking.HoldExtendMinutes",
+            "Booking.EnforceAgeRestriction",
+            "Booking.EnforceNoOrphanSeat",
+            "Booking.YouthCurfewHour"
+        };
+
+        return await _db.SystemSettings
+            .AsNoTracking()
+            .Where(s => keys.Contains(s.Key))
+            .ToDictionaryAsync(s => s.Key, s => s.Value, StringComparer.OrdinalIgnoreCase, cancellationToken);
+    }
+
+    private static int GetIntSetting(IReadOnlyDictionary<string, string> settings, string key, int fallback) =>
+        settings.TryGetValue(key, out var raw) && int.TryParse(raw, out var parsed) ? parsed : fallback;
+
+    private static bool GetBoolSetting(IReadOnlyDictionary<string, string> settings, string key, bool fallback) =>
+        settings.TryGetValue(key, out var raw) && bool.TryParse(raw, out var parsed) ? parsed : fallback;
+
+    private static (string Code, bool RequiresIdCheck) ParseTicketCategoryFromBreakdown(string? breakdownJson)
+    {
+        if (string.IsNullOrWhiteSpace(breakdownJson))
+            return ("ADULT", false);
+
+        try
+        {
+            using var doc = JsonDocument.Parse(breakdownJson);
+            var root = doc.RootElement;
+            var code = root.TryGetProperty("ticketCategoryCode", out var codeEl) ? codeEl.GetString() ?? "ADULT" : "ADULT";
+            var reqId = root.TryGetProperty("requiresIdCheck", out var idEl) && idEl.GetBoolean();
+            return (code, reqId);
+        }
+        catch
+        {
+            return ("ADULT", false);
+        }
     }
 
     private async Task NotifySeatsSafeAsync(

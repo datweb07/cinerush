@@ -25,6 +25,11 @@ public class Booking : BaseEntity
     public DateTimeOffset? ConfirmedAt { get; private set; }
     public DateTimeOffset? CancelledAt { get; private set; }
 
+    // Additive Phase 5 snapshot & tiered refund metadata
+    public string? PriceBreakdownJson { get; private set; }
+    public decimal? RefundAmount { get; private set; }
+    public string? CancellationReason { get; private set; }
+
     public ICollection<ShowtimeSeat> ShowtimeSeats { get; private set; } = new List<ShowtimeSeat>();
     public ICollection<OrderFoodItem> FoodItems { get; private set; } = new List<OrderFoodItem>();
     public ICollection<Payment> Payments { get; private set; } = new List<Payment>();
@@ -84,6 +89,24 @@ public class Booking : BaseEntity
 
         Status = BookingStatus.Cancelled;
         CancelledAt = utcNow;
+        Touch(utcNow);
+    }
+
+    public void AttachPriceBreakdown(string breakdownJson, DateTimeOffset utcNow)
+    {
+        PriceBreakdownJson = breakdownJson;
+        Touch(utcNow);
+    }
+
+    public void CancelWithRefund(DateTimeOffset utcNow, decimal refundAmount, string? reason)
+    {
+        if (Status is BookingStatus.Cancelled or BookingStatus.Expired)
+            throw new DomainException("BOOKING_ALREADY_CLOSED", $"Booking is already '{Status}'.");
+
+        Status = BookingStatus.Cancelled;
+        CancelledAt = utcNow;
+        RefundAmount = Math.Max(0m, Math.Min(TotalAmount, refundAmount));
+        CancellationReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
         Touch(utcNow);
     }
 

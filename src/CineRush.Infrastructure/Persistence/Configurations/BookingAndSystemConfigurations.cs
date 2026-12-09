@@ -34,6 +34,9 @@ public sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         builder.Property(x => x.SubtotalAmount).HasPrecision(12, 2);
         builder.Property(x => x.DiscountAmount).HasPrecision(12, 2);
         builder.Property(x => x.TotalAmount).HasPrecision(12, 2);
+        builder.Property(x => x.PriceBreakdownJson).HasColumnType("text");
+        builder.Property(x => x.RefundAmount).HasPrecision(12, 2);
+        builder.Property(x => x.CancellationReason).HasMaxLength(300);
 
         builder.HasOne<ApplicationUser>()
             .WithMany()
@@ -93,6 +96,7 @@ public sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
         builder.Property(x => x.QrImageUrl).HasColumnType("text");
         builder.Property(x => x.QrImagePublicId).HasMaxLength(255);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(x => x.TicketCategoryCode).HasMaxLength(32);
 
         builder.HasOne(x => x.Booking)
             .WithMany(b => b.Tickets)

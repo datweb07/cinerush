@@ -40,6 +40,7 @@ public sealed class DatabaseSeeder
         await SeedRichCatalogIfEnabledAsync(cancellationToken);
         await SeedVouchersAsync(cancellationToken);
         await SeedFoodItemsAsync(cancellationToken);
+        await SeedPricingAndPoliciesAsync(cancellationToken);
         await SeedCmsAndSettingsAsync(cancellationToken);
     }
 
@@ -379,19 +380,71 @@ public sealed class DatabaseSeeder
             ], cancellationToken);
         }
 
-        if (!await _db.SystemSettings.AnyAsync(cancellationToken))
+        var desiredSettings = new[]
         {
-            await _db.SystemSettings.AddRangeAsync(
+            new SystemSetting("Booking.SeatHoldMinutes", "8", "Booking", "Thời gian giữ ghế tạm thời (phút)"),
+            new SystemSetting("Booking.CancellationNoticeHours", "2", "Booking", "Hạn hủy vé trước giờ chiếu (giờ)"),
+            new SystemSetting("Booking.OnlineSalesCutoffMinutes", "15", "Booking", "Đóng bán vé trực tuyến trước giờ chiếu (phút)"),
+            new SystemSetting("Booking.MaxSeatsPerOrder", "8", "Booking", "Số ghế tối đa mỗi đơn đặt vé"),
+            new SystemSetting("Booking.MaxSeatsPerUserPerShowtime", "8", "Booking", "Số ghế tối đa mỗi khách cho một suất chiếu"),
+            new SystemSetting("Booking.HoldExtendMinutes", "5", "Booking", "Số phút gia hạn giữ ghế (tối đa 1 lần)"),
+            new SystemSetting("Booking.EnforceAgeRestriction", "false", "Booking", "Bắt buộc kiểm tra độ tuổi T16/T18 theo ngày sinh khi giữ ghế"),
+            new SystemSetting("Booking.EnforceNoOrphanSeat", "false", "Booking", "Chặn để lại 1 ghế trống lẻ giữa ghế đã chọn và ghế đã bán/lối đi"),
+            new SystemSetting("Booking.YouthCurfewHour", "22", "Booking", "Khung giờ muộn hạn chế khách dưới 16 tuổi (giờ địa phương)"),
+            new SystemSetting("Feature.EnableLoyalty", "true", "FeatureFlags", "Bật chương trình tích & đổi điểm thành viên"),
+            new SystemSetting("Feature.EnableFoodOrdering", "true", "FeatureFlags", "Cho phép đặt bắp nước/combo cùng vé"),
+            new SystemSetting("feature.seat3d.enabled", "true", "FeatureFlags", "Bật chế độ xem phòng chiếu 3D và xem thử từ ghế"),
+            new SystemSetting("Reviews.RequireConfirmedBooking", "false", "Reviews", "Chỉ cho phép khách đã mua vé gửi đánh giá"),
+            new SystemSetting("Brand.Hotline", "1900 6868", "Brand", "Số hotline chăm sóc khách hàng"),
+            new SystemSetting("Brand.SupportEmail", "hotro@cinerush.vn", "Brand", "Email hỗ trợ khách hàng")
+        };
+
+        var existingKeys = (await _db.SystemSettings.AsNoTracking().Select(s => s.Key).ToListAsync(cancellationToken))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var setting in desiredSettings)
+        {
+            if (!existingKeys.Contains(setting.Key))
+            {
+                await _db.SystemSettings.AddAsync(setting, cancellationToken);
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task SeedPricingAndPoliciesAsync(CancellationToken cancellationToken)
+    {
+        if (!await _db.TicketCategories.AnyAsync(cancellationToken))
+        {
+            await _db.TicketCategories.AddRangeAsync(
             [
-                new SystemSetting("Booking.SeatHoldMinutes", "8", "Booking", "Thời gian giữ ghế tạm thời (phút)"),
-                new SystemSetting("Booking.CancellationNoticeHours", "2", "Booking", "Hạn hủy vé trước giờ chiếu (giờ)"),
-                new SystemSetting("Feature.EnableLoyalty", "true", "FeatureFlags", "Bật chương trình tích & đổi điểm thành viên"),
-                new SystemSetting("Feature.EnableFoodOrdering", "true", "FeatureFlags", "Cho phép đặt bắp nước/combo cùng vé"),
-                new SystemSetting("feature.seat3d.enabled", "true", "FeatureFlags", "Bật chế độ xem phòng chiếu 3D và xem thử từ ghế"),
-                new SystemSetting("Booking.OnlineSalesCutoffMinutes", "15", "Booking", "Đóng bán vé trực tuyến trước giờ chiếu (phút)"),
-                new SystemSetting("Reviews.RequireConfirmedBooking", "false", "Reviews", "Chỉ cho phép khách đã mua vé gửi đánh giá"),
-                new SystemSetting("Brand.Hotline", "1900 6868", "Brand", "Số hotline chăm sóc khách hàng"),
-                new SystemSetting("Brand.SupportEmail", "hotro@cinerush.vn", "Brand", "Email hỗ trợ khách hàng")
+                new TicketCategory("ADULT", "Người lớn", "Giá vé tiêu chuẩn áp dụng cho mọi khách hàng.", DiscountType.Percentage, 0m, onlineEnabled: true, posEnabled: true, requiresIdCheck: false, sortOrder: 1),
+                new TicketCategory("STUDENT", "Học sinh - Sinh viên / U22", "Áp dụng tại quầy khi xuất trình thẻ HSSV hoặc CCCD dưới 22 tuổi.", DiscountType.Percentage, 20m, onlineEnabled: false, posEnabled: true, requiresIdCheck: true, minAge: 12, maxAge: 22, sortOrder: 2),
+                new TicketCategory("CHILD", "Trẻ em", "Áp dụng tại quầy cho trẻ em dưới 1,3m hoặc dưới 12 tuổi.", DiscountType.Percentage, 30m, onlineEnabled: false, posEnabled: true, requiresIdCheck: true, minAge: 3, maxAge: 12, sortOrder: 3),
+                new TicketCategory("SENIOR", "Người cao tuổi", "Áp dụng tại quầy cho khách hàng từ 55 tuổi trở lên (xuất trình CCCD).", DiscountType.Percentage, 25m, onlineEnabled: false, posEnabled: true, requiresIdCheck: true, minAge: 55, maxAge: null, sortOrder: 4),
+                new TicketCategory("MEMBER", "Thành viên CineRush", "Ưu đãi thành viên đã đăng nhập tài khoản CineRush.", DiscountType.Percentage, 5m, onlineEnabled: true, posEnabled: true, requiresIdCheck: false, sortOrder: 5)
+            ], cancellationToken);
+        }
+
+        if (!await _db.SeatSurchargeRules.AnyAsync(cancellationToken))
+        {
+            // Defaults reproduce exact Showtime.CalculateSeatPrice multipliers (Standard 1.0, VIP 1.25, Couple 2.10)
+            await _db.SeatSurchargeRules.AddRangeAsync(
+            [
+                new SeatSurchargeRule("Phụ thu ghế VIP", SeatType.Vip, null, 1.25m, 0m, 10),
+                new SeatSurchargeRule("Phụ thu ghế đôi (Couple)", SeatType.Couple, null, 2.10m, 0m, 10),
+                new SeatSurchargeRule("Ghế tiêu chuẩn", SeatType.Standard, null, 1.00m, 0m, 1)
+            ], cancellationToken);
+        }
+
+        if (!await _db.CancellationPolicyTiers.AnyAsync(cancellationToken))
+        {
+            await _db.CancellationPolicyTiers.AddRangeAsync(
+            [
+                new CancellationPolicyTier("Hủy trước từ 24 giờ", 24, 100m, true, "Hoàn 100% giá trị đơn hàng khi hủy trước giờ chiếu ít nhất 24 giờ."),
+                new CancellationPolicyTier("Hủy trước từ 2 đến dưới 24 giờ", 2, 50m, true, "Hoàn 50% giá trị đơn hàng khi hủy trước giờ chiếu từ 2 đến dưới 24 giờ."),
+                new CancellationPolicyTier("Hủy trong vòng 2 giờ trước giờ chiếu", 0, 0m, false, "Không hỗ trợ hủy hoặc hoàn tiền trong vòng 2 giờ trước giờ chiếu.")
             ], cancellationToken);
         }
 

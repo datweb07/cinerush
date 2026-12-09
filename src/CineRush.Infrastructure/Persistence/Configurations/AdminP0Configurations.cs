@@ -35,6 +35,9 @@ public sealed class PricingRuleConfiguration : IEntityTypeConfiguration<PricingR
         builder.Property(x => x.Name).HasMaxLength(150).IsRequired();
         builder.Property(x => x.Multiplier).HasPrecision(5, 2);
         builder.Property(x => x.FlatAdjustment).HasPrecision(12, 2);
+        builder.Property(x => x.Experience).HasMaxLength(32);
+        builder.Property(x => x.TicketCategoryCode).HasMaxLength(32);
+        builder.Property(x => x.FlatOverridePrice).HasPrecision(12, 2);
 
         builder.HasIndex(x => new { x.IsActive, x.Priority }).HasDatabaseName("ix_pricing_rules_active_priority");
     }

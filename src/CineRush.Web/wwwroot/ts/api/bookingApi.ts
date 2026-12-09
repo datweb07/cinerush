@@ -68,3 +68,49 @@ export function checkoutPayment(
     body: { bookingId, paymentMethod },
   });
 }
+
+export interface ExtendHoldResponse {
+  showtimeId: string;
+  showtimeSeatIds: string[];
+  newHoldExpiresAt: string;
+  extendedMinutes: number;
+}
+
+export interface ShowtimeOverlapWarningDto {
+  hasOverlap: boolean;
+  conflictingMovieTitle?: string | null;
+  conflictingStartsAt?: string | null;
+  conflictingBookingCode?: string | null;
+  message?: string | null;
+}
+
+export interface CancellationPolicyTierDto {
+  id: string;
+  name: string;
+  minHoursBeforeShowtime: number;
+  refundPercentage: number;
+  allowCancellation: boolean;
+  description: string;
+}
+
+export function extendHoldOnce(showtimeId: string): Promise<ApiResponse<ExtendHoldResponse>> {
+  return apiRequest<ExtendHoldResponse>(
+    `/api/v1/showtimes/${encodeURIComponent(showtimeId)}/holds/extend`,
+    { method: "POST" }
+  );
+}
+
+export function checkShowtimeOverlap(
+  showtimeId: string
+): Promise<ApiResponse<ShowtimeOverlapWarningDto>> {
+  return apiRequest<ShowtimeOverlapWarningDto>(
+    `/api/v1/showtimes/${encodeURIComponent(showtimeId)}/overlap-check`,
+    { method: "GET" }
+  );
+}
+
+export function getCancellationPolicies(): Promise<ApiResponse<CancellationPolicyTierDto[]>> {
+  return apiRequest<CancellationPolicyTierDto[]>("/api/v1/showtimes/cancellation-policies", {
+    method: "GET",
+  });
+}

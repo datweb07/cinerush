@@ -135,7 +135,8 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         if (code.EndsWith("_ALREADY_EXISTS", StringComparison.Ordinal) ||
             code.EndsWith("_CONFLICT", StringComparison.Ordinal) ||
             code.StartsWith("SEAT_ALREADY_", StringComparison.Ordinal) ||
-            code.StartsWith("TICKET_ALREADY_", StringComparison.Ordinal))
+            code.StartsWith("TICKET_ALREADY_", StringComparison.Ordinal) ||
+            code == "HOLD_ALREADY_EXTENDED")
         {
             return (StatusCodes.Status409Conflict, "Conflict", code, ex.Message);
         }
