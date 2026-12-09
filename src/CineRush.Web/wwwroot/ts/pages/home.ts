@@ -226,13 +226,7 @@ function initQuickBookingBar(): void {
       value: st.id,
       label: `${formatTimeVi(st.startsAt)} · ${st.auditoriumName} · Còn ${st.availableSeats} ghế · ${formatVnd(st.basePrice)}`,
     }));
-    populateSelect(
-      showtimeSelect,
-      "Chọn suất",
-      showtimeItems,
-      state.showtimeId,
-      !state.dateKey
-    );
+    populateSelect(showtimeSelect, "Chọn suất", showtimeItems, state.showtimeId, !state.dateKey);
 
     submitBtn.disabled = !state.showtimeId;
   }

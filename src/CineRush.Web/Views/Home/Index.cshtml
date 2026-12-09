@@ -1,5 +1,6 @@
 @using CineRush.Application.Movies.DTOs
 @using CineRush.Domain.Enums
+@using CineRush.Web.Infrastructure
 @using CineRush.Web.Models
 @model HomePageDataDto
 @{
@@ -103,7 +104,37 @@
         <div class="cr-poster-rail">
             @foreach (var movie in Model.FeaturedMovies)
             {
-                <partial name="Partials/_MovieCard" model="movie" />
+                var posterSrc = ImageUrlHelper.Optimize(movie.PosterUrl, 480);
+                var posterSrcSet = ImageUrlHelper.BuildSrcSet(movie.PosterUrl);
+                var primaryGenre = movie.Genres.FirstOrDefault() ?? "Điện ảnh";
+                var ratingLabel = string.IsNullOrWhiteSpace(movie.RatingLabel) ? "P" : movie.RatingLabel.Trim().ToUpperInvariant();
+                var metaLine = $"{primaryGenre} · {movie.DurationMinutes} phút · {ratingLabel}";
+                <article class="cr-movie-card">
+                    <a href="/phim/@movie.Slug" class="cr-movie-link">
+                        <div class="cr-movie-poster-wrap">
+                            @if (!string.IsNullOrWhiteSpace(posterSrc))
+                            {
+                                <img src="@posterSrc"
+                                     srcset="@posterSrcSet"
+                                     sizes="(max-width: 576px) 50vw, (max-width: 992px) 33vw, 224px"
+                                     alt="Poster phim @movie.Title"
+                                     loading="lazy"
+                                     decoding="async" />
+                            }
+                            else
+                            {
+                                <div class="cr-poster-fallback">
+                                    <span class="fw-medium px-2">@movie.Title</span>
+                                    <span class="small mt-1">@movie.DurationMinutes phút</span>
+                                </div>
+                            }
+                        </div>
+                        <div class="cr-movie-body">
+                            <h3 class="cr-movie-title">@movie.Title</h3>
+                            <p class="cr-movie-meta mb-0" title="@metaLine">@metaLine</p>
+                        </div>
+                    </a>
+                </article>
             }
         </div>
     </section>
@@ -112,7 +143,7 @@
 <!-- Now Showing -->
 <section class="mb-5 pb-2" aria-labelledby="headingNowShowing">
     <div class="cr-section-header">
-        <h2 id="headingNowShowing" class="cr-section-title">Đang chiếu</h2>
+        <h2 id="headingNowShowing" class="cr-section-title">Phim đang chiếu</h2>
         <a asp-controller="Movies" asp-action="Index" asp-route-status="@MovieStatus.NowShowing"
            class="small text-decoration-none fw-medium">
             Xem tất cả &rarr;
@@ -157,7 +188,7 @@
 <!-- Coming Soon -->
 <section class="mb-5 pb-2" aria-labelledby="headingComingSoon">
     <div class="cr-section-header">
-        <h2 id="headingComingSoon" class="cr-section-title">Sắp chiếu</h2>
+        <h2 id="headingComingSoon" class="cr-section-title">Phim sắp chiếu</h2>
         <a asp-controller="Movies" asp-action="Index" asp-route-status="@MovieStatus.ComingSoon"
            class="small text-decoration-none fw-medium">
             Xem tất cả &rarr;
@@ -229,7 +260,7 @@
     <hr class="cr-divider" />
     <section id="cinemas" class="mb-4" aria-labelledby="headingCinemas">
         <div class="cr-section-header">
-            <h2 id="headingCinemas" class="cr-section-title">Hệ thống rạp</h2>
+            <h2 id="headingCinemas" class="cr-section-title">Hệ thống rạp CineRush</h2>
             <a asp-controller="Cinemas" asp-action="Index" class="small text-decoration-none fw-medium">
                 Tất cả rạp &rarr;
             </a>
