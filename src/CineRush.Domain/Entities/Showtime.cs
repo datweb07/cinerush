@@ -15,6 +15,7 @@ public class Showtime : BaseEntity
     public DateTimeOffset EndsAt { get; private set; }
     public decimal BasePrice { get; private set; }
     public ShowtimeStatus Status { get; private set; } = ShowtimeStatus.Scheduled;
+    public bool SalesLocked { get; private set; }
 
     public ICollection<ShowtimeSeat> ShowtimeSeats { get; private set; } = new List<ShowtimeSeat>();
     public ICollection<Booking> Bookings { get; private set; } = new List<Booking>();
@@ -49,6 +50,22 @@ public class Showtime : BaseEntity
             throw new DomainException("SHOWTIME_ALREADY_COMPLETED", "Cannot cancel a completed showtime.");
 
         Status = ShowtimeStatus.Cancelled;
+        Touch(utcNow);
+    }
+
+    public void SetSalesLocked(bool locked, DateTimeOffset utcNow)
+    {
+        SalesLocked = locked;
+        Touch(utcNow);
+    }
+
+    public void Close(DateTimeOffset utcNow)
+    {
+        if (Status == ShowtimeStatus.Cancelled)
+            throw new DomainException("SHOWTIME_CANCELLED", "Không thể đóng suất chiếu đã hủy.");
+
+        Status = ShowtimeStatus.Completed;
+        SalesLocked = true;
         Touch(utcNow);
     }
 }

@@ -485,6 +485,90 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.ToTable("cancellation_policy_tiers", (string)null);
                 });
 
+            modelBuilder.Entity("CineRush.Domain.Entities.CashShift", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal?>("ActualCash")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("actual_cash");
+
+                    b.Property<decimal>("CardAndTransferTotal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("card_and_transfer_total");
+
+                    b.Property<Guid>("CinemaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cinema_id");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<decimal>("ExpectedCash")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("expected_cash");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("notes");
+
+                    b.Property<DateTimeOffset>("OpenedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("opened_at");
+
+                    b.Property<decimal>("OpeningCash")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("opening_cash");
+
+                    b.Property<Guid>("StaffUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("staff_user_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal?>("Variance")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("variance");
+
+                    b.Property<decimal>("WalletTotal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("wallet_total");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cash_shifts");
+
+                    b.HasIndex("CinemaId", "OpenedAt")
+                        .HasDatabaseName("ix_cash_shifts_cinema_opened");
+
+                    b.HasIndex("StaffUserId", "Status")
+                        .HasDatabaseName("ix_cash_shifts_staff_status");
+
+                    b.ToTable("cash_shifts", (string)null);
+                });
+
             modelBuilder.Entity("CineRush.Domain.Entities.Cinema", b =>
                 {
                     b.Property<Guid>("Id")
@@ -599,6 +683,45 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_cinema_food_inventory_pair");
 
                     b.ToTable("cinema_food_inventories", (string)null);
+                });
+
+            modelBuilder.Entity("CineRush.Domain.Entities.CinemaStaffAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CinemaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cinema_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("RoleScope")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("role_scope");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cinema_staff_assignments");
+
+                    b.HasIndex("UserId", "CinemaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cinema_staff_user_cinema");
+
+                    b.ToTable("cinema_staff_assignments", (string)null);
                 });
 
             modelBuilder.Entity("CineRush.Domain.Entities.CmsPage", b =>
@@ -1875,6 +1998,60 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.ToTable("seats", (string)null);
                 });
 
+            modelBuilder.Entity("CineRush.Domain.Entities.SeatBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BlockedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("blocked_by_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ShowtimeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("showtime_id");
+
+                    b.Property<Guid>("ShowtimeSeatId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("showtime_seat_id");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_seat_blocks");
+
+                    b.HasIndex("ShowtimeId", "IsActive")
+                        .HasDatabaseName("ix_seat_blocks_showtime_active");
+
+                    b.HasIndex("ShowtimeSeatId", "IsActive")
+                        .HasDatabaseName("ix_seat_blocks_seat_active");
+
+                    b.ToTable("seat_blocks", (string)null);
+                });
+
             modelBuilder.Entity("CineRush.Domain.Entities.SeatSurchargeRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1960,6 +2137,10 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("MovieId")
                         .HasColumnType("uuid")
                         .HasColumnName("movie_id");
+
+                    b.Property<bool>("SalesLocked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sales_locked");
 
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone")

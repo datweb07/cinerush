@@ -18,13 +18,15 @@
     <form asp-action="Index" method="get" class="d-flex flex-wrap gap-2 align-items-end">
         <div>
             <label for="fromDate" class="form-label small mb-1">Từ ngày</label>
-            <input id="fromDate" type="date" name="fromDate" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+            <input id="fromDate" type="date" name="fromDate" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm cr-input-pill" />
         </div>
         <div>
             <label for="toDate" class="form-label small mb-1">Đến ngày</label>
-            <input id="toDate" type="date" name="toDate" value="@Model.ToDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+            <input id="toDate" type="date" name="toDate" value="@Model.ToDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm cr-input-pill" />
         </div>
-        <button type="submit" class="btn btn-brand btn-sm cr-touch px-3">Lọc</button>
+        <button type="submit" class="btn btn-cr-primary btn-sm cr-touch px-3">Lọc</button>
+        <a href="/api/v1/admin/ops/reports/excel?fromDate=@Model.FromDate.ToString("yyyy-MM-dd")&amp;toDate=@Model.ToDate.ToString("yyyy-MM-dd")"
+           class="btn btn-cr-secondary btn-sm cr-touch px-3">Xuất Excel</a>
     </form>
 </div>
 
@@ -32,7 +34,7 @@
     <div class="col-sm-6 col-xl-3">
         <div class="cr-card p-3 h-100">
             <div class="small text-secondary">Doanh thu kỳ này</div>
-            <div class="h4 fw-bold mt-1 mb-1" style="color: var(--cr-brand);">@Model.PeriodRevenue.ToString("N0") đ</div>
+            <div class="h4 fw-medium mt-1 mb-1">@Model.PeriodRevenue.ToString("N0") đ</div>
             <div class="small @growthClass">
                 @growthSign@Model.RevenueGrowthPercent.ToString("0.#")% so với kỳ trước (@Model.PreviousPeriodRevenue.ToString("N0") đ)
             </div>
@@ -61,10 +63,47 @@
     </div>
 </div>
 
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var canvas = document.getElementById('adminRevenueChart');
+            if (!canvas || typeof Chart === 'undefined') return;
+            var labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueByDay.Select(d => d.DateLabel)));
+            var values = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueByDay.Select(d => d.Revenue)));
+            new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Doanh thu (VND)',
+                        data: values,
+                        backgroundColor: '#1A73E8',
+                        borderRadius: 6,
+                        maxBarThickness: 28
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#5F6368', font: { size: 11 } } },
+                        y: { grid: { color: '#DADCE0' }, ticks: { color: '#5F6368', font: { size: 11 } } }
+                    }
+                }
+            });
+        });
+    </script>
+}
+
 <div class="row g-4 mb-4">
     <div class="col-lg-7">
         <div class="cr-card p-3 h-100">
-            <h2 class="h6 fw-bold mb-3">Doanh thu theo ngày</h2>
+            <h2 class="h6 fw-medium mb-3">Doanh thu theo ngày</h2>
+            <div class="mb-3" style="height: 210px;">
+                <canvas id="adminRevenueChart" aria-label="Biểu đồ doanh thu theo ngày"></canvas>
+            </div>
             <div class="table-responsive">
                 <table class="table table-sm small align-middle mb-0">
                     <thead>
@@ -185,3 +224,37 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var canvas = document.getElementById('adminRevenueChart');
+            if (!canvas || typeof Chart === 'undefined') return;
+            var labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueByDay.Select(d => d.DateLabel)));
+            var values = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueByDay.Select(d => d.Revenue)));
+            new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Doanh thu (VND)',
+                        data: values,
+                        backgroundColor: '#1A73E8',
+                        borderRadius: 6,
+                        maxBarThickness: 28
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#5F6368', font: { size: 11 } } },
+                        y: { grid: { color: '#DADCE0' }, ticks: { color: '#5F6368', font: { size: 11 } } }
+                    }
+                }
+            });
+        });
+    </script>
+}

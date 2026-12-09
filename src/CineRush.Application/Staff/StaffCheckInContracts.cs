@@ -15,7 +15,10 @@ public sealed record TicketCheckInResultDto(
     string SeatCode,
     string CustomerName,
     TicketStatus Status,
-    DateTimeOffset CheckedInAt);
+    DateTimeOffset CheckedInAt,
+    bool RequiresIdCheck = false,
+    string? TicketCategoryCode = null,
+    string? IdCheckWarning = null);
 
 public interface ITicketCheckInService
 {
