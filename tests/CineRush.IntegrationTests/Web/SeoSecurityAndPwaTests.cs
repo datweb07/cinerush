@@ -24,11 +24,11 @@ public sealed class EmailTemplateBuilderTests
     }
 }
 
-public sealed class Phase8SeoSecurityAndPwaTests : IClassFixture<CineRushWebFactory>
+public sealed class SeoSecurityAndPwaTests : IClassFixture<CineRushWebFactory>
 {
     private readonly CineRushWebFactory _factory;
 
-    public Phase8SeoSecurityAndPwaTests(CineRushWebFactory factory)
+    public SeoSecurityAndPwaTests(CineRushWebFactory factory)
     {
         _factory = factory;
     }

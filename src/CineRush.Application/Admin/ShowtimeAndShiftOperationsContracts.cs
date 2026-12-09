@@ -60,7 +60,7 @@ public sealed record ReissueTicketRequest(string BookingCode, string Verificatio
 
 public sealed record ReissuedTicketDto(Guid TicketId, string OldTicketCode, string NewTicketCode, string SeatCode);
 
-public interface IAdminPhase7Service
+public interface IShowtimeAndShiftOperationsService
 {
     Task<bool> ToggleShowtimeSalesLockAsync(Guid showtimeId, CancellationToken cancellationToken = default);
     Task CloseShowtimeAsync(Guid showtimeId, CancellationToken cancellationToken = default);

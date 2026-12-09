@@ -337,7 +337,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminManagementService, AdminManagementService>();
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IAdminOperationsService, AdminOperationsService>();
-        services.AddScoped<IAdminPhase7Service, AdminPhase7Service>();
+        services.AddScoped<IShowtimeAndShiftOperationsService, ShowtimeAndShiftOperationsService>();
         services.AddScoped<ICmsAndSettingsService, CmsAndSettingsService>();
         services.AddScoped<IDlqManagementService, DlqManagementService>();
         services.AddScoped<IStaffOperationsService, StaffOperationsService>();

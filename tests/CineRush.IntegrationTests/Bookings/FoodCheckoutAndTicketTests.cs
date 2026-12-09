@@ -56,11 +56,11 @@ public sealed class VnPayGatewaySignatureTests
     }
 }
 
-public sealed class Phase3FoodCheckoutAndTicketTests : IClassFixture<CineRushWebFactory>
+public sealed class FoodCheckoutAndTicketTests : IClassFixture<CineRushWebFactory>
 {
     private readonly CineRushWebFactory _factory;
 
-    public Phase3FoodCheckoutAndTicketTests(CineRushWebFactory factory)
+    public FoodCheckoutAndTicketTests(CineRushWebFactory factory)
     {
         _factory = factory;
     }

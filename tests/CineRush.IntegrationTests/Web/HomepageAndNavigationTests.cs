@@ -39,11 +39,11 @@ public sealed class ImageUrlHelperTests
     }
 }
 
-public sealed class Phase1HomepageAndCleanupTests : IClassFixture<CineRushWebFactory>
+public sealed class HomepageAndNavigationTests : IClassFixture<CineRushWebFactory>
 {
     private readonly CineRushWebFactory _factory;
 
-    public Phase1HomepageAndCleanupTests(CineRushWebFactory factory)
+    public HomepageAndNavigationTests(CineRushWebFactory factory)
     {
         _factory = factory;
     }

@@ -10,12 +10,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CineRush.Infrastructure.Admin;
 
-public sealed class AdminPhase7Service : IAdminPhase7Service
+public sealed class ShowtimeAndShiftOperationsService : IShowtimeAndShiftOperationsService
 {
     private readonly CineRushDbContext _db;
     private readonly IDateTimeProvider _clock;
 
-    public AdminPhase7Service(CineRushDbContext db, IDateTimeProvider clock)
+    public ShowtimeAndShiftOperationsService(CineRushDbContext db, IDateTimeProvider clock)
     {
         _db = db;
         _clock = clock;

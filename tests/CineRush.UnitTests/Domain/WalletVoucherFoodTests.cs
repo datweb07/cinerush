@@ -4,7 +4,7 @@ using CineRush.Domain.Enums;
 
 namespace CineRush.UnitTests.Domain;
 
-public sealed class Phase6WalletVoucherFoodTests
+public sealed class WalletVoucherFoodTests
 {
     [Fact]
     public void WalletAccount_CreditAndDebit_TracksImmutableLedgerAndBlocksOverdraft()

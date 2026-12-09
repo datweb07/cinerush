@@ -12,11 +12,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CineRush.IntegrationTests.Admin;
 
-public sealed class Phase7AdminP1AndStaffPosTests : IClassFixture<CineRushWebFactory>
+public sealed class CmsSettingsAndStaffPosTests : IClassFixture<CineRushWebFactory>
 {
     private readonly CineRushWebFactory _factory;
 
-    public Phase7AdminP1AndStaffPosTests(CineRushWebFactory factory)
+    public CmsSettingsAndStaffPosTests(CineRushWebFactory factory)
     {
         _factory = factory;
     }
