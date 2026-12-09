@@ -3,8 +3,9 @@
 @model IReadOnlyCollection<CinemaListItemDto>
 @{
     ViewData["Title"] = "Hệ thống rạp chiếu";
-    ViewData["MetaDescription"] = "Khám phá hệ thống cụm rạp CineRush trên toàn quốc: địa chỉ, giờ mở cửa, bản đồ chỉ đường và lịch chiếu hôm nay.";
+    ViewData["MetaDescription"] = "Khám phá hệ thống cụm rạp CineRush: địa chỉ, giờ mở cửa, khoảng cách gần bạn, bản đồ chỉ đường và lịch chiếu hôm nay.";
     var selectedCity = ViewData["SelectedCity"] as string;
+    var nearbySorted = ViewData["NearbySorted"] is true;
     var cities = ViewBag.Cities as IReadOnlyCollection<string> ?? Array.Empty<string>();
     var breadcrumbs = new[]
     {
@@ -18,25 +19,37 @@
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
     <div>
         <h1 class="cr-section-title mb-1">Hệ thống rạp CineRush</h1>
-        <p class="text-secondary small mb-0">@Model.Count cụm rạp đang hoạt động</p>
+        <p class="text-secondary small mb-0">
+            @Model.Count cụm rạp đang hoạt động@(string.IsNullOrWhiteSpace(selectedCity) ? "" : $" tại {selectedCity}")@(nearbySorted ? " · Đã sắp xếp theo khoảng cách gần bạn" : "")
+        </p>
     </div>
 
-    @if (cities.Count > 1)
-    {
-        <div class="d-flex flex-wrap gap-2">
-            <a asp-action="Index" class="btn btn-sm cr-touch px-3 @(string.IsNullOrWhiteSpace(selectedCity) ? "btn-brand" : "btn-outline-secondary")">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <button id="btnFindNearbyCinemas" type="button" class="cr-chip @(nearbySorted ? "is-active" : "")">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+            </svg>
+            <span>Rạp gần bạn</span>
+        </button>
+
+        @if (cities.Count > 1)
+        {
+            <a asp-action="Index" asp-route-city="" class="cr-chip @(string.IsNullOrWhiteSpace(selectedCity) ? "is-active" : "")">
                 Tất cả thành phố
             </a>
             @foreach (var city in cities)
             {
                 <a asp-action="Index" asp-route-city="@city"
-                   class="btn btn-sm cr-touch px-3 @(string.Equals(selectedCity, city, StringComparison.OrdinalIgnoreCase) ? "btn-brand" : "btn-outline-secondary")">
+                   class="cr-chip @(string.Equals(selectedCity, city, StringComparison.OrdinalIgnoreCase) ? "is-active" : "")">
                     @city
                 </a>
             }
-        </div>
-    }
+        }
+    </div>
 </div>
+
+<div id="nearbyStatusBanner" class="small text-secondary mb-3 d-none" role="status" aria-live="polite"></div>
 
 @if (!Model.Any())
 {
@@ -51,23 +64,30 @@ else
             <div class="col-md-6 col-lg-4">
                 <article class="cr-cinema-card d-flex flex-column justify-content-between">
                     <div>
-                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                            <h2 class="h5 fw-bold mb-0">@cinema.Name</h2>
-                            <span class="badge text-bg-secondary">@cinema.AuditoriumCount phòng chiếu</span>
+                        <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
+                            <h2 class="h6 fw-medium mb-0">@cinema.Name</h2>
+                            @if (cinema.DistanceKm.HasValue)
+                            {
+                                <span class="small fw-medium" style="color: var(--cr-accent-blue);">@cinema.DistanceKm.Value.ToString("0.0") km</span>
+                            }
+                            else
+                            {
+                                <span class="small text-secondary">@cinema.AuditoriumCount phòng</span>
+                            }
                         </div>
-                        <div class="small text-secondary mb-2">@cinema.City</div>
+                        <div class="small text-secondary mb-2">@cinema.City &middot; @cinema.AuditoriumCount phòng chiếu</div>
                         <ul class="list-unstyled small text-secondary d-flex flex-column gap-1 mb-3">
-                            <li><strong>Địa chỉ:</strong> @cinema.Address</li>
-                            <li><strong>Giờ mở cửa:</strong> @cinema.OpeningHours</li>
+                            <li>@cinema.Address</li>
+                            <li>Giờ mở cửa: @cinema.OpeningHours</li>
                             @if (!string.IsNullOrWhiteSpace(cinema.Phone))
                             {
-                                <li><strong>Hotline:</strong> @cinema.Phone</li>
+                                <li>Hotline: @cinema.Phone</li>
                             }
-                            <li><strong>Suất sắp chiếu:</strong> @cinema.UpcomingShowtimeCount suất</li>
+                            <li>@cinema.UpcomingShowtimeCount suất sắp chiếu</li>
                         </ul>
                     </div>
-                    <div class="d-flex gap-2">
-                        <a asp-action="Details" asp-route-id="@cinema.Id" class="btn btn-brand btn-sm cr-touch px-3">
+                    <div>
+                        <a asp-action="Details" asp-route-id="@cinema.Id" class="btn btn-cr-secondary btn-sm cr-touch px-3">
                             Xem lịch chiếu &amp; Bản đồ
                         </a>
                     </div>
@@ -75,4 +95,45 @@ else
             </div>
         }
     </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            var btn = document.getElementById("btnFindNearbyCinemas");
+            var banner = document.getElementById("nearbyStatusBanner");
+            if (!btn) return;
+            btn.addEventListener("click", function () {
+                if (!navigator.geolocation) {
+                    if (banner) {
+                        banner.textContent = "Trình duyệt của bạn chưa hỗ trợ định vị.";
+                        banner.classList.remove("d-none");
+                    }
+                    return;
+                }
+                btn.disabled = true;
+                if (banner) {
+                    banner.textContent = "Đang xác định vị trí của bạn để tìm rạp gần nhất...";
+                    banner.classList.remove("d-none");
+                }
+                navigator.geolocation.getCurrentPosition(
+                    function (pos) {
+                        var url = new URL(window.location.href);
+                        url.searchParams.set("lat", pos.coords.latitude.toFixed(6));
+                        url.searchParams.set("lng", pos.coords.longitude.toFixed(6));
+                        url.searchParams.set("city", "");
+                        window.location.href = url.toString();
+                    },
+                    function () {
+                        btn.disabled = false;
+                        if (banner) {
+                            banner.textContent = "Không thể lấy vị trí (bạn đã từ chối quyền định vị). Bạn vẫn có thể lọc theo thành phố ở trên.";
+                            banner.classList.remove("d-none");
+                        }
+                    },
+                    { enableHighAccuracy: false, timeout: 8000 }
+                );
+            });
+        })();
+    </script>
 }

@@ -51,6 +51,8 @@ public sealed class MoviesApiController : ControllerBase
         [FromQuery] string? language = null,
         [FromQuery] string? format = null,
         [FromQuery] string? sortBy = null,
+        [FromQuery] string? timeOfDay = null,
+        [FromQuery] string? city = null,
         CancellationToken cancellationToken = default)
     {
         var bypass = bypassCache || IsBypassHeaderSet();
@@ -58,7 +60,7 @@ public sealed class MoviesApiController : ControllerBase
 
         var result = await _catalogService.GetMoviesAsync(
             status, search, genre, page, pageSize, mode, bypass, cancellationToken,
-            ratingLabel, language, format, sortBy);
+            ratingLabel, language, format, sortBy, timeOfDay, city);
         return Ok(result);
     }
 
@@ -80,6 +82,8 @@ public sealed class MoviesApiController : ControllerBase
         [FromQuery] string? ratingLabel = null,
         [FromQuery] string? language = null,
         [FromQuery] string? format = null,
+        [FromQuery] string? timeOfDay = null,
+        [FromQuery] string? city = null,
         CancellationToken cancellationToken = default)
     {
         var bypass = bypassCache || IsBypassHeaderSet();
@@ -87,7 +91,7 @@ public sealed class MoviesApiController : ControllerBase
 
         var result = await _catalogService.GetMoviesByCursorAsync(
             status, search, genre, cursor, pageSize, mode, bypass, cancellationToken,
-            ratingLabel, language, format);
+            ratingLabel, language, format, timeOfDay, city);
         return Ok(result);
     }
 

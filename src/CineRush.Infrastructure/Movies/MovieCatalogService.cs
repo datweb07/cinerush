@@ -45,7 +45,9 @@ public sealed class MovieCatalogService : IMovieCatalogService
         string? ratingLabel = null,
         string? language = null,
         string? format = null,
-        string? sortBy = null)
+        string? sortBy = null,
+        string? timeOfDay = null,
+        string? city = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 50);
@@ -53,7 +55,7 @@ public sealed class MovieCatalogService : IMovieCatalogService
         if (bypassCache)
         {
             return await QueryMoviesOffsetAsync(
-                status, search, genreSlug, ratingLabel, language, format, sortBy, page, pageSize, searchMode, cancellationToken);
+                status, search, genreSlug, ratingLabel, language, format, sortBy, timeOfDay, city, page, pageSize, searchMode, cancellationToken);
         }
 
         var version = await _cache.GetNamespaceVersionAsync(CatalogNamespace, cancellationToken);
@@ -63,14 +65,16 @@ public sealed class MovieCatalogService : IMovieCatalogService
         var normalizedLang = (language ?? string.Empty).Trim().ToLowerInvariant();
         var normalizedFormat = (format ?? string.Empty).Trim().ToLowerInvariant();
         var normalizedSort = (sortBy ?? string.Empty).Trim().ToLowerInvariant();
+        var normalizedTime = (timeOfDay ?? string.Empty).Trim().ToLowerInvariant();
+        var normalizedCity = (city ?? string.Empty).Trim().ToLowerInvariant();
 
         var cacheKey =
-            $"cinerush:movies:v{version}:offset:{status}:{normalizedGenre}:{normalizedRating}:{normalizedLang}:{normalizedFormat}:{normalizedSort}:{searchMode}:{normalizedSearch}:p{page}:s{pageSize}";
+            $"cinerush:movies:v{version}:offset:{status}:{normalizedGenre}:{normalizedRating}:{normalizedLang}:{normalizedFormat}:{normalizedSort}:{normalizedTime}:{normalizedCity}:{searchMode}:{normalizedSearch}:p{page}:s{pageSize}";
 
         return await _cache.GetOrCreateAsync(
             cacheKey,
             ct => QueryMoviesOffsetAsync(
-                status, search, genreSlug, ratingLabel, language, format, sortBy, page, pageSize, searchMode, ct),
+                status, search, genreSlug, ratingLabel, language, format, sortBy, timeOfDay, city, page, pageSize, searchMode, ct),
             CatalogCacheTtl,
             cancellationToken);
     }
@@ -86,14 +90,16 @@ public sealed class MovieCatalogService : IMovieCatalogService
         CancellationToken cancellationToken = default,
         string? ratingLabel = null,
         string? language = null,
-        string? format = null)
+        string? format = null,
+        string? timeOfDay = null,
+        string? city = null)
     {
         pageSize = Math.Clamp(pageSize, 1, 50);
 
         if (bypassCache)
         {
             return await QueryMoviesCursorAsync(
-                status, search, genreSlug, ratingLabel, language, format, cursor, pageSize, searchMode, cancellationToken);
+                status, search, genreSlug, ratingLabel, language, format, timeOfDay, city, cursor, pageSize, searchMode, cancellationToken);
         }
 
         var version = await _cache.GetNamespaceVersionAsync(CatalogNamespace, cancellationToken);
@@ -102,14 +108,16 @@ public sealed class MovieCatalogService : IMovieCatalogService
         var normalizedRating = (ratingLabel ?? string.Empty).Trim().ToUpperInvariant();
         var normalizedLang = (language ?? string.Empty).Trim().ToLowerInvariant();
         var normalizedFormat = (format ?? string.Empty).Trim().ToLowerInvariant();
+        var normalizedTime = (timeOfDay ?? string.Empty).Trim().ToLowerInvariant();
+        var normalizedCity = (city ?? string.Empty).Trim().ToLowerInvariant();
 
         var cacheKey =
-            $"cinerush:movies:v{version}:cursor:{status}:{normalizedGenre}:{normalizedRating}:{normalizedLang}:{normalizedFormat}:{searchMode}:{normalizedSearch}:c{cursor ?? "first"}:s{pageSize}";
+            $"cinerush:movies:v{version}:cursor:{status}:{normalizedGenre}:{normalizedRating}:{normalizedLang}:{normalizedFormat}:{normalizedTime}:{normalizedCity}:{searchMode}:{normalizedSearch}:c{cursor ?? "first"}:s{pageSize}";
 
         return await _cache.GetOrCreateAsync(
             cacheKey,
             ct => QueryMoviesCursorAsync(
-                status, search, genreSlug, ratingLabel, language, format, cursor, pageSize, searchMode, ct),
+                status, search, genreSlug, ratingLabel, language, format, timeOfDay, city, cursor, pageSize, searchMode, ct),
             CatalogCacheTtl,
             cancellationToken);
     }
@@ -421,12 +429,14 @@ public sealed class MovieCatalogService : IMovieCatalogService
         string? language,
         string? format,
         string? sortBy,
+        string? timeOfDay,
+        string? city,
         int page,
         int pageSize,
         MovieSearchMode searchMode,
         CancellationToken cancellationToken)
     {
-        var query = BuildFilteredQuery(status, search, genreSlug, ratingLabel, language, format, searchMode);
+        var query = BuildFilteredQuery(status, search, genreSlug, ratingLabel, language, format, timeOfDay, city, searchMode);
         var totalCount = await query.CountAsync(cancellationToken);
 
         var ordered = ApplySort(query, sortBy);
@@ -460,12 +470,14 @@ public sealed class MovieCatalogService : IMovieCatalogService
         string? ratingLabel,
         string? language,
         string? format,
+        string? timeOfDay,
+        string? city,
         string? cursor,
         int pageSize,
         MovieSearchMode searchMode,
         CancellationToken cancellationToken)
     {
-        var query = BuildFilteredQuery(status, search, genreSlug, ratingLabel, language, format, searchMode);
+        var query = BuildFilteredQuery(status, search, genreSlug, ratingLabel, language, format, timeOfDay, city, searchMode);
 
         if (TryDecodeCursor(cursor, out var cursorDate, out var cursorId))
         {
@@ -562,6 +574,8 @@ public sealed class MovieCatalogService : IMovieCatalogService
         string? ratingLabel,
         string? language,
         string? format,
+        string? timeOfDay,
+        string? city,
         MovieSearchMode searchMode)
     {
         var query = _db.Movies.AsNoTracking().AsQueryable();
@@ -615,6 +629,42 @@ public sealed class MovieCatalogService : IMovieCatalogService
         {
             var formatTerm = format.Trim();
             query = query.Where(m => EF.Functions.ILike(m.Format, $"%{formatTerm}%"));
+        }
+
+        var now = _clock.UtcNow;
+
+        if (!string.IsNullOrWhiteSpace(city) && status != MovieStatus.ComingSoon)
+        {
+            var cityTerm = city.Trim();
+            query = query.Where(m => m.Showtimes.Any(s =>
+                s.Status == ShowtimeStatus.Scheduled &&
+                s.EndsAt > now &&
+                EF.Functions.ILike(s.Auditorium.Cinema.City, cityTerm)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(timeOfDay))
+        {
+            var slot = timeOfDay.Trim().ToLowerInvariant();
+            query = slot switch
+            {
+                "morning" => query.Where(m => m.Showtimes.Any(s =>
+                    s.Status == ShowtimeStatus.Scheduled &&
+                    s.StartsAt > now &&
+                    ((s.StartsAt.Hour + 7) % 24) >= 5 && ((s.StartsAt.Hour + 7) % 24) < 12)),
+                "afternoon" => query.Where(m => m.Showtimes.Any(s =>
+                    s.Status == ShowtimeStatus.Scheduled &&
+                    s.StartsAt > now &&
+                    ((s.StartsAt.Hour + 7) % 24) >= 12 && ((s.StartsAt.Hour + 7) % 24) < 17)),
+                "evening" => query.Where(m => m.Showtimes.Any(s =>
+                    s.Status == ShowtimeStatus.Scheduled &&
+                    s.StartsAt > now &&
+                    ((s.StartsAt.Hour + 7) % 24) >= 17 && ((s.StartsAt.Hour + 7) % 24) < 22)),
+                "late" => query.Where(m => m.Showtimes.Any(s =>
+                    s.Status == ShowtimeStatus.Scheduled &&
+                    s.StartsAt > now &&
+                    (((s.StartsAt.Hour + 7) % 24) >= 22 || ((s.StartsAt.Hour + 7) % 24) < 5))),
+                _ => query
+            };
         }
 
         return query;

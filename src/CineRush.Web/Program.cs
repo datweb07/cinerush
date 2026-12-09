@@ -197,7 +197,7 @@ public class Program
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
             context.Response.Headers["X-Frame-Options"] = "DENY";
             context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-            context.Response.Headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()";
+            context.Response.Headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=(self)";
             if (!context.Request.Path.StartsWithSegments("/swagger"))
             {
                 context.Response.Headers["Content-Security-Policy"] =

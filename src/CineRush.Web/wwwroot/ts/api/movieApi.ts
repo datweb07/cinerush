@@ -37,6 +37,8 @@ export interface CursorMoviesParams {
   ratingLabel?: string;
   language?: string;
   format?: string;
+  timeOfDay?: string;
+  city?: string;
   pageSize?: number;
 }
 
@@ -53,6 +55,8 @@ export function getMoviesByCursor(
   if (params.ratingLabel) qs.set("ratingLabel", params.ratingLabel);
   if (params.language) qs.set("language", params.language);
   if (params.format) qs.set("format", params.format);
+  if (params.timeOfDay) qs.set("timeOfDay", params.timeOfDay);
+  if (params.city) qs.set("city", params.city);
 
   return apiRequest<CursorPagedResult<MovieSummaryDto>>(`/api/v1/movies/cursor?${qs.toString()}`, {
     method: "GET",

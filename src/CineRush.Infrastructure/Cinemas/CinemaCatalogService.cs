@@ -134,6 +134,7 @@ public sealed class CinemaCatalogService : ICinemaCatalogService
                 MovieRatingLabel = s.Movie.RatingLabel,
                 MovieDurationMinutes = s.Movie.DurationMinutes,
                 MovieFormat = s.Movie.Format,
+                MovieLanguage = s.Movie.Language,
                 Showtime = new ShowtimeSummaryDto(
                     s.Id,
                     s.Auditorium.CinemaId,
@@ -164,7 +165,8 @@ public sealed class CinemaCatalogService : ICinemaCatalogService
                     first.MovieRatingLabel,
                     first.MovieDurationMinutes,
                     first.MovieFormat,
-                    g.Select(x => x.Showtime).ToArray());
+                    g.Select(x => x.Showtime).ToArray(),
+                    first.MovieLanguage);
             })
             .OrderBy(m => m.MovieTitle)
             .ToArray();

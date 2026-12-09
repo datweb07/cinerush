@@ -6,6 +6,38 @@ interface BootstrapGlobal {
   Modal?: new (element: Element) => BootstrapModalInstance;
 }
 
+const RECENT_STORAGE_KEY = "cinerush_recently_viewed";
+
+interface RecentMovieItem {
+  slug: string;
+  title: string;
+  poster: string;
+  meta: string;
+}
+
+function recordRecentlyViewed(): void {
+  const root = document.getElementById("movieDetailRoot");
+  if (!root) return;
+
+  const slug = root.dataset.movieSlug?.trim();
+  const title = root.dataset.movieTitle?.trim();
+  const poster = root.dataset.moviePoster?.trim() ?? "";
+  const meta = root.dataset.movieMeta?.trim() ?? "";
+  if (!slug || !title) return;
+
+  try {
+    const raw = window.localStorage.getItem(RECENT_STORAGE_KEY);
+    const prev: RecentMovieItem[] = raw ? (JSON.parse(raw) as RecentMovieItem[]) : [];
+    const next = [
+      { slug, title, poster, meta },
+      ...(Array.isArray(prev) ? prev.filter((item) => item && item.slug !== slug) : []),
+    ].slice(0, 8);
+    window.localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 function initTrailerModal(): void {
   const modalEl = document.getElementById("trailerModal");
   const iframe = document.getElementById("trailerIframe") as HTMLIFrameElement | null;
@@ -49,7 +81,7 @@ function initShowtimeFilters(): void {
   if (cinemaCards.length === 0) return;
 
   let selectedDate = "";
-  let selectedCinema = "";
+  let selectedCinema = cinemaSelect?.value ?? "";
 
   function applyFilters(): void {
     let totalVisibleCards = 0;
@@ -58,18 +90,37 @@ function initShowtimeFilters(): void {
       const cardCinemaId = card.dataset.cinemaId ?? "";
       const cinemaMatches = !selectedCinema || cardCinemaId === selectedCinema;
 
-      const chips = Array.from(card.querySelectorAll<HTMLElement>("[data-showtime-date]"));
-      let visibleChips = 0;
+      const formatGroups = Array.from(card.querySelectorAll<HTMLElement>(".cr-format-group"));
+      let visibleChipsInCard = 0;
 
-      for (const chip of chips) {
-        const chipDate = chip.dataset.showtimeDate ?? "";
-        const dateMatches = !selectedDate || chipDate === selectedDate;
-        const showChip = cinemaMatches && dateMatches;
-        chip.classList.toggle("d-none", !showChip);
-        if (showChip) visibleChips++;
+      if (formatGroups.length > 0) {
+        for (const group of formatGroups) {
+          const chips = Array.from(group.querySelectorAll<HTMLElement>("[data-showtime-date]"));
+          let visibleInGroup = 0;
+          for (const chip of chips) {
+            const chipDate = chip.dataset.showtimeDate ?? "";
+            const dateMatches = !selectedDate || chipDate === selectedDate;
+            const showChip = cinemaMatches && dateMatches;
+            chip.classList.toggle("d-none", !showChip);
+            if (showChip) {
+              visibleInGroup++;
+              visibleChipsInCard++;
+            }
+          }
+          group.classList.toggle("d-none", visibleInGroup === 0);
+        }
+      } else {
+        const chips = Array.from(card.querySelectorAll<HTMLElement>("[data-showtime-date]"));
+        for (const chip of chips) {
+          const chipDate = chip.dataset.showtimeDate ?? "";
+          const dateMatches = !selectedDate || chipDate === selectedDate;
+          const showChip = cinemaMatches && dateMatches;
+          chip.classList.toggle("d-none", !showChip);
+          if (showChip) visibleChipsInCard++;
+        }
       }
 
-      const showCard = cinemaMatches && visibleChips > 0;
+      const showCard = cinemaMatches && visibleChipsInCard > 0;
       card.classList.toggle("d-none", !showCard);
       if (showCard) totalVisibleCards++;
     }
@@ -84,8 +135,6 @@ function initShowtimeFilters(): void {
       selectedDate = tab.dataset.dateValue ?? "";
       dateTabs.forEach((t) => {
         const isActive = t === tab;
-        t.classList.toggle("btn-brand", isActive);
-        t.classList.toggle("btn-outline-secondary", !isActive);
         t.classList.toggle("is-active", isActive);
         t.setAttribute("aria-selected", String(isActive));
       });
@@ -99,9 +148,14 @@ function initShowtimeFilters(): void {
       applyFilters();
     });
   }
+
+  if (selectedCinema) {
+    applyFilters();
+  }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  recordRecentlyViewed();
   initTrailerModal();
   initShowtimeFilters();
 });

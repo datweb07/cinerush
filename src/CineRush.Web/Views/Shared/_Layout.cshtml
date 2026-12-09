@@ -107,6 +107,43 @@
                     </ul>
 
                     <div class="d-flex align-items-center gap-2 ms-auto pt-2 pt-lg-0">
+                        @{
+                            var selectedGlobalCity = Context.Request.Cookies["cinerush_city"];
+                            var cityReturnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+                        }
+                        <div class="dropdown">
+                            <button id="globalCityBtn"
+                                    class="btn btn-cr-ghost btn-sm cr-touch px-3 dropdown-toggle d-inline-flex align-items-center gap-1"
+                                    type="button"
+                                    data-bs-toggle="dropdown"
+                                    aria-expanded="false"
+                                    aria-label="Chọn thành phố">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                                    <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z" />
+                                    <circle cx="12" cy="11" r="2.5" />
+                                </svg>
+                                <span>@(string.IsNullOrWhiteSpace(selectedGlobalCity) ? "Toàn quốc" : selectedGlobalCity)</span>
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-end" style="min-width: 200px;">
+                                <form action="/preferences/city" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="returnUrl" value="@cityReturnUrl" />
+                                    <button type="submit" name="city" value="" class="dropdown-item py-2 @(string.IsNullOrWhiteSpace(selectedGlobalCity) ? "fw-medium text-primary" : "")">
+                                        Toàn quốc
+                                    </button>
+                                    <button type="submit" name="city" value="TP. Hồ Chí Minh" class="dropdown-item py-2 @(string.Equals(selectedGlobalCity, "TP. Hồ Chí Minh", StringComparison.OrdinalIgnoreCase) ? "fw-medium text-primary" : "")">
+                                        TP. Hồ Chí Minh
+                                    </button>
+                                    <button type="submit" name="city" value="Hà Nội" class="dropdown-item py-2 @(string.Equals(selectedGlobalCity, "Hà Nội", StringComparison.OrdinalIgnoreCase) ? "fw-medium text-primary" : "")">
+                                        Hà Nội
+                                    </button>
+                                    <button type="submit" name="city" value="Đà Nẵng" class="dropdown-item py-2 @(string.Equals(selectedGlobalCity, "Đà Nẵng", StringComparison.OrdinalIgnoreCase) ? "fw-medium text-primary" : "")">
+                                        Đà Nẵng
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
                         <button id="themeToggleBtn" type="button" class="cr-theme-toggle"
                                 aria-label="Đổi giao diện sáng hoặc tối" aria-pressed="false">
                             <svg data-icon-sun class="d-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
