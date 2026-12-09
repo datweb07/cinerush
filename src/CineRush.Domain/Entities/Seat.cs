@@ -12,12 +12,19 @@ public class Seat : BaseEntity
     public int ColNumber { get; private set; }
     public SeatType SeatType { get; private set; }
     public bool IsActive { get; private set; } = true;
+    public bool IsAccessible { get; private set; } = false;
 
     public string SeatCode => $"{RowLabel}{ColNumber}";
 
     private Seat() { }
 
-    public Seat(Guid auditoriumId, string rowLabel, int colNumber, SeatType seatType = SeatType.Standard, bool isActive = true)
+    public Seat(
+        Guid auditoriumId,
+        string rowLabel,
+        int colNumber,
+        SeatType seatType = SeatType.Standard,
+        bool isActive = true,
+        bool isAccessible = false)
     {
         if (string.IsNullOrWhiteSpace(rowLabel))
             throw new DomainException("SEAT_ROW_REQUIRED", "Seat row label is required.");
@@ -29,12 +36,14 @@ public class Seat : BaseEntity
         ColNumber = colNumber;
         SeatType = seatType;
         IsActive = isActive;
+        IsAccessible = isAccessible;
     }
 
-    public void Update(SeatType seatType, bool isActive, DateTimeOffset utcNow)
+    public void Update(SeatType seatType, bool isActive, DateTimeOffset utcNow, bool isAccessible = false)
     {
         SeatType = seatType;
         IsActive = isActive;
+        IsAccessible = isAccessible;
         Touch(utcNow);
     }
 }

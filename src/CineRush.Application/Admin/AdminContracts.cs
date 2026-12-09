@@ -63,7 +63,8 @@ public sealed record SeatLayoutItemDto(
     int ColNumber,
     string SeatCode,
     SeatType SeatType,
-    bool IsActive);
+    bool IsActive,
+    bool IsAccessible = false);
 
 public sealed record AuditoriumSeatLayoutDto(
     Guid AuditoriumId,
@@ -71,10 +72,33 @@ public sealed record AuditoriumSeatLayoutDto(
     string AuditoriumName,
     int TotalRows,
     int TotalCols,
-    IReadOnlyCollection<SeatLayoutItemDto> Seats);
+    IReadOnlyCollection<SeatLayoutItemDto> Seats,
+    string Experience = "Standard",
+    double? ScreenWidthM = null,
+    double? ScreenHeightM = null,
+    double? ScreenCurvature = null,
+    double? ScreenDistanceM = null,
+    double? RowPitchM = null,
+    double? SeatPitchM = null,
+    double? RiserHeightM = null,
+    IReadOnlyCollection<int>? AisleAfterColumns = null,
+    int LayoutVersion = 1);
 
-public sealed record UpdateSeatItemRequest(Guid SeatId, SeatType SeatType, bool IsActive);
-public sealed record UpdateSeatLayoutRequest(IReadOnlyCollection<UpdateSeatItemRequest> Seats);
+public sealed record UpdateAuditoriumGeometryRequest(
+    string? Experience,
+    double? ScreenWidthM,
+    double? ScreenHeightM,
+    double? ScreenCurvature,
+    double? ScreenDistanceM,
+    double? RowPitchM,
+    double? SeatPitchM,
+    double? RiserHeightM,
+    IReadOnlyCollection<int>? AisleAfterColumns);
+
+public sealed record UpdateSeatItemRequest(Guid SeatId, SeatType SeatType, bool IsActive, bool IsAccessible = false);
+public sealed record UpdateSeatLayoutRequest(
+    IReadOnlyCollection<UpdateSeatItemRequest> Seats,
+    UpdateAuditoriumGeometryRequest? Geometry = null);
 
 public sealed record CreateShowtimeRequest(
     Guid MovieId,

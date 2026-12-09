@@ -333,12 +333,26 @@ public sealed class AdminManagementService : IAdminManagementService
         var seats = auditorium.Seats
             .OrderBy(s => s.RowLabel)
             .ThenBy(s => s.ColNumber)
-            .Select(s => new SeatLayoutItemDto(s.Id, s.RowLabel, s.ColNumber, s.SeatCode, s.SeatType, s.IsActive))
+            .Select(s => new SeatLayoutItemDto(s.Id, s.RowLabel, s.ColNumber, s.SeatCode, s.SeatType, s.IsActive, s.IsAccessible))
             .ToArray();
 
         return new AuditoriumSeatLayoutDto(
-            auditorium.Id, auditorium.Cinema.Name, auditorium.Name,
-            auditorium.TotalRows, auditorium.TotalCols, seats);
+            auditorium.Id,
+            auditorium.Cinema.Name,
+            auditorium.Name,
+            auditorium.TotalRows,
+            auditorium.TotalCols,
+            seats,
+            auditorium.Experience,
+            auditorium.ScreenWidthM,
+            auditorium.ScreenHeightM,
+            auditorium.ScreenCurvature,
+            auditorium.ScreenDistanceM,
+            auditorium.RowPitchM,
+            auditorium.SeatPitchM,
+            auditorium.RiserHeightM,
+            auditorium.ParseAisleAfterColumns(),
+            auditorium.LayoutVersion);
     }
 
     public async Task<AuditoriumSeatLayoutDto> UpdateSeatLayoutAsync(
@@ -346,19 +360,43 @@ public sealed class AdminManagementService : IAdminManagementService
         UpdateSeatLayoutRequest request,
         CancellationToken cancellationToken = default)
     {
-        var seats = await _db.Seats.Where(s => s.AuditoriumId == auditoriumId).ToListAsync(cancellationToken);
-        if (seats.Count == 0)
+        var auditorium = await _db.Auditoriums
+            .Include(a => a.Seats)
+            .FirstOrDefaultAsync(a => a.Id == auditoriumId, cancellationToken)
+            ?? throw new DomainException("AUDITORIUM_NOT_FOUND", "Auditorium or seats not found.");
+
+        if (auditorium.Seats.Count == 0)
             throw new DomainException("AUDITORIUM_NOT_FOUND", "Auditorium or seats not found.");
 
         var updatesById = request.Seats.ToDictionary(s => s.SeatId);
         var now = _clock.UtcNow;
 
-        foreach (var seat in seats)
+        foreach (var seat in auditorium.Seats)
         {
             if (updatesById.TryGetValue(seat.Id, out var update))
             {
-                seat.Update(update.SeatType, update.IsActive, now);
+                seat.Update(update.SeatType, update.IsActive, now, update.IsAccessible);
             }
+        }
+
+        if (request.Geometry is not null)
+        {
+            var g = request.Geometry;
+            auditorium.UpdateGeometry(
+                g.Experience,
+                g.ScreenWidthM,
+                g.ScreenHeightM,
+                g.ScreenCurvature,
+                g.ScreenDistanceM,
+                g.RowPitchM,
+                g.SeatPitchM,
+                g.RiserHeightM,
+                g.AisleAfterColumns,
+                now);
+        }
+        else
+        {
+            auditorium.BumpLayoutVersion(now);
         }
 
         await _db.SaveChangesAsync(cancellationToken);

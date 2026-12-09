@@ -131,6 +131,11 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AisleAfterColumns")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("aisle_after_columns");
+
                     b.Property<Guid>("CinemaId")
                         .HasColumnType("uuid")
                         .HasColumnName("cinema_id");
@@ -139,11 +144,53 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("Experience")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Standard")
+                        .HasColumnName("experience");
+
+                    b.Property<int>("LayoutVersion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("layout_version");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("name");
+
+                    b.Property<double?>("RiserHeightM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("riser_height_m");
+
+                    b.Property<double?>("RowPitchM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("row_pitch_m");
+
+                    b.Property<double?>("ScreenCurvature")
+                        .HasColumnType("double precision")
+                        .HasColumnName("screen_curvature");
+
+                    b.Property<double?>("ScreenDistanceM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("screen_distance_m");
+
+                    b.Property<double?>("ScreenHeightM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("screen_height_m");
+
+                    b.Property<double?>("ScreenWidthM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("screen_width_m");
+
+                    b.Property<double?>("SeatPitchM")
+                        .HasColumnType("double precision")
+                        .HasColumnName("seat_pitch_m");
 
                     b.Property<int>("TotalCols")
                         .HasColumnType("integer")
@@ -1436,6 +1483,12 @@ namespace CineRush.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<bool>("IsAccessible")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_accessible");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
