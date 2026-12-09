@@ -2,11 +2,11 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Phase:** Phase 9 — Observability & Performance Validation
+- **Phase:** Phase 9 - Observability & Performance Validation
 
 ## Context
 
-In production and under load testing, engineers need end-to-end request correlation across HTTP, EF Core, Redis, SignalR, and RabbitMQ, plus real-time visibility into latency percentiles (p95/p99), cache hit rates, queue/DLQ depths, and .NET runtime memory/GC — all without exceeding \$0 free-tier RAM limits.
+In production and under load testing, engineers need end-to-end request correlation across HTTP, EF Core, Redis, SignalR, and RabbitMQ, plus real-time visibility into latency percentiles (p95/p99), cache hit rates, queue/DLQ depths, and .NET runtime memory/GC - all without exceeding \$0 free-tier RAM limits.
 
 ## Decisions
 

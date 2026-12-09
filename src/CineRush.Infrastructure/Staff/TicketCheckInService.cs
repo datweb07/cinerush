@@ -82,7 +82,7 @@ public sealed class TicketCheckInService : ITicketCheckInService
             staffUserId, ticket.TicketCode, ticket.Booking.BookingCode);
 
         var idWarning = ticket.RequiresIdCheck
-            ? $"CẢNH BÁO: Vé ưu đãi ({ticket.TicketCategoryCode}) — Vui lòng kiểm tra giấy tờ tùy thân / thẻ HSSV trước khi cho vào rạp!"
+            ? $"CẢNH BÁO: Vé ưu đãi ({ticket.TicketCategoryCode}) - Vui lòng kiểm tra giấy tờ tùy thân / thẻ HSSV trước khi cho vào rạp!"
             : null;
 
         return new TicketCheckInResultDto(

@@ -759,7 +759,7 @@ function initBookingWizard(): void {
     }
 
     if (result.anyMySeatLost) {
-      showAlert("info", "Sơ đồ ghế vừa cập nhật — một ghế bạn chọn đã có khách khác đặt.");
+      showAlert("info", "Sơ đồ ghế vừa cập nhật - một ghế bạn chọn đã có khách khác đặt.");
     }
   }
 

@@ -21,7 +21,7 @@
 
 ## 2. Cấu hình Connection String chuẩn cho Connection Pooler
 
-### A. Supabase PostgreSQL (Transaction Pooler — cổng `6543`)
+### A. Supabase PostgreSQL (Transaction Pooler - cổng `6543`)
 Khi dùng **Supavisor Transaction Pooler** (cổng `6543`), bạn **BẮT BUỘC** thêm `Max Auto Prepare=0;No Reset On Close=true` để Npgsql không tạo prepared statement bị xung đột giữa các transaction:
 
 ```text
@@ -55,8 +55,8 @@ amqps://<user>:<password>@<host>.rmq.cloudamqp.com/<vhost>
 3. Render tự đọc [render.yaml](../render.yaml) và yêu cầu nhập các biến môi trường `sync: false`:
    - `ConnectionStrings__DefaultConnection` (Supabase/Aiven PostgreSQL)
    - `ConnectionStrings__Redis` (Aiven Valkey / Render Key Value)
-   - `RabbitMQ__ConnectionString` (CloudAMQP — hoặc để trống để dùng Channel fallback)
-   - `Jwt__SecretKey` (chuỗi ngẫu nhiên >= 32 ký tự — tạo nhanh bằng PowerShell: `[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))`)
+   - `RabbitMQ__ConnectionString` (CloudAMQP - hoặc để trống để dùng Channel fallback)
+   - `Jwt__SecretKey` (chuỗi ngẫu nhiên >= 32 ký tự - tạo nhanh bằng PowerShell: `[Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))`)
    - `Booking__MockWebhookSecret` (chuỗi ngẫu nhiên >= 24 ký tự)
    - `Cloudinary__CloudName`, `Cloudinary__ApiKey`, `Cloudinary__ApiSecret`
    - `Email__Provider` (`Resend` hoặc `Brevo` hoặc `LogOnly`), `Email__ApiKey`, `Email__FromAddress`

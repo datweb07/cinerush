@@ -1,5 +1,5 @@
 // =============================================================================
-// CineRush — Phase 10 Cloud Proof IaC (Azure Bicep)
+// CineRush - Phase 10 Cloud Proof IaC (Azure Bicep)
 // Provisions:
 //   1. Azure Container Registry (Basic)
 //   2. Log Analytics Workspace

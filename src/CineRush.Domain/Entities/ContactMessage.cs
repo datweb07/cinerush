@@ -12,10 +12,19 @@ public class ContactMessage : BaseEntity
     public string Status { get; private set; } = "New";
     public string? AdminReply { get; private set; }
     public DateTimeOffset? RepliedAt { get; private set; }
+    public string? TicketCode { get; private set; }
+    public Guid? UserId { get; private set; }
 
     private ContactMessage() { }
 
-    public ContactMessage(string fullName, string email, string? phoneNumber, string subject, string message)
+    public ContactMessage(
+        string fullName,
+        string email,
+        string? phoneNumber,
+        string subject,
+        string message,
+        string? ticketCode = null,
+        Guid? userId = null)
     {
         if (string.IsNullOrWhiteSpace(fullName))
             throw new DomainException("CONTACT_NAME_REQUIRED", "Vui lòng nhập họ tên.");
@@ -32,6 +41,8 @@ public class ContactMessage : BaseEntity
         Subject = subject.Trim();
         Message = message.Trim();
         Status = "New";
+        TicketCode = string.IsNullOrWhiteSpace(ticketCode) ? null : ticketCode.Trim().ToUpperInvariant();
+        UserId = userId;
     }
 
     public void Reply(string reply, DateTimeOffset utcNow)

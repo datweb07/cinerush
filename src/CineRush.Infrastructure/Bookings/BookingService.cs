@@ -675,7 +675,7 @@ public sealed class BookingService : IBookingService
             }
             else
             {
-                // Async queue path (Default AFTER path — RabbitMQ or in-process Channel fallback)
+                // Async queue path (Default AFTER path - RabbitMQ or in-process Channel fallback)
                 await _confirmedPublisher.PublishBookingConfirmedAsync(bookingId, bookingUserId, cancellationToken);
             }
         }

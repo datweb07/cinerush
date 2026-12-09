@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Phase:** Phase 4 — Realtime Seat Map, TypeScript Frontend & Hold Sweeper
+- **Phase:** Phase 4 - Realtime Seat Map, TypeScript Frontend & Hold Sweeper
 
 ## Context
 

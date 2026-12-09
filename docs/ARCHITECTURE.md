@@ -1,4 +1,4 @@
-# CineRush — Kiến trúc hệ thống
+# CineRush - Kiến trúc hệ thống
 
 ## Tổng quan
 

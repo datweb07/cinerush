@@ -114,14 +114,14 @@ function initStaffScanner(): void {
     resultPanel.className = `alert ${ok ? "alert-success" : "alert-danger"} shadow-sm`;
     if (ok && ticket) {
       resultPanel.innerHTML = `
-        <div class="fw-bold fs-5 mb-1">VÉ HỢP LỆ — ĐÃ SOÁT VÉ</div>
+        <div class="fw-bold fs-5 mb-1">VÉ HỢP LỆ - ĐÃ SOÁT VÉ</div>
         <div class="small">
           <strong>${escapeHtml(ticket.movieTitle)}</strong> &bull; Ghế <span class="badge text-bg-dark">${escapeHtml(ticket.seatCode)}</span><br/>
           Mã vé: <code>${escapeHtml(ticket.ticketCode)}</code> &bull; Mã đơn: <code>${escapeHtml(ticket.bookingCode)}</code><br/>
           Khách hàng: ${escapeHtml(ticket.customerName)} &bull; ${escapeHtml(ticket.cinemaName)} (${escapeHtml(ticket.auditoriumName)})
         </div>
       `;
-      prependHistory(true, `${ticket.ticketCode} — Ghế ${ticket.seatCode} (${ticket.movieTitle})`);
+      prependHistory(true, `${ticket.ticketCode} - Ghế ${ticket.seatCode} (${ticket.movieTitle})`);
       void refreshTodayStats();
     } else {
       const msg = errorMessage ?? "Vé không hợp lệ hoặc đã được sử dụng.";

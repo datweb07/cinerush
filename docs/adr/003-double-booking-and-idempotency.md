@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Phase:** Phase 3 — Core Booking Flow & High-Concurrency Safeguards
+- **Phase:** Phase 3 - Core Booking Flow & High-Concurrency Safeguards
 
 ## Context
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Phase:** Phase 5 — Caching, Search & Database Optimization
+- **Phase:** Phase 5 - Caching, Search & Database Optimization
 
 ## Context
 

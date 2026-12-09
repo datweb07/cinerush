@@ -2,7 +2,7 @@
 
 > [!CAUTION]
 > **Bắt buộc kiểm tra trước khi tạo tài nguyên:** Hãy kiểm tra điều kiện gói miễn phí / tín dụng hiện tại trên trang chính thức của Microsoft Azure trước khi chạy bất kỳ lệnh nào:
-> - **Azure for Students** (sinh viên UEH dùng email `.edu.vn` thường có tín dụng \$100 không cần thẻ tín dụng — kiểm tra lại chính sách hiện tại tại [azure.microsoft.com/free/students](https://azure.microsoft.com/en-us/free/students/)).
+> - **Azure for Students** (sinh viên UEH dùng email `.edu.vn` thường có tín dụng \$100 không cần thẻ tín dụng - kiểm tra lại chính sách hiện tại tại [azure.microsoft.com/free/students](https://azure.microsoft.com/en-us/free/students/)).
 > - **Azure Free Account** (kiểm tra hạn mức 12 tháng free + credit 30 ngày tại [azure.microsoft.com/free](https://azure.microsoft.com/en-us/free/)).
 > - Sau khi chụp đủ ảnh bằng chứng, **bắt buộc chạy script teardown xóa sạch Resource Group ngay trong ngày** để đảm bảo chi phí = **0 đồng**.
 

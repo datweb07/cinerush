@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 
-// Benchmark #4: Search on >= 100k rows — NaiveLike vs Postgres FtsTrgm vs Elasticsearch (local)
+// Benchmark #4: Search on >= 100k rows - NaiveLike vs Postgres FtsTrgm vs Elasticsearch (local)
 // 1. Seed 100k movies: Get-Content docs/sql/benchmark-db-queries.sql | docker exec -i cinerush-postgres psql -U cinerush -d cinerush
 // 2. For Elasticsearch mode: docker compose -f docker-compose.observability.yml --profile bench up -d elasticsearch
 //    and POST /api/v1/benchmark/elasticsearch/reindex (as Admin with Elasticsearch__Url=http://localhost:9200)

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-27
-- **Phase:** Phase 2 — Authentication, RBAC & API Foundation
+- **Phase:** Phase 2 - Authentication, RBAC & API Foundation
 
 ## Context
 

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-28
-- **Phase:** Phase 10 — Enterprise Cloud Proof (IaC)
+- **Phase:** Phase 10 - Enterprise Cloud Proof (IaC)
 
 ## Context
 

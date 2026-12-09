@@ -3,7 +3,7 @@
 @using CineRush.Web.Models
 @model ShowtimeSeatMapDto
 @{
-    ViewData["Title"] = $"Sơ đồ ghế — {Model.MovieTitle}";
+    ViewData["Title"] = $"Sơ đồ ghế - {Model.MovieTitle}";
     var rows = Model.Seats.GroupBy(s => s.RowLabel).OrderBy(g => g.Key);
     var highlightedRaw = (ViewData["HighlightedSeats"] as string) ?? string.Empty;
     var highlighted = highlightedRaw
