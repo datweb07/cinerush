@@ -164,7 +164,7 @@ function initBookingWizard(): void {
   const finalTotalText = document.getElementById("finalTotalText") as HTMLElement;
   const btnPayNow = document.getElementById("btnPayNow") as HTMLButtonElement;
 
-  // Lazy 3D mode hooks
+  // Lazy 3D mode & POV card hooks
   const btnMode2d = document.getElementById("btnMode2d") as HTMLButtonElement | null;
   const btnMode3d = document.getElementById("btnMode3d") as HTMLButtonElement | null;
   const seat2dWrapper = document.getElementById("seat2dWrapper") as HTMLElement | null;
@@ -173,16 +173,103 @@ function initBookingWizard(): void {
   const seat3dStage = document.getElementById("seat3dStage") as HTMLElement | null;
   const seat3dLoading = document.getElementById("seat3dLoading") as HTMLElement | null;
   const btnSkip3dIntro = document.getElementById("btnSkip3dIntro") as HTMLButtonElement | null;
+  const seat3dTooltip = document.getElementById("seat3dTooltip") as HTMLElement | null;
+  const povCard = document.getElementById("seat3dPovCard") as HTMLElement | null;
+  const povSeatTitle = document.getElementById("povSeatTitle") as HTMLElement | null;
+  const povQualityBadge = document.getElementById("povQualityBadge") as HTMLElement | null;
+  const povMetricDist = document.getElementById("povMetricDist") as HTMLElement | null;
+  const povMetricFov = document.getElementById("povMetricFov") as HTMLElement | null;
+  const povMetricTilt = document.getElementById("povMetricTilt") as HTMLElement | null;
+  const btnPovPrevSeat = document.getElementById("btnPovPrevSeat") as HTMLButtonElement | null;
+  const btnPovNextSeat = document.getElementById("btnPovNextSeat") as HTMLButtonElement | null;
+  const btnPovOverview = document.getElementById("btnPovOverview") as HTMLButtonElement | null;
+  const btnPovToggleSelect = document.getElementById(
+    "btnPovToggleSelect"
+  ) as HTMLButtonElement | null;
+
+  interface LazyPovSeat {
+    showtimeSeatId: string;
+    seatCode: string;
+  }
+
+  interface LazyViewMetrics {
+    distanceM: number;
+    horizontalFovDeg: number;
+    verticalTiltDeg: number;
+    label: string;
+    tone: "green" | "yellow" | "red";
+  }
 
   interface LazySeat3dController {
     skipIntro(): void;
     setPaused(paused: boolean): void;
+    flyToOverview(): void;
+    flyToSeatByCode(seatCode: string, instant?: boolean): boolean;
+    stepSeat(direction: "left" | "right" | "up" | "down"): boolean;
+    getPreviewSeat(): LazyPovSeat | null;
     dispose(): void;
   }
 
   let activeMode: "2d" | "3d" = "2d";
   let seat3dController: LazySeat3dController | null = null;
   let seat3dLoadingPromise: Promise<void> | null = null;
+  let activePreviewSeatId: string | null = null;
+  let activePreviewMetrics: LazyViewMetrics | null = null;
+
+  const deepLinkSeatCode = new URLSearchParams(window.location.search).get("seat")?.trim() || null;
+
+  function renderPovCard(): void {
+    if (!povCard || !activePreviewSeatId || !activePreviewMetrics) {
+      povCard?.classList.add("d-none");
+      return;
+    }
+    const model = seatStore.getSeat(activePreviewSeatId);
+    if (!model) {
+      povCard.classList.add("d-none");
+      return;
+    }
+
+    const typeLabel = getTypeLabelVi(model.seatType);
+    const state = seatStore.getVisualState(model.id);
+
+    if (povSeatTitle) {
+      povSeatTitle.textContent = `Ghế ${model.code} · ${typeLabel} · ${formatVnd(model.price)}`;
+    }
+    if (povQualityBadge) {
+      povQualityBadge.textContent = activePreviewMetrics.label;
+      povQualityBadge.dataset.tone = activePreviewMetrics.tone;
+    }
+    if (povMetricDist) povMetricDist.textContent = `${activePreviewMetrics.distanceM} m`;
+    if (povMetricFov) povMetricFov.textContent = `${activePreviewMetrics.horizontalFovDeg}°`;
+    if (povMetricTilt) povMetricTilt.textContent = `${activePreviewMetrics.verticalTiltDeg}°`;
+
+    if (btnPovToggleSelect) {
+      if (state === "sold") {
+        btnPovToggleSelect.disabled = true;
+        btnPovToggleSelect.textContent = "Đã bán";
+      } else if (state === "held") {
+        btnPovToggleSelect.disabled = true;
+        btnPovToggleSelect.textContent = "Đang có khách giữ";
+      } else if (state === "selected") {
+        btnPovToggleSelect.disabled = false;
+        btnPovToggleSelect.textContent = "Bỏ chọn ghế này";
+      } else {
+        btnPovToggleSelect.disabled = false;
+        btnPovToggleSelect.textContent = "Chọn ghế này";
+      }
+    }
+
+    povCard.classList.remove("d-none");
+  }
+
+  function toggleSeatFrom3d(seatId: string): void {
+    hideAlert();
+    const res = seatStore.toggleSelect(seatId, 8);
+    if (!res.ok && res.reason === "max_limit") {
+      showAlert("warning", "Bạn chỉ có thể chọn tối đa 8 ghế trong một lần đặt vé.");
+    }
+    renderPovCard();
+  }
 
   function hasWebGL2Support(): boolean {
     try {
@@ -236,6 +323,7 @@ function initBookingWizard(): void {
     seat3dWrapper?.classList.toggle("d-none", !is3d);
 
     if (!is3d) {
+      seat3dTooltip?.classList.add("d-none");
       seat3dController?.setPaused(true);
       return;
     }
@@ -255,8 +343,14 @@ function initBookingWizard(): void {
               container: HTMLElement;
               showtimeId: string;
               seatStore: SeatStore;
+              initialSeatCode?: string | null;
               onIntroStateChange?: (playing: boolean) => void;
-              onSeatClick?: (seat: { showtimeSeatId: string }) => void;
+              onPreviewSeatChange?: (
+                seat: LazyPovSeat | null,
+                metrics: LazyViewMetrics | null
+              ) => void;
+              onSeatDoubleClick?: (seat: LazyPovSeat) => void;
+              onSeatHover?: (seat: LazyPovSeat | null, clientX: number, clientY: number) => void;
               onContextLost?: () => void;
             }) => Promise<LazySeat3dController>;
           };
@@ -265,15 +359,41 @@ function initBookingWizard(): void {
             container: seat3dStage,
             showtimeId,
             seatStore,
+            initialSeatCode: deepLinkSeatCode,
             onIntroStateChange: (playing) => {
               btnSkip3dIntro?.classList.toggle("d-none", !playing);
             },
-            onSeatClick: (seat) => {
-              hideAlert();
-              const res = seatStore.toggleSelect(seat.showtimeSeatId, 8);
-              if (!res.ok && res.reason === "max_limit") {
-                showAlert("warning", "Bạn chỉ có thể chọn tối đa 8 ghế trong một lần đặt vé.");
+            onPreviewSeatChange: (seat, metrics) => {
+              activePreviewSeatId = seat?.showtimeSeatId ?? null;
+              activePreviewMetrics = metrics;
+              seat3dTooltip?.classList.add("d-none");
+              renderPovCard();
+            },
+            onSeatDoubleClick: (seat) => {
+              toggleSeatFrom3d(seat.showtimeSeatId);
+            },
+            onSeatHover: (seat, clientX, clientY) => {
+              if (!seat3dTooltip || !seat3dWrapper) return;
+              if (!seat) {
+                seat3dTooltip.classList.add("d-none");
+                return;
               }
+              const model = seatStore.getSeat(seat.showtimeSeatId);
+              if (!model) return;
+              const st = seatStore.getVisualState(model.id);
+              const statusVi =
+                st === "sold"
+                  ? "Đã bán"
+                  : st === "held"
+                    ? "Đang giữ"
+                    : st === "selected"
+                      ? "Đang chọn"
+                      : "Còn trống";
+              seat3dTooltip.textContent = `${model.code} · ${getTypeLabelVi(model.seatType)} · ${formatVnd(model.price)} · ${statusVi}`;
+              const rect = seat3dWrapper.getBoundingClientRect();
+              seat3dTooltip.style.left = `${Math.min(rect.width - 180, Math.max(8, clientX - rect.left + 12))}px`;
+              seat3dTooltip.style.top = `${Math.max(8, clientY - rect.top - 36)}px`;
+              seat3dTooltip.classList.remove("d-none");
             },
             onContextLost: () => {
               showToast(
@@ -303,6 +423,45 @@ function initBookingWizard(): void {
   btnMode2d?.addEventListener("click", () => void setViewMode("2d", true));
   btnMode3d?.addEventListener("click", () => void setViewMode("3d", true));
   btnSkip3dIntro?.addEventListener("click", () => seat3dController?.skipIntro());
+  btnPovOverview?.addEventListener("click", () => seat3dController?.flyToOverview());
+  btnPovPrevSeat?.addEventListener("click", () => seat3dController?.stepSeat("left"));
+  btnPovNextSeat?.addEventListener("click", () => seat3dController?.stepSeat("right"));
+  btnPovToggleSelect?.addEventListener("click", () => {
+    if (activePreviewSeatId) toggleSeatFrom3d(activePreviewSeatId);
+  });
+
+  window.addEventListener("keydown", (ev) => {
+    if (activeMode !== "3d" || currentStep !== 1 || !seat3dController || !activePreviewSeatId) {
+      return;
+    }
+    const target = ev.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")
+    ) {
+      return;
+    }
+
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      seat3dController.flyToOverview();
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      toggleSeatFrom3d(activePreviewSeatId);
+    } else if (ev.key === "ArrowLeft") {
+      ev.preventDefault();
+      seat3dController.stepSeat("left");
+    } else if (ev.key === "ArrowRight") {
+      ev.preventDefault();
+      seat3dController.stepSeat("right");
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      seat3dController.stepSeat("up");
+    } else if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      seat3dController.stepSeat("down");
+    }
+  });
 
   function saveWizardState(): void {
     try {
@@ -483,10 +642,21 @@ function initBookingWizard(): void {
     });
   }
 
-  // Subscribe 2D DOM renderer to SeatStore
+  // Subscribe 2D DOM renderer + POV card to SeatStore
   seatStore.subscribe((_store, event) => {
     for (const id of event.changedSeatIds) {
       syncSeatButton(id);
+    }
+    if (activePreviewSeatId && event.changedSeatIds.includes(activePreviewSeatId)) {
+      if (event.reason === "realtime" && !seatStore.isSelectable(activePreviewSeatId)) {
+        const seat = seatStore.getSeat(activePreviewSeatId);
+        showToast(
+          "Ghế vừa được đặt",
+          `Ghế ${seat?.code ?? ""} bạn đang xem thử vừa có khách khác giữ hoặc mua.`,
+          "warning"
+        );
+      }
+      renderPovCard();
     }
     updateSummary();
   });
@@ -928,7 +1098,7 @@ function initBookingWizard(): void {
     } catch {
       savedMode = null;
     }
-    if (savedMode === "3d" || (savedMode === null && shouldDefaultTo3d())) {
+    if (deepLinkSeatCode || savedMode === "3d" || (savedMode === null && shouldDefaultTo3d())) {
       void setViewMode("3d", false);
     }
   }
