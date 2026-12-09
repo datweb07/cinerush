@@ -86,3 +86,13 @@ flowchart TB
    - Security: Security Headers + CSP, Cookie Consent, `PiiMasker`, `ImageUploadValidator` (kiểm tra magic bytes).
    - Observability: `CineRushBusinessMetrics` (`Meter("CineRush.Business")`) xuất metrics nghiệp vụ (đơn xác nhận, doanh thu, POS, loyalty, check-in) qua `/metrics` Prometheus, kèm công cụ **Peek & Replay DLQ** cho Admin trong `/Admin/SystemMonitor`.
    - PWA & Calendar: `manifest.json`, `sw.js`, `offline.html` và tải lịch suất chiếu `.ics` (RFC 5545).
+
+
+---
+
+## Extended Architecture Capabilities (Minimalist UI, 3D Seat Preview & Full Cinema Operations)
+
+- **Design System**: Light-first Google-inspired tokens (`wwwroot/css/design-system.css`, `4.26 KB gzip`) layered over Bootstrap 5.3.3 with optional dark mode and semantic seat state selectors (`.seat[data-state][data-type]`).
+- **Lazy 3D Auditorium (`Three.js`)**: Separated ESM bundle (`wwwroot/js/dist/seat3d/seat3dEntry.js`, `141.4 KB gzip`, `0 B` for 2D users) subscribing to the shared TypeScript `SeatStore` and SignalR hub, backed by cached static room geometry (`GET /api/v1/showtimes/{id}/room-layout` with Redis cache-aside, Output Cache, and `ETag`).
+- **Configurable Pricing & Booking Rules**: Pure domain `PricingEngine` and `BookingRulesEngine` enforce online cutoff, max seats per user/showtime, age restrictions (T16/T18 + youth curfew), orphan-seat checks, one-time hold extension, and immutable `PriceBreakdownJson` snapshots.
+- **Financial Safety & Bulk Operations**: Append-only `WalletLedgerEntry` with `SELECT ... FOR UPDATE`, idempotent RabbitMQ bulk showtime cancellation (`cinerush.showtime.cancelled` + in-process `Channel<T>` fallback), zero-dependency `%PDF-1.4` VAT invoice generation, and Decree 13/2023/ND-CP data export & account anonymization.

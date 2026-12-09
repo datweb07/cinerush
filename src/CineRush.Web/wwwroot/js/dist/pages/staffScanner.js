@@ -27,13 +27,13 @@
           <td class="text-end">${h.remainingTickets}</td>
         </tr>
       `}).join("")}}function Ls(){if(!document.getElementById("staffScannerApp"))return;let u=document.getElementById("btnStartCamera"),h=document.getElementById("btnStopCamera"),w=document.getElementById("manualCheckInForm"),E=document.getElementById("manualTicketInput"),d=document.getElementById("scanResultPanel"),y=document.getElementById("scanHistoryList"),M=document.getElementById("btnRefreshTodayStats"),_=null,A="",D=0;Sr(),M?.addEventListener("click",()=>{Sr()});function B(de,$,K){if(Rs(de),d.className=`alert ${de?"alert-success":"alert-danger"} shadow-sm`,de&&$)d.innerHTML=`
-        <div class="fw-bold fs-5 mb-1">V\xC9 H\u1EE2P L\u1EC6 \u2014 \u0110\xC3 SO\xC1T V\xC9</div>
+        <div class="fw-bold fs-5 mb-1">V\xC9 H\u1EE2P L\u1EC6 - \u0110\xC3 SO\xC1T V\xC9</div>
         <div class="small">
           <strong>${lt($.movieTitle)}</strong> &bull; Gh\u1EBF <span class="badge text-bg-dark">${lt($.seatCode)}</span><br/>
           M\xE3 v\xE9: <code>${lt($.ticketCode)}</code> &bull; M\xE3 \u0111\u01A1n: <code>${lt($.bookingCode)}</code><br/>
           Kh\xE1ch h\xE0ng: ${lt($.customerName)} &bull; ${lt($.cinemaName)} (${lt($.auditoriumName)})
         </div>
-      `,oe(!0,`${$.ticketCode} \u2014 Gh\u1EBF ${$.seatCode} (${$.movieTitle})`),Sr();else{let G=K??"V\xE9 kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c \u0111\xE3 \u0111\u01B0\u1EE3c s\u1EED d\u1EE5ng.";d.innerHTML=`
+      `,oe(!0,`${$.ticketCode} - Gh\u1EBF ${$.seatCode} (${$.movieTitle})`),Sr();else{let G=K??"V\xE9 kh\xF4ng h\u1EE3p l\u1EC7 ho\u1EB7c \u0111\xE3 \u0111\u01B0\u1EE3c s\u1EED d\u1EE5ng.";d.innerHTML=`
         <div class="fw-bold fs-5 mb-1">KH\xD4NG H\u1EE2P L\u1EC6</div>
         <div class="small">${lt(G)}</div>
       `,oe(!1,G)}}function oe(de,$){let K=document.createElement("li");for(K.className="list-group-item d-flex justify-content-between align-items-center small bg-transparent",K.innerHTML=`

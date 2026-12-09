@@ -58,9 +58,9 @@ public sealed class DatabaseSeeder
 
     private async Task SeedUsersAsync()
     {
-        await EnsureUserAsync("admin@cinerush.local", "CineRush Admin", "Admin@123456", AppRoles.Admin);
-        await EnsureUserAsync("staff@cinerush.local", "CineRush Ticket Staff", "Staff@123456", AppRoles.Staff);
-        await EnsureUserAsync("customer@cinerush.local", "Nguyen Van Demo", "Customer@123456", AppRoles.Customer);
+        await EnsureUserAsync("admin@cinerush.local", "Trần Quốc Bảo", "Admin@123456", AppRoles.Admin);
+        await EnsureUserAsync("staff@cinerush.local", "Lê Thu Hà", "Staff@123456", AppRoles.Staff);
+        await EnsureUserAsync("customer@cinerush.local", "Nguyễn Minh Khôi", "Customer@123456", AppRoles.Customer);
     }
 
     private async Task EnsureUserAsync(string email, string fullName, string password, string role)
