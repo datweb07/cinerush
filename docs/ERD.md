@@ -216,3 +216,25 @@ Tất cả các bảng và cột dưới đây được thêm mới hoàn toàn 
 - **Loyalty, Watchlist, Wallet & Review Moderation (`AddLoyaltyWatchlistUserVouchersAndReviewReports`)**: `favorites`, `membership_tiers`, `loyalty_transactions` (filtered unique index `ux_loyalty_tx_user_idempotency`), `user_vouchers`, `review_reports`, `users` (+`loyalty_points`, `lifetime_loyalty_points`, `membership_tier_id`), `movie_reviews` (+`is_verified_viewer`, `is_hidden`).
 - **Admin P0 Operations (`AddAuditLogsAndPricingRules`)**: `audit_logs`, `pricing_rules`.
 - **Admin P1 CMS, Settings & Staff Check-In Logs (`AddCmsContactSettingsAndCheckInLogs`)**: `banners`, `cms_pages`, `faqs`, `contact_messages`, `system_settings`, `ticket_check_ins`.
+
+
+---
+
+## Extended Domain Tables (3D Geometry, Pricing, Wallet, Operations & Privacy)
+
+The following additive tables and columns extend the core schema without modifying or dropping any legacy columns:
+
+- **`auditoriums` (additive columns)**: `experience`, `screen_width_m`, `screen_height_m`, `screen_curvature`, `screen_distance_m`, `row_pitch_m`, `seat_pitch_m`, `riser_height_m`, `aisle_after_columns`, `layout_version`.
+- **`seats` (additive column)**: `is_accessible`.
+- **`ticket_categories`**: Configurable ticket types (`ADULT`, `STUDENT`, `CHILD`, `SENIOR`, `MEMBER`) with channel availability (`online_enabled`, `pos_enabled`) and `requires_id_check`.
+- **`seat_surcharge_rules`**: Priority-ordered surcharges by `seat_type` and `experience` (defaults reproduce VIP x1.25, Couple x2.10).
+- **`cancellation_policy_tiers`**: Tiered refund schedule (`min_hours_before_showtime`, `refund_percentage`, `allow_cancellation`).
+- **`wallet_accounts` & `wallet_ledger_entries`**: Append-only CineRush store-credit ledger with unique `idempotency_key` and row-level locking (`FOR UPDATE`).
+- **`gift_cards`**: Redeemable e-gift cards (`code` unique, `initial_balance`, `remaining_balance`, `expires_at`).
+- **`invoice_requests`**: VAT invoice requests (`booking_id` unique, `invoice_number`, `tax_code`, `company_name`, `company_address`, `recipient_email`).
+- **`cinema_food_inventories`**: Per-cinema F&B stock tracking (`(cinema_id, food_item_id)` unique, `stock_quantity`, `is_available`).
+- **`birthday_rewards`**: Idempotent annual birthday voucher issuance (`(user_id, reward_year)` unique).
+- **`seat_blocks`**: Per-showtime maintenance/VIP/internal seat blocks (`showtime_id`, `showtime_seat_id`, `reason`, `is_active`).
+- **`cash_shifts`**: Staff POS shift open/close and cash reconciliation (`opening_cash`, `expected_cash`, `actual_cash`, `variance`).
+- **`cinema_staff_assignments`**: Cinema-scoped RBAC (`(user_id, cinema_id)` unique, `role_scope`).
+- **`notification_preferences`**: Per-channel email/in-app preferences, marketing/cookie consent timestamps, and unique `unsubscribe_token`.

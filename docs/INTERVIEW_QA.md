@@ -82,3 +82,20 @@
     - *Trả lời:* Khi Peek dùng `BasicGetAsync(..., autoAck: false)` rồi `BasicNackAsync(..., requeue: true)` để không tiêu hủy bản tin; khi Replay thì publish lại vào exchange chính với `x-retry-count = 0` trước rồi mới `BasicAckAsync` bản tin trên DLQ.
 24. **Trên Render Free (hay sleep/cold start), làm sao đảm bảo job nhắc lịch chiếu trước 2 giờ không bị gửi lặp email khi server khởi động lại?**
     - *Trả lời:* Không lưu trạng thái trong RAM. Mỗi lần chạy, `CinemaMaintenanceHostedService` kiểm tra bảng `notifications` xem đã có bản ghi `(UserId, Type="ShowtimeReminder2h", LinkUrl)` chưa trước khi tạo thông báo và gửi email HTML qua Resend/Brevo HTTP API.
+
+
+---
+
+## Phần D: Cập Nhật Gạch Đầu Dòng CV & Câu Hỏi Phỏng Vấn Mới (3D WebGL, Wallet Ledger, Pricing & Privacy)
+
+### Gạch đầu dòng CV bổ sung (100% số liệu đo thật)
+- **Built a lazy-loaded 3D Auditorium & "View from Seat" (POV) preview** using **Three.js (`InstancedMesh`)** + TypeScript (`SeatStore`) shared with SignalR realtime updates: kept the 3D chunk at **141.4 KB gzip** (`0 B` loaded for 2D users), backed by `GET /api/v1/showtimes/{id}/room-layout` (Redis cache-aside + `ETag`/`304`), fixed-FOV (`48°`) parabolic camera transitions, and automatic 2D fallback (`9/9` Vitest unit tests + Playwright SwiftShader smoke test).
+- **Engineered end-to-end cinema commerce & operations** with **140 automated tests** (**72 .NET unit + 59 Testcontainers integration + 9 Vitest**): configurable `TicketCategory` / `SeatSurchargeRule` / flat-rate `PricingRule` with immutable `PriceBreakdownJson` snapshots, append-only **CineRush Wallet** (`SELECT ... FOR UPDATE` verified by 10-way concurrent debit test with **0 double-spends**), zero-dependency `%PDF-1.4` VAT invoices, idempotent RabbitMQ bulk showtime cancellation, POS cash-shift reconciliation, and **Decree 13/2023/ND-CP** personal data export & account anonymization.
+
+### Câu hỏi phỏng vấn bổ sung
+23. **Làm sao tích hợp phòng chiếu 3D (Three.js) mà không làm chậm trang 2D và không phá vỡ tính đúng đắn của sơ đồ ghế realtime?**
+    - *Trả lời:* Tách Three.js thành bundle ESM lazy-load riêng (`141.4 KB gzip`), chỉ `import()` khi người dùng bật chế độ 3D. Trạng thái ghế có 1 nguồn sự thật duy nhất (`SeatStore` TypeScript); cả DOM 2D và 3D `InstancedMesh` cùng subscribe. Hình học phòng tĩnh tách sang `/room-layout` (cache mạnh bằng Redis + `ETag`), còn trạng thái ghế live giữ nguyên luồng `/seats` + SignalR.
+24. **Tại sao POV "xem thử từ ghế" phải giữ FOV cố định (48°) cho mọi ghế thay vì tự co giãn cho vừa màn hình?**
+    - *Trả lời:* Nếu tự co giãn FOV thì hàng A (rất gần) và hàng F (xa) nhìn sẽ có kích thước màn hình giống nhau, làm mất ý nghĩa so sánh góc nhìn thực tế. Giữ FOV cố định kết hợp vị trí mắt chuẩn (`~1.1 m` trên bậc sàn `riser`) giúp khách cảm nhận đúng độ lớn màn hình, góc ngửa cổ và độ lệch trái-phải.
+25. **Vì sao xóa tài khoản theo Nghị định 13/2023/NĐ-CP phải dùng kỹ thuật ẩn danh (anonymize) thay vì `DELETE CASCADE`?**
+    - *Trả lời:* Luật kế toán/thuế yêu cầu lưu giữ chứng từ giao dịch (`bookings`, `payments`, `invoice_requests`, `wallet_ledger_entries`). Ẩn danh xóa sạch PII (`FullName`, `Email`, `PhoneNumber`, `DateOfBirth`, `AvatarUrl`), khóa tài khoản vĩnh viễn và thu hồi toàn bộ refresh token, vừa bảo vệ quyền riêng tư vừa đảm bảo toàn vẹn sổ cái tài chính.
