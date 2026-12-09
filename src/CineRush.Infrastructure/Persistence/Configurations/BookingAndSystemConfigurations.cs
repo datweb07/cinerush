@@ -17,6 +17,8 @@ public sealed class VoucherConfiguration : IEntityTypeConfiguration<Voucher>
         builder.Property(x => x.DiscountValue).HasPrecision(12, 2);
         builder.Property(x => x.MinOrderAmount).HasPrecision(12, 2);
         builder.Property(x => x.MaxDiscountAmount).HasPrecision(12, 2);
+        builder.Property(x => x.Experience).HasMaxLength(32);
+        builder.Property(x => x.TicketCategoryCode).HasMaxLength(32);
 
         builder.HasIndex(x => x.Code).IsUnique();
     }

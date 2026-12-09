@@ -40,6 +40,7 @@ public sealed class DatabaseSeeder
         await SeedRichCatalogIfEnabledAsync(cancellationToken);
         await SeedVouchersAsync(cancellationToken);
         await SeedFoodItemsAsync(cancellationToken);
+        await SeedCinemaFoodInventoriesAsync(cancellationToken);
         await SeedPricingAndPoliciesAsync(cancellationToken);
         await SeedCmsAndSettingsAsync(cancellationToken);
     }
@@ -391,6 +392,9 @@ public sealed class DatabaseSeeder
             new SystemSetting("Booking.EnforceAgeRestriction", "false", "Booking", "Bắt buộc kiểm tra độ tuổi T16/T18 theo ngày sinh khi giữ ghế"),
             new SystemSetting("Booking.EnforceNoOrphanSeat", "false", "Booking", "Chặn để lại 1 ghế trống lẻ giữa ghế đã chọn và ghế đã bán/lối đi"),
             new SystemSetting("Booking.YouthCurfewHour", "22", "Booking", "Khung giờ muộn hạn chế khách dưới 16 tuổi (giờ địa phương)"),
+            new SystemSetting("Invoice.RequestWindowDays", "7", "Invoice", "Số ngày tối đa sau khi mua vé cho phép yêu cầu xuất hóa đơn VAT"),
+            new SystemSetting("GiftCard.DefaultValidityDays", "365", "GiftCard", "Thời hạn sử dụng mặc định của thẻ quà tặng (ngày)"),
+            new SystemSetting("Loyalty.BirthdayDiscountPercent", "30", "Loyalty", "Phần trăm giảm giá voucher quà sinh nhật thành viên"),
             new SystemSetting("Feature.EnableLoyalty", "true", "FeatureFlags", "Bật chương trình tích & đổi điểm thành viên"),
             new SystemSetting("Feature.EnableFoodOrdering", "true", "FeatureFlags", "Cho phép đặt bắp nước/combo cùng vé"),
             new SystemSetting("feature.seat3d.enabled", "true", "FeatureFlags", "Bật chế độ xem phòng chiếu 3D và xem thử từ ghế"),
@@ -410,6 +414,29 @@ public sealed class DatabaseSeeder
             }
         }
 
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task SeedCinemaFoodInventoriesAsync(CancellationToken cancellationToken)
+    {
+        if (await _db.CinemaFoodInventories.AnyAsync(cancellationToken))
+            return;
+
+        var cinemaIds = await _db.Cinemas.AsNoTracking().Select(c => c.Id).ToListAsync(cancellationToken);
+        var foodIds = await _db.FoodItems.AsNoTracking().Select(f => f.Id).ToListAsync(cancellationToken);
+        if (cinemaIds.Count == 0 || foodIds.Count == 0)
+            return;
+
+        var rows = new List<CinemaFoodInventory>();
+        foreach (var cId in cinemaIds)
+        {
+            foreach (var fId in foodIds)
+            {
+                rows.Add(new CinemaFoodInventory(cId, fId, stockQuantity: 200, isAvailable: true));
+            }
+        }
+
+        await _db.CinemaFoodInventories.AddRangeAsync(rows, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
     }
 

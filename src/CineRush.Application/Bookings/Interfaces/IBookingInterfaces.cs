@@ -125,6 +125,16 @@ public interface IBookingService
 
     Task<IReadOnlyCollection<CancellationPolicyTierDto>> GetCancellationPolicyTiersAsync(
         CancellationToken cancellationToken = default);
+
+    Task<PaymentStatusDto> GetPaymentStatusAsync(
+        Guid bookingId,
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<SuggestVouchersResponse> SuggestBestVouchersAsync(
+        SuggestVouchersRequest request,
+        Guid userId,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>

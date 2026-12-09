@@ -15,6 +15,7 @@
 
     static string FriendlyMethod(string? method) => (method ?? "VietQR") switch
     {
+        "CineRushWallet" => "Ví CineRush",
         "MoMo" => "Ví MoMo",
         "ZaloPay" => "Ví ZaloPay",
         "DomesticCard" => "Thẻ ATM nội địa",
@@ -79,8 +80,15 @@
 
         @if (Model.FoodItems is { Count: > 0 })
         {
-            <div class="p-3 rounded border mb-4 small" style="border-color: var(--cr-border) !important; background: var(--cr-bg-subtle);">
-                <div class="fw-semibold mb-2">Bắp nước &amp; Combo đi kèm (nhận tại quầy F&amp;B)</div>
+            var pickupCode = Model.FoodItems.FirstOrDefault(f => !string.IsNullOrWhiteSpace(f.PickupCode))?.PickupCode;
+            <div class="p-3 rounded-3 border mb-4 small" style="border-color: var(--cr-border-subtle) !important; background: var(--cr-surface-subtle);">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="fw-medium">Bắp nước &amp; Combo đi kèm (nhận tại quầy F&amp;B)</div>
+                    @if (!string.IsNullOrWhiteSpace(pickupCode))
+                    {
+                        <span class="badge text-bg-dark">Mã nhận quầy: @pickupCode</span>
+                    }
+                </div>
                 <ul class="list-unstyled mb-0 d-flex flex-column gap-1">
                     @foreach (var f in Model.FoodItems)
                     {
@@ -149,25 +157,57 @@
         </div>
     </div>
 
-    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center d-print-none">
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center d-print-none mb-4">
         <div class="d-flex flex-wrap gap-2">
-            <button id="btnPrintTicket" type="button" class="btn btn-brand cr-touch px-4">
-                In / Lưu PDF vé
+            <button id="btnPrintTicket" type="button" class="btn btn-cr-primary cr-touch px-4">
+                In vé
             </button>
             @if (isConfirmed)
             {
-                <a asp-action="Calendar" asp-route-id="@Model.Id" class="btn btn-outline-secondary cr-touch px-3">
+                <a href="/api/v1/invoices/booking/@Model.Id/pdf" target="_blank" rel="noopener" class="btn btn-cr-secondary cr-touch px-3">
+                    Tải biên nhận / Hóa đơn PDF
+                </a>
+                <a asp-action="Calendar" asp-route-id="@Model.Id" class="btn btn-cr-secondary cr-touch px-3">
                     Thêm vào lịch (.ics)
                 </a>
+                <a asp-controller="Bookings" asp-action="SelectSeats" asp-route-id="@Model.ShowtimeId" class="btn btn-cr-ghost cr-touch px-3">
+                    Đặt thêm vé suất này
+                </a>
                 <form asp-action="ResendTicketEmail" asp-route-id="@Model.Id" method="post" class="d-inline">
-                    <button type="submit" class="btn btn-outline-primary cr-touch px-4">Gửi lại email vé</button>
+                    <button type="submit" class="btn btn-cr-ghost cr-touch px-3">Gửi lại email vé</button>
                 </form>
             }
         </div>
-        <a asp-action="MyBookings" class="btn btn-outline-secondary cr-touch px-4">
+        <a asp-action="MyBookings" class="btn btn-cr-secondary cr-touch px-4">
             Xem tất cả Vé của tôi
         </a>
     </div>
+
+    @if (isConfirmed)
+    {
+        <div class="cr-card p-4 d-print-none">
+            <h2 class="h6 fw-medium mb-1">Yêu cầu xuất hóa đơn VAT điện tử</h2>
+            <p class="small text-secondary mb-3">Nhập thông tin doanh nghiệp để phát hành hóa đơn VAT (đã bao gồm thuế) trong vòng 7 ngày kể từ khi mua vé.</p>
+            <div id="vatInvoiceAlert" class="alert py-2 small d-none"></div>
+            <form id="vatInvoiceForm" class="row g-2" data-booking-id="@Model.Id">
+                <div class="col-md-3">
+                    <input name="taxCode" class="form-control cr-input-pill" placeholder="Mã số thuế (MST)" required minlength="10" />
+                </div>
+                <div class="col-md-3">
+                    <input name="companyName" class="form-control cr-input-pill" placeholder="Tên công ty / đơn vị" required />
+                </div>
+                <div class="col-md-3">
+                    <input name="companyAddress" class="form-control cr-input-pill" placeholder="Địa chỉ xuất hóa đơn" required />
+                </div>
+                <div class="col-md-3">
+                    <input name="recipientEmail" type="email" class="form-control cr-input-pill" placeholder="Email nhận hóa đơn" required />
+                </div>
+                <div class="col-12 mt-2">
+                    <button type="submit" class="btn btn-cr-secondary btn-sm cr-touch px-4">Xuất hóa đơn VAT</button>
+                </div>
+            </form>
+        </div>
+    }
 </div>
 
 @section Scripts {

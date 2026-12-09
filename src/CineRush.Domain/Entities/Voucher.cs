@@ -16,6 +16,14 @@ public class Voucher : BaseEntity
     public DateTimeOffset ValidTo { get; private set; }
     public bool IsActive { get; private set; } = true;
 
+    // Additive Phase 6 conditional targeting & stacking rules
+    public Guid? MovieId { get; private set; }
+    public Guid? CinemaId { get; private set; }
+    public string? Experience { get; private set; }
+    public string? TicketCategoryCode { get; private set; }
+    public int? MaxUsesPerUser { get; private set; }
+    public bool StackableWithPoints { get; private set; } = true;
+
     public ICollection<Booking> Bookings { get; private set; } = new List<Booking>();
 
     private Voucher() { }
@@ -49,6 +57,62 @@ public class Voucher : BaseEntity
         ValidFrom = validFrom;
         ValidTo = validTo;
         IsActive = isActive;
+    }
+
+    public void ConfigureConditions(
+        Guid? movieId = null,
+        Guid? cinemaId = null,
+        string? experience = null,
+        string? ticketCategoryCode = null,
+        int? maxUsesPerUser = null,
+        bool stackableWithPoints = true)
+    {
+        MovieId = movieId;
+        CinemaId = cinemaId;
+        Experience = string.IsNullOrWhiteSpace(experience) ? null : experience.Trim();
+        TicketCategoryCode = string.IsNullOrWhiteSpace(ticketCategoryCode) ? null : ticketCategoryCode.Trim().ToUpperInvariant();
+        MaxUsesPerUser = maxUsesPerUser;
+        StackableWithPoints = stackableWithPoints;
+    }
+
+    public (bool IsEligible, decimal DiscountAmount, string? Reason) EvaluateEligibility(
+        decimal subtotal,
+        DateTimeOffset utcNow,
+        Guid? movieId = null,
+        Guid? cinemaId = null,
+        string? experience = null,
+        string? ticketCategoryCode = null,
+        int userUsedCount = 0)
+    {
+        if (!IsActive)
+            return (false, 0m, "Mã ưu đãi đã ngừng hoạt động.");
+        if (utcNow < ValidFrom || utcNow > ValidTo)
+            return (false, 0m, "Mã ưu đãi đã hết hạn hoặc chưa đến thời gian áp dụng.");
+        if (UsageLimit > 0 && UsedCount >= UsageLimit)
+            return (false, 0m, "Mã ưu đãi đã hết lượt sử dụng.");
+        if (MaxUsesPerUser.HasValue && userUsedCount >= MaxUsesPerUser.Value)
+            return (false, 0m, $"Bạn đã sử dụng hết lượt cho mã này (tối đa {MaxUsesPerUser.Value} lần/tài khoản).");
+        if (MovieId.HasValue && (!movieId.HasValue || MovieId.Value != movieId.Value))
+            return (false, 0m, "Mã ưu đãi không áp dụng cho bộ phim này.");
+        if (CinemaId.HasValue && (!cinemaId.HasValue || CinemaId.Value != cinemaId.Value))
+            return (false, 0m, "Mã ưu đãi không áp dụng cho rạp chiếu này.");
+        if (!string.IsNullOrWhiteSpace(Experience) &&
+            !string.Equals(Experience, experience, StringComparison.OrdinalIgnoreCase))
+            return (false, 0m, $"Mã ưu đãi chỉ áp dụng cho định dạng {Experience}.");
+        if (!string.IsNullOrWhiteSpace(TicketCategoryCode) &&
+            !string.Equals(TicketCategoryCode, ticketCategoryCode, StringComparison.OrdinalIgnoreCase))
+            return (false, 0m, $"Mã ưu đãi chỉ áp dụng cho loại vé {TicketCategoryCode}.");
+        if (subtotal < MinOrderAmount)
+            return (false, 0m, $"Đơn hàng tối thiểu {MinOrderAmount:N0} đ để sử dụng mã này.");
+
+        var rawDiscount = DiscountType == DiscountType.Percentage
+            ? Math.Round(subtotal * (DiscountValue / 100m), 2, MidpointRounding.AwayFromZero)
+            : DiscountValue;
+
+        if (MaxDiscountAmount.HasValue && rawDiscount > MaxDiscountAmount.Value)
+            rawDiscount = MaxDiscountAmount.Value;
+
+        return (true, Math.Min(rawDiscount, subtotal), null);
     }
 
     public decimal CalculateDiscount(decimal subtotal, DateTimeOffset utcNow)

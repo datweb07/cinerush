@@ -11,6 +11,7 @@ public class MembershipTier : BaseEntity
     public decimal DiscountPercent { get; private set; }
     public string BadgeColor { get; private set; } = "#6c757d";
     public int SortOrder { get; private set; }
+    public decimal MinAnnualSpendVnd { get; private set; }
 
     private MembershipTier() { }
 
@@ -21,7 +22,8 @@ public class MembershipTier : BaseEntity
         decimal earnMultiplier,
         decimal discountPercent,
         string badgeColor,
-        int sortOrder)
+        int sortOrder,
+        decimal minAnnualSpendVnd = 0m)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new DomainException("TIER_CODE_REQUIRED", "Membership tier code is required.");
@@ -39,5 +41,6 @@ public class MembershipTier : BaseEntity
         DiscountPercent = Math.Clamp(discountPercent, 0, 50);
         BadgeColor = string.IsNullOrWhiteSpace(badgeColor) ? "#6c757d" : badgeColor.Trim();
         SortOrder = sortOrder;
+        MinAnnualSpendVnd = Math.Max(0m, minAnnualSpendVnd);
     }
 }
