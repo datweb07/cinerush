@@ -3,44 +3,86 @@
   "use strict";
 
   const THEME_KEY = "cinerush_theme";
+  const THEME_CYCLE = ["light", "dark", "system"];
 
-  function applyTheme(theme) {
-    const resolved = theme === "dark" ? "dark" : "light";
+  function resolveTheme(pref) {
+    if (pref === "system") {
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+    }
+    return pref === "dark" ? "dark" : "light";
+  }
+
+  function applyTheme(pref) {
+    const normalizedPref = THEME_CYCLE.includes(pref) ? pref : "light";
+    const resolved = resolveTheme(normalizedPref);
     document.documentElement.setAttribute("data-bs-theme", resolved);
+    document.documentElement.setAttribute("data-theme-pref", normalizedPref);
+
+    const computedBg =
+      window.getComputedStyle(document.documentElement).getPropertyValue("--cr-bg").trim() ||
+      (resolved === "dark" ? "#0a0a0a" : "#fdfdfd");
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", resolved === "dark" ? "#131314" : "#ffffff");
+      metaTheme.setAttribute("content", computedBg);
     }
 
     const toggleBtn = document.getElementById("themeToggleBtn");
     if (toggleBtn) {
       const isDark = resolved === "dark";
+      const labelMap = {
+        light: "Giao diện: Sáng (nhấn để chuyển Tối)",
+        dark: "Giao diện: Tối (nhấn để theo Hệ thống)",
+        system: "Giao diện: Theo hệ thống (nhấn để chuyển Sáng)",
+      };
       toggleBtn.setAttribute("aria-pressed", String(isDark));
-      toggleBtn.setAttribute(
-        "title",
-        isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"
-      );
+      toggleBtn.setAttribute("data-theme-pref", normalizedPref);
+      toggleBtn.setAttribute("title", labelMap[normalizedPref]);
+      toggleBtn.setAttribute("aria-label", labelMap[normalizedPref]);
       const sunIcon = toggleBtn.querySelector("[data-icon-sun]");
       const moonIcon = toggleBtn.querySelector("[data-icon-moon]");
       if (sunIcon) sunIcon.classList.toggle("d-none", !isDark);
       if (moonIcon) moonIcon.classList.toggle("d-none", isDark);
     }
+
+    window.dispatchEvent(
+      new CustomEvent("cinerush:theme-changed", {
+        detail: { theme: resolved, preference: normalizedPref },
+      })
+    );
   }
 
   function initThemeToggle() {
-    const current = document.documentElement.getAttribute("data-bs-theme") || "light";
-    applyTheme(current);
+    let savedPref = "light";
+    try {
+      savedPref = window.localStorage.getItem(THEME_KEY) || "light";
+    } catch {
+      savedPref = "light";
+    }
+    applyTheme(savedPref);
+
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      mq.addEventListener?.("change", () => {
+        const currentPref = document.documentElement.getAttribute("data-theme-pref") || "light";
+        if (currentPref === "system") {
+          applyTheme("system");
+        }
+      });
+    }
 
     const toggleBtn = document.getElementById("themeToggleBtn");
     if (!toggleBtn) return;
 
     toggleBtn.addEventListener("click", () => {
-      const next =
-        document.documentElement.getAttribute("data-bs-theme") === "dark" ? "light" : "dark";
-      applyTheme(next);
+      const currentPref = document.documentElement.getAttribute("data-theme-pref") || "light";
+      const nextIdx = (THEME_CYCLE.indexOf(currentPref) + 1) % THEME_CYCLE.length;
+      const nextPref = THEME_CYCLE[nextIdx];
+      applyTheme(nextPref);
       try {
-        window.localStorage.setItem(THEME_KEY, next);
+        window.localStorage.setItem(THEME_KEY, nextPref);
       } catch {
         // Ignore storage restrictions
       }

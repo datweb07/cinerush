@@ -115,7 +115,7 @@
                 <h2 class="h6 fw-medium mb-0">Xem trước phối cảnh 3D</h2>
                 <span class="small text-secondary">@Model.TotalRows hàng &times; @Model.TotalCols cột</span>
             </div>
-            <canvas id="seatDesigner3dPreview" width="360" height="240" class="w-100 rounded-3 border" style="background: #181a1f; border-color: var(--cr-border) !important;"></canvas>
+            <canvas id="seatDesigner3dPreview" width="360" height="240" class="w-100 rounded-3 border" style="background: var(--cr-stage-bg); border-color: var(--cr-border) !important;"></canvas>
             <div class="small text-secondary mt-2">Cập nhật trực tiếp theo độ dốc, lối đi và kích thước màn hình.</div>
         </div>
     </div>
@@ -176,18 +176,26 @@
                 const riser = parseNum(geoInputs.riserHeightM) || 0.3;
                 const aisles = new Set(parseAisles());
 
+                const cs = getComputedStyle(document.documentElement);
+                const tokRoyal = cs.getPropertyValue('--cr-royal').trim();
+                const tokYellow = cs.getPropertyValue('--cr-accent-yellow').trim();
+                const tokRed = cs.getPropertyValue('--cr-accent-red').trim();
+                const tokGreen = cs.getPropertyValue('--cr-accent-green').trim();
+                const tokScreen = cs.getPropertyValue('--cr-border-subtle').trim();
+                const tokMuted = cs.getPropertyValue('--cr-text-muted').trim();
+
                 // Draw curved/flat screen at top
                 const swPx = Math.min(w - 48, Math.max(120, screenW * 16));
                 const sx0 = (w - swPx) / 2;
                 const sy = 26;
-                ctx.strokeStyle = '#e8eaed';
+                ctx.strokeStyle = tokScreen;
                 ctx.lineWidth = 4;
                 ctx.beginPath();
                 ctx.moveTo(sx0, sy + curvature * 45);
                 ctx.quadraticCurveTo(w / 2, sy - curvature * 30, sx0 + swPx, sy + curvature * 45);
                 ctx.stroke();
 
-                ctx.fillStyle = '#9aa0a6';
+                ctx.fillStyle = tokMuted;
                 ctx.font = '10px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.fillText('MÀN HÌNH (' + screenW.toFixed(1) + 'm)', w / 2, sy - 6);
@@ -220,7 +228,7 @@
                         const type = b.dataset.seatType;
 
                         if (active) {
-                            ctx.fillStyle = accessible ? '#8ab4f8' : type === 'Vip' ? '#f9ab00' : type === 'Couple' ? '#f28b82' : '#81c995';
+                            ctx.fillStyle = accessible ? tokRoyal : type === 'Vip' ? tokYellow : type === 'Couple' ? tokRed : tokGreen;
                             ctx.fillRect(cx, y, seatW, 10 * perspectiveScale);
                         }
                         cx += seatW + gap;

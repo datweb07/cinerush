@@ -47,32 +47,53 @@ const BASE_FOV_DEG = 48;
 const MAX_POV_YAW_RAD = (35 * Math.PI) / 180;
 const MAX_POV_PITCH_RAD = (20 * Math.PI) / 180;
 
-const SEAT_COLORS: Record<SemanticSeatState, Record<SemanticSeatType, number>> = {
-  available: {
-    standard: 0x5bb974,
-    vip: 0xf9ab00,
-    couple: 0xdadce0,
-    accessible: 0x8ab4f8,
-  },
-  selected: {
-    standard: 0x1a73e8,
-    vip: 0x1a73e8,
-    couple: 0x1a73e8,
-    accessible: 0x1a73e8,
-  },
-  held: {
-    standard: 0xd97706,
-    vip: 0xd97706,
-    couple: 0xd97706,
-    accessible: 0xd97706,
-  },
-  sold: {
-    standard: 0x3c4043,
-    vip: 0x3c4043,
-    couple: 0x3c4043,
-    accessible: 0x3c4043,
-  },
-};
+function parseCssHexToInt(cssValue: string, fallback: number): number {
+  const clean = cssValue.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(clean)) {
+    return parseInt(clean.slice(1), 16);
+  }
+  return fallback;
+}
+
+function readSeatColorsFromTokens(): Record<SemanticSeatState, Record<SemanticSeatType, number>> {
+  const cs =
+    typeof window !== "undefined" ? window.getComputedStyle(document.documentElement) : null;
+  const royal = parseCssHexToInt(cs?.getPropertyValue("--cr-royal") ?? "", 0x134bce);
+  const green = parseCssHexToInt(cs?.getPropertyValue("--cr-accent-green") ?? "", 0x5bb974);
+  const yellow = parseCssHexToInt(cs?.getPropertyValue("--cr-accent-yellow") ?? "", 0xe37400);
+
+  return {
+    available: {
+      standard: green,
+      vip: yellow,
+      couple: 0xdadce0,
+      accessible: royal,
+    },
+    selected: {
+      standard: royal,
+      vip: royal,
+      couple: royal,
+      accessible: royal,
+    },
+    held: {
+      standard: 0xd97706,
+      vip: 0xd97706,
+      couple: 0xd97706,
+      accessible: 0xd97706,
+    },
+    sold: {
+      standard: 0x3c4043,
+      vip: 0x3c4043,
+      couple: 0x3c4043,
+      accessible: 0x3c4043,
+    },
+  };
+}
+
+let SEAT_COLORS: Record<
+  SemanticSeatState,
+  Record<SemanticSeatType, number>
+> = readSeatColorsFromTokens();
 
 export interface CinemaScene3dOptions {
   container: HTMLElement;
@@ -1109,6 +1130,15 @@ export class CinemaScene3d {
     this.requestRender();
   };
 
+  private readonly handleThemeChanged = (): void => {
+    SEAT_COLORS = readSeatColorsFromTokens();
+    const nowMs = performance.now();
+    for (const seatId of this.seatInstances.keys()) {
+      this.updateSeatColor(seatId, nowMs);
+    }
+    this.requestRender();
+  };
+
   private bindEvents(): void {
     const dom = this.renderer.domElement;
     dom.addEventListener("pointerdown", this.handlePointerDown);
@@ -1117,6 +1147,7 @@ export class CinemaScene3d {
     dom.addEventListener("wheel", this.handleWheel, { passive: false });
     dom.addEventListener("webglcontextlost", this.handleContextLost);
     window.addEventListener("resize", this.handleResize);
+    window.addEventListener("cinerush:theme-changed", this.handleThemeChanged);
     document.addEventListener("visibilitychange", this.handleVisibility);
   }
 
@@ -1135,6 +1166,7 @@ export class CinemaScene3d {
     dom.removeEventListener("wheel", this.handleWheel);
     dom.removeEventListener("webglcontextlost", this.handleContextLost);
     window.removeEventListener("resize", this.handleResize);
+    window.removeEventListener("cinerush:theme-changed", this.handleThemeChanged);
     document.removeEventListener("visibilitychange", this.handleVisibility);
 
     for (const g of this.disposableGeometries) g.dispose();

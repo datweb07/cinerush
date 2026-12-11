@@ -18,15 +18,17 @@
             @{
                 var swatches = new[]
                 {
-                    ("Nền chính", "--cr-bg", "#FFFFFF"),
-                    ("Mặt phẳng phụ", "--cr-surface-subtle", "#F8F9FA"),
-                    ("Chữ chính / CTA", "--cr-primary", "#202124"),
-                    ("Chữ phụ", "--cr-text-muted", "#5F6368"),
-                    ("Viền mảnh", "--cr-border", "#DADCE0"),
-                    ("Nhấn xanh dương", "--cr-accent-blue", "#1A73E8"),
-                    ("Thành công / Trống", "--cr-accent-green", "#1E8E3E"),
-                    ("Cảnh báo / VIP", "--cr-accent-yellow", "#F9AB00"),
-                    ("Lỗi / Hết vé", "--cr-accent-red", "#D93025")
+                    ("Nền giấy (Ivory Paper)", "--cr-bg", "Light #FDFDFD · Dark #0A0A0A"),
+                    ("Mặt phẳng nổi", "--cr-surface", "Light #FFFFFF · Dark #141416"),
+                    ("Mặt phẳng phụ", "--cr-surface-subtle", "Light #F5F6F8 · Dark #1C1C1F"),
+                    ("Chữ chính / CTA (Ink)", "--cr-primary", "Light #0A0A0A · Dark #F5F5F7"),
+                    ("Chữ phụ", "--cr-text-muted", "Light #525866 · Dark #A3A8B3"),
+                    ("Viền điều khiển (AA >= 3:1)", "--cr-border", "Light #8A919E · Dark #636873"),
+                    ("Xanh Royal (Thương hiệu)", "--cr-royal", "Light #134BCE · Dark #6C9BFF"),
+                    ("Xanh Royal Soft", "--cr-royal-soft", "Light #EBF1FD · Dark #16213A"),
+                    ("Thành công / Ghế trống", "--cr-accent-green", "Light #137333 · Dark #6DD58C"),
+                    ("Cảnh báo / VIP", "--cr-accent-yellow", "Light #E37400 · Dark #FBCB4E"),
+                    ("Lỗi / Hết vé", "--cr-accent-red", "Light #C5221F · Dark #FF8A80")
                 };
             }
             @foreach (var (name, token, hex) in swatches)

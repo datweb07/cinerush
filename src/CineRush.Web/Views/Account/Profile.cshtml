@@ -37,8 +37,8 @@
             }
             else
             {
-                <div class="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center fw-bold fs-2 text-white"
-                     style="width: 112px; height: 112px; background: linear-gradient(135deg, var(--cr-brand), #ff5c66);">
+                <div class="rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center fw-bold fs-2"
+                     style="width: 112px; height: 112px; background-color: var(--cr-royal); color: var(--cr-royal-text);">
                     @(string.IsNullOrWhiteSpace(Model.FullName) ? "C" : Model.FullName.Trim()[0].ToString().ToUpperInvariant())
                 </div>
             }

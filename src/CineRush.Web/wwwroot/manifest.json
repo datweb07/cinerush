@@ -4,8 +4,8 @@
   "description": "Đặt vé xem phim trực tuyến nhanh chóng, chọn ghế trực quan, combo bắp nước và vé QR điện tử.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0d0f14",
-  "theme_color": "#e50914",
+  "background_color": "#fdfdfd",
+  "theme_color": "#134bce",
   "lang": "vi",
   "icons": [
     {

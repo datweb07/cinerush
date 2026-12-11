@@ -93,17 +93,55 @@
             const hitRateSeries = [];
             const signalRSeries = [];
 
+            function readChartTokens() {
+                const cs = getComputedStyle(document.documentElement);
+                return {
+                    series1: cs.getPropertyValue('--cr-chart-1').trim(),
+                    series2: cs.getPropertyValue('--cr-chart-2').trim(),
+                    grid: cs.getPropertyValue('--cr-chart-grid').trim(),
+                    tick: cs.getPropertyValue('--cr-chart-tick').trim(),
+                    tooltipBg: cs.getPropertyValue('--cr-tooltip-bg').trim(),
+                    tooltipText: cs.getPropertyValue('--cr-tooltip-text').trim()
+                };
+            }
+
+            const t = readChartTokens();
             const ctx = document.getElementById('livePerfChart').getContext('2d');
             const chart = new Chart(ctx, {
                 type: 'line',
                 data: {
                     labels,
                     datasets: [
-                        { label: 'Tỉ lệ trúng Cache (%)', data: hitRateSeries, borderColor: '#e50914', tension: 0.25 },
-                        { label: 'Kết nối hoạt động', data: signalRSeries, borderColor: '#198754', tension: 0.25 }
+                        { label: 'Tỉ lệ trúng Cache (%)', data: hitRateSeries, borderColor: t.series1, tension: 0.25 },
+                        { label: 'Kết nối hoạt động', data: signalRSeries, borderColor: t.series2, tension: 0.25 }
                     ]
                 },
-                options: { animation: false, scales: { y: { beginAtZero: true } } }
+                options: {
+                    animation: false,
+                    plugins: {
+                        legend: { labels: { color: t.tick } },
+                        tooltip: { backgroundColor: t.tooltipBg, titleColor: t.tooltipText, bodyColor: t.tooltipText }
+                    },
+                    scales: {
+                        x: { grid: { color: t.grid }, ticks: { color: t.tick } },
+                        y: { beginAtZero: true, grid: { color: t.grid }, ticks: { color: t.tick } }
+                    }
+                }
+            });
+
+            window.addEventListener('cinerush:theme-changed', () => {
+                const next = readChartTokens();
+                chart.data.datasets[0].borderColor = next.series1;
+                chart.data.datasets[1].borderColor = next.series2;
+                chart.options.plugins.legend.labels.color = next.tick;
+                chart.options.plugins.tooltip.backgroundColor = next.tooltipBg;
+                chart.options.plugins.tooltip.titleColor = next.tooltipText;
+                chart.options.plugins.tooltip.bodyColor = next.tooltipText;
+                chart.options.scales.x.grid.color = next.grid;
+                chart.options.scales.x.ticks.color = next.tick;
+                chart.options.scales.y.grid.color = next.grid;
+                chart.options.scales.y.ticks.color = next.tick;
+                chart.update('none');
             });
 
             async function poll() {

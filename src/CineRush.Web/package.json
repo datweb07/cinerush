@@ -9,6 +9,7 @@
     "format": "prettier --write \"wwwroot/ts/**/*.ts\" \"wwwroot/js/site.js\"",
     "format:check": "prettier --check \"wwwroot/ts/**/*.ts\" \"wwwroot/js/site.js\"",
     "test": "vitest run",
+    "check:contrast": "node scripts/check-color-contrast.mjs",
     "build:pages": "esbuild wwwroot/ts/pages/home.ts wwwroot/ts/pages/moviesCatalog.ts wwwroot/ts/pages/movieDetail.ts wwwroot/ts/pages/seatSelection.ts wwwroot/ts/pages/ticketConfirmation.ts wwwroot/ts/pages/staffScanner.ts wwwroot/ts/realtime/notificationClient.ts --bundle --format=iife --sourcemap --minify --outdir=wwwroot/js/dist",
     "build:3d": "esbuild wwwroot/ts/seat3d/seat3dEntry.ts --bundle --format=esm --sourcemap --minify --outfile=wwwroot/js/dist/seat3d/seat3dEntry.js",
     "build": "npm run build:pages && npm run build:3d",

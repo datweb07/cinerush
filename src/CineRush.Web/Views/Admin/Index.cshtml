@@ -63,40 +63,6 @@
     </div>
 </div>
 
-@section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            var canvas = document.getElementById('adminRevenueChart');
-            if (!canvas || typeof Chart === 'undefined') return;
-            var labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueByDay.Select(d => d.DateLabel)));
-            var values = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueByDay.Select(d => d.Revenue)));
-            new Chart(canvas, {
-                type: 'bar',
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Doanh thu (VND)',
-                        data: values,
-                        backgroundColor: '#1A73E8',
-                        borderRadius: 6,
-                        maxBarThickness: 28
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: {
-                        x: { grid: { display: false }, ticks: { color: '#5F6368', font: { size: 11 } } },
-                        y: { grid: { color: '#DADCE0' }, ticks: { color: '#5F6368', font: { size: 11 } } }
-                    }
-                }
-            });
-        });
-    </script>
-}
-
 <div class="row g-4 mb-4">
     <div class="col-lg-7">
         <div class="cr-card p-3 h-100">
@@ -233,14 +199,27 @@
             if (!canvas || typeof Chart === 'undefined') return;
             var labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueByDay.Select(d => d.DateLabel)));
             var values = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.RevenueByDay.Select(d => d.Revenue)));
-            new Chart(canvas, {
+
+            function readTokens() {
+                var cs = getComputedStyle(document.documentElement);
+                return {
+                    bar: cs.getPropertyValue('--cr-chart-1').trim(),
+                    grid: cs.getPropertyValue('--cr-chart-grid').trim(),
+                    tick: cs.getPropertyValue('--cr-chart-tick').trim(),
+                    tooltipBg: cs.getPropertyValue('--cr-tooltip-bg').trim(),
+                    tooltipText: cs.getPropertyValue('--cr-tooltip-text').trim()
+                };
+            }
+
+            var t = readTokens();
+            var chart = new Chart(canvas, {
                 type: 'bar',
                 data: {
                     labels: labels,
                     datasets: [{
                         label: 'Doanh thu (VND)',
                         data: values,
-                        backgroundColor: '#1A73E8',
+                        backgroundColor: t.bar,
                         borderRadius: 6,
                         maxBarThickness: 28
                     }]
@@ -248,12 +227,27 @@
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { backgroundColor: t.tooltipBg, titleColor: t.tooltipText, bodyColor: t.tooltipText }
+                    },
                     scales: {
-                        x: { grid: { display: false }, ticks: { color: '#5F6368', font: { size: 11 } } },
-                        y: { grid: { color: '#DADCE0' }, ticks: { color: '#5F6368', font: { size: 11 } } }
+                        x: { grid: { display: false }, ticks: { color: t.tick, font: { size: 11 } } },
+                        y: { grid: { color: t.grid }, ticks: { color: t.tick, font: { size: 11 } } }
                     }
                 }
+            });
+
+            window.addEventListener('cinerush:theme-changed', function () {
+                var next = readTokens();
+                chart.data.datasets[0].backgroundColor = next.bar;
+                chart.options.scales.x.ticks.color = next.tick;
+                chart.options.scales.y.ticks.color = next.tick;
+                chart.options.scales.y.grid.color = next.grid;
+                chart.options.plugins.tooltip.backgroundColor = next.tooltipBg;
+                chart.options.plugins.tooltip.titleColor = next.tooltipText;
+                chart.options.plugins.tooltip.bodyColor = next.tooltipText;
+                chart.update('none');
             });
         });
     </script>

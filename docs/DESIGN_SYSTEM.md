@@ -95,3 +95,12 @@ Xem bản mẫu trực tiếp ở môi trường Development tại đường d�
 | Kết hợp màu + chữ/icon để biểu thị trạng thái (ghế, nhãn tuổi, lỗi). | Chỉ dùng màu sắc đơn lẻ khiến người khiếm thị màu không phân biệt được. |
 | Viết ngôn ngữ tự nhiên cho khách hàng ("Giữ ghế trong 8 phút"). | Để lộ thuật ngữ kỹ thuật (Redis, RabbitMQ, double-booking, mock) ra UI. |
 | Giữ nguyên các `id`, `data-*` mà TypeScript/Playwright E2E đang dùng. | Xoá hoặc đổi tên hook DOM mà không cập nhật đồng bộ TS/E2E. |
+
+
+---
+
+## Royal Blue Brand Accent & Light/Dark Harmonization Update
+
+- **Brand Ink / Paper / Royal**: Light mode uses Ivory Paper (`#FDFDFD`), pure white elevated cards (`#FFFFFF`), Charcoal Ink (`#0A0A0A`), and **Royal Blue (`#134BCE`)** as the sole brand accent (links, focus ring, selected tabs/seats 2D & 3D, active wizard step, active chips, and 1–2 hero highlight words via `.cr-accent-word`).
+- **Dark Mode Charcoal**: True charcoal `#0A0A0A` canvas, `#141416` elevated cards, `#F5F5F7` ink, and a WCAG-harmonized lighter Royal Blue (`#6C9BFF` with `#0A0A0A` dark ink on filled states) — verified **44/44 PASS** by `npm run check:contrast` (see [COLOR_CONTRAST.md](./COLOR_CONTRAST.md)).
+- **3-State Theme Switcher**: Supports Light (default) / Dark / System (`prefers-color-scheme`) with zero flash on load, dynamic `<meta name="theme-color">`, and live `cinerush:theme-changed` updates for Chart.js and Three.js 3D scenes.
