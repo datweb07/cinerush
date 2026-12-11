@@ -75,8 +75,14 @@ public sealed class CmsSettingsAndStaffPosTests : IClassFixture<CineRushWebFacto
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<CineRushDbContext>();
+            var minStartsAt = DateTimeOffset.UtcNow.AddHours(3);
             var seat = await db.ShowtimeSeats
-                .Where(ss => ss.Status == ShowtimeSeatStatus.Available && ss.Showtime.Status == ShowtimeStatus.Scheduled)
+                .AsNoTracking()
+                .Where(ss => ss.Status == ShowtimeSeatStatus.Available &&
+                             ss.Showtime.Status == ShowtimeStatus.Scheduled &&
+                             ss.Showtime.StartsAt > minStartsAt)
+                .OrderByDescending(ss => ss.Showtime.StartsAt)
+                .ThenBy(ss => ss.Id)
                 .FirstAsync();
             showtimeId = seat.ShowtimeId;
             availableSeatId = seat.Id;
