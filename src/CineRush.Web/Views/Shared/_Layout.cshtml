@@ -7,12 +7,15 @@
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
     var pageTitle = ViewData["Title"]?.ToString();
     var fullTitle = string.IsNullOrWhiteSpace(pageTitle) ? $"{brand.Name} - {brand.Tagline}" : $"{pageTitle} | {brand.Name}";
-    var metaDescription = ViewData["MetaDescription"]?.ToString() ?? $"{brand.Name} - Đặt vé xem phim trực tuyến nhanh chóng, chọn ghế trực quan và nhận vé điện tử QR.";
+    var metaDescription = ViewData["MetaDescription"]?.ToString() ?? T.Format("meta.defaultDescription", brand.Name);
     var canonicalUrl = $"{Context.Request.Scheme}://{Context.Request.Host}{Context.Request.Path}";
     var ogImage = ViewData["OgImage"]?.ToString() ?? $"{Context.Request.Scheme}://{Context.Request.Host}/images/poster-placeholder.svg";
+    var currentLang = T.CurrentLanguage;
+    var nextLang = currentLang == "en" ? "vi" : "en";
+    var currentReturnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
 }
 <!DOCTYPE html>
-<html lang="vi" data-bs-theme="light">
+<html lang="@currentLang" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -57,25 +60,25 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/CineRush.Web.styles.css" asp-append-version="true" />
 </head>
-<body data-authenticated="@((User.Identity?.IsAuthenticated == true).ToString().ToLowerInvariant())">
-    <a href="#mainContent" class="skip-to-content">Chuyển đến nội dung chính</a>
+<body data-authenticated="@((User.Identity?.IsAuthenticated == true).ToString().ToLowerInvariant())" data-lang="@currentLang">
+    <a href="#mainContent" class="skip-to-content">@T["a11y.skipToContent"]</a>
 
     <div id="realtimeToastContainer" class="toast-container position-fixed bottom-0 start-0 p-3" style="z-index: 1080;"></div>
 
     <div id="coldStartBanner" class="cr-coldstart-banner d-none" role="status" aria-live="polite">
         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-        <span>Đang tải dữ liệu rạp phim, vui lòng đợi trong giây lát...</span>
+        <span>@T["banner.coldStart"]</span>
     </div>
 
     <header id="siteHeader" class="cr-header sticky-top">
-        <nav class="navbar navbar-expand-lg cr-navbar" aria-label="Điều hướng chính">
+        <nav class="navbar navbar-expand-lg cr-navbar" aria-label="@T["a11y.mainNavigation"]">
             <div class="container">
                 <a class="cr-wordmark me-lg-4" asp-area="" asp-controller="Home" asp-action="Index">
                     @brand.Name
                 </a>
 
                 <button class="navbar-toggler cr-touch border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
-                        aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở menu điều hướng">
+                        aria-controls="mainNavbar" aria-expanded="false" aria-label="@T["a11y.openMenu"]">
                     <span class="navbar-toggler-icon"></span>
                 </button>
 
@@ -83,31 +86,31 @@
                     <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
                         <li class="nav-item">
                             <a class="nav-link cr-nav-link @(currentController == "Movies" ? "active" : "")"
-                               asp-area="" asp-controller="Movies" asp-action="Index">Phim</a>
+                               asp-area="" asp-controller="Movies" asp-action="Index">@T["nav.movies"]</a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link cr-nav-link @(currentController == "Cinemas" ? "active" : "")"
-                               asp-area="" asp-controller="Cinemas" asp-action="Index">Rạp chiếu</a>
+                               asp-area="" asp-controller="Cinemas" asp-action="Index">@T["nav.cinemas"]</a>
                         </li>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
                                 <a class="nav-link cr-nav-link @(currentController == "Bookings" ? "active" : "")"
-                                   asp-area="" asp-controller="Bookings" asp-action="MyBookings">Vé của tôi</a>
+                                   asp-area="" asp-controller="Bookings" asp-action="MyBookings">@T["nav.myTickets"]</a>
                             </li>
                         }
                         @if (User.IsInRole(AppRoles.Staff) || User.IsInRole(AppRoles.Admin))
                         {
                             <li class="nav-item">
                                 <a class="nav-link cr-nav-link @(currentController == "Staff" ? "active" : "")"
-                                   asp-controller="Staff" asp-action="CheckIn">Soát vé</a>
+                                   asp-controller="Staff" asp-action="CheckIn">@T["nav.checkIn"]</a>
                             </li>
                         }
                         @if (User.IsInRole(AppRoles.Admin))
                         {
                             <li class="nav-item">
                                 <a class="nav-link cr-nav-link @(currentController == "Admin" ? "active" : "")"
-                                   asp-controller="Admin" asp-action="Index">Quản trị</a>
+                                   asp-controller="Admin" asp-action="Index">@T["nav.admin"]</a>
                             </li>
                         }
                     </ul>
@@ -115,7 +118,6 @@
                     <div class="d-flex align-items-center gap-2 ms-auto pt-2 pt-lg-0">
                         @{
                             var selectedGlobalCity = Context.Request.Cookies["cinerush_city"];
-                            var cityReturnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
                         }
                         <div class="dropdown">
                             <button id="globalCityBtn"
@@ -123,19 +125,19 @@
                                     type="button"
                                     data-bs-toggle="dropdown"
                                     aria-expanded="false"
-                                    aria-label="Chọn thành phố">
+                                    aria-label="@T["a11y.selectCity"]">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                     <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z" />
                                     <circle cx="12" cy="11" r="2.5" />
                                 </svg>
-                                <span>@(string.IsNullOrWhiteSpace(selectedGlobalCity) ? "Toàn quốc" : selectedGlobalCity)</span>
+                                <span>@(string.IsNullOrWhiteSpace(selectedGlobalCity) ? T["nav.allCities"] : selectedGlobalCity)</span>
                             </button>
                             <div class="dropdown-menu dropdown-menu-end" style="min-width: 200px;">
                                 <form action="/preferences/city" method="post">
                                     @Html.AntiForgeryToken()
-                                    <input type="hidden" name="returnUrl" value="@cityReturnUrl" />
+                                    <input type="hidden" name="returnUrl" value="@currentReturnUrl" />
                                     <button type="submit" name="city" value="" class="dropdown-item py-2 @(string.IsNullOrWhiteSpace(selectedGlobalCity) ? "fw-medium text-primary" : "")">
-                                        Toàn quốc
+                                        @T["nav.allCities"]
                                     </button>
                                     <button type="submit" name="city" value="TP. Hồ Chí Minh" class="dropdown-item py-2 @(string.Equals(selectedGlobalCity, "TP. Hồ Chí Minh", StringComparison.OrdinalIgnoreCase) ? "fw-medium text-primary" : "")">
                                         TP. Hồ Chí Minh
@@ -150,8 +152,21 @@
                             </div>
                         </div>
 
+                        <form action="/preferences/language" method="post" class="d-inline-flex">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="culture" value="@nextLang" />
+                            <input type="hidden" name="returnUrl" value="@currentReturnUrl" />
+                            <button id="langToggleBtn"
+                                    type="submit"
+                                    class="btn btn-cr-ghost btn-sm cr-touch px-2 fw-medium"
+                                    aria-label="@T["a11y.selectLanguage"]"
+                                    title="@(nextLang == "en" ? T["common.languageEn"] : T["common.languageVi"])">
+                                @(currentLang.ToUpperInvariant())
+                            </button>
+                        </form>
+
                         <button id="themeToggleBtn" type="button" class="cr-theme-toggle"
-                                aria-label="Đổi giao diện sáng hoặc tối" aria-pressed="false">
+                                aria-label="@T["a11y.toggleTheme"]" aria-pressed="false">
                             <svg data-icon-sun class="d-none" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                 <circle cx="12" cy="12" r="4" />
                                 <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
@@ -163,14 +178,14 @@
 
                         @if (User.Identity?.IsAuthenticated == true)
                         {
-                            var displayName = User.FindFirst("full_name")?.Value ?? User.Identity.Name ?? "Thành viên";
+                            var displayName = User.FindFirst("full_name")?.Value ?? User.Identity.Name ?? T["nav.member"];
                             var avatarUrl = User.FindFirst("avatar_url")?.Value;
                             var initials = string.IsNullOrWhiteSpace(displayName) ? "U" : displayName.Trim()[0].ToString().ToUpperInvariant();
 
                             <div class="dropdown">
                                 <button id="notifBellBtn" class="cr-icon-btn position-relative" type="button"
                                         data-bs-toggle="dropdown" data-bs-auto-close="outside"
-                                        aria-expanded="false" aria-label="Thông báo">
+                                        aria-expanded="false" aria-label="@T["a11y.notifications"]">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                                         <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
                                         <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
@@ -181,17 +196,17 @@
                                 </button>
                                 <div class="dropdown-menu dropdown-menu-end p-0" style="width: min(340px, 92vw);">
                                     <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
-                                        <span class="fw-medium small">Thông báo</span>
+                                        <span class="fw-medium small">@T["nav.notifications"]</span>
                                         <button id="notifMarkAllBtn" type="button" class="btn btn-link btn-sm p-0 text-decoration-none small">
-                                            Đọc tất cả
+                                            @T["nav.markAllRead"]
                                         </button>
                                     </div>
                                     <div id="notifDropdownList" class="list-group list-group-flush" style="max-height: 320px; overflow-y: auto;">
-                                        <div class="px-3 py-4 text-center text-secondary small">Đang tải thông báo...</div>
+                                        <div class="px-3 py-4 text-center text-secondary small">@T["nav.loadingNotifications"]</div>
                                     </div>
                                     <div class="border-top text-center py-2">
                                         <a asp-controller="Notifications" asp-action="Index" class="small text-decoration-none fw-medium">
-                                            Xem tất cả thông báo
+                                            @T["nav.viewAllNotifications"]
                                         </a>
                                     </div>
                                 </div>
@@ -212,28 +227,28 @@
                                     <span class="d-none d-sm-inline">@displayName</span>
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end">
-                                    <li><a class="dropdown-item py-2" asp-controller="Account" asp-action="Profile">Hồ sơ cá nhân</a></li>
-                                    <li><a class="dropdown-item py-2" asp-controller="Bookings" asp-action="MyBookings">Vé của tôi</a></li>
-                                    <li><a class="dropdown-item py-2" asp-controller="Loyalty" asp-action="Index">Hạng thành viên &amp; Điểm</a></li>
-                                    <li><a class="dropdown-item py-2" asp-controller="Vouchers" asp-action="Index">Ví voucher</a></li>
-                                    <li><a class="dropdown-item py-2" asp-controller="Watchlist" asp-action="Index">Phim yêu thích</a></li>
-                                    <li><a class="dropdown-item py-2" asp-controller="Notifications" asp-action="Index">Thông báo</a></li>
-                                    <li><a class="dropdown-item py-2" asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a></li>
-                                    <li><a class="dropdown-item py-2" asp-controller="Account" asp-action="Sessions">Phiên đăng nhập</a></li>
+                                    <li><a class="dropdown-item py-2" asp-controller="Account" asp-action="Profile">@T["nav.profile"]</a></li>
+                                    <li><a class="dropdown-item py-2" asp-controller="Bookings" asp-action="MyBookings">@T["nav.myTickets"]</a></li>
+                                    <li><a class="dropdown-item py-2" asp-controller="Loyalty" asp-action="Index">@T["nav.loyalty"]</a></li>
+                                    <li><a class="dropdown-item py-2" asp-controller="Vouchers" asp-action="Index">@T["nav.vouchers"]</a></li>
+                                    <li><a class="dropdown-item py-2" asp-controller="Watchlist" asp-action="Index">@T["nav.watchlist"]</a></li>
+                                    <li><a class="dropdown-item py-2" asp-controller="Notifications" asp-action="Index">@T["nav.notifications"]</a></li>
+                                    <li><a class="dropdown-item py-2" asp-controller="Account" asp-action="ChangePassword">@T["nav.changePassword"]</a></li>
+                                    <li><a class="dropdown-item py-2" asp-controller="Account" asp-action="Sessions">@T["nav.sessions"]</a></li>
                                     @if (User.IsInRole(AppRoles.Staff) || User.IsInRole(AppRoles.Admin))
                                     {
                                         <li><hr class="dropdown-divider" /></li>
-                                        <li><a class="dropdown-item py-2" asp-controller="Staff" asp-action="CheckIn">Soát vé tại rạp</a></li>
-                                        <li><a class="dropdown-item py-2" asp-controller="Staff" asp-action="Pos">Bán vé tại quầy</a></li>
+                                        <li><a class="dropdown-item py-2" asp-controller="Staff" asp-action="CheckIn">@T["nav.staffCheckIn"]</a></li>
+                                        <li><a class="dropdown-item py-2" asp-controller="Staff" asp-action="Pos">@T["nav.staffPos"]</a></li>
                                     }
                                     @if (User.IsInRole(AppRoles.Admin))
                                     {
-                                        <li><a class="dropdown-item py-2" asp-controller="Admin" asp-action="Index">Trang quản trị</a></li>
+                                        <li><a class="dropdown-item py-2" asp-controller="Admin" asp-action="Index">@T["nav.adminPanel"]</a></li>
                                     }
                                     <li><hr class="dropdown-divider" /></li>
                                     <li>
                                         <form asp-controller="Account" asp-action="Logout" method="post">
-                                            <button type="submit" class="dropdown-item py-2 text-danger">Đăng xuất</button>
+                                            <button type="submit" class="dropdown-item py-2 text-danger">@T["nav.logout"]</button>
                                         </form>
                                     </li>
                                 </ul>
@@ -241,8 +256,8 @@
                         }
                         else
                         {
-                            <a class="btn btn-cr-ghost btn-sm cr-touch px-3" asp-controller="Account" asp-action="Login">Đăng nhập</a>
-                            <a class="btn btn-cr-primary btn-sm cr-touch px-3" asp-controller="Account" asp-action="Register">Đăng ký</a>
+                            <a class="btn btn-cr-ghost btn-sm cr-touch px-3" asp-controller="Account" asp-action="Login">@T["nav.login"]</a>
+                            <a class="btn btn-cr-primary btn-sm cr-touch px-3" asp-controller="Account" asp-action="Register">@T["nav.register"]</a>
                         }
                     </div>
                 </div>
@@ -259,9 +274,19 @@
     <footer class="cr-footer">
         <div class="cr-footer-tier">
             <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <span>Việt Nam &middot; Tiếng Việt</span>
                 <div class="d-flex flex-wrap align-items-center gap-3">
-                    <span>Hotline <a href="tel:@brand.Hotline.Replace(" ", "")">@brand.Hotline</a></span>
+                    <span>@T["footer.localeLabel"]</span>
+                    <form action="/preferences/language" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="culture" value="@nextLang" />
+                        <input type="hidden" name="returnUrl" value="@currentReturnUrl" />
+                        <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none">
+                            @(nextLang == "en" ? T["common.languageEn"] : T["common.languageVi"])
+                        </button>
+                    </form>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <span>@T["footer.hotline"] <a href="tel:@brand.Hotline.Replace(" ", "")">@brand.Hotline</a></span>
                     <span>@brand.WorkingHours</span>
                 </div>
             </div>
@@ -269,17 +294,17 @@
         <div class="cr-footer-tier">
             <div class="container d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div class="d-flex flex-wrap gap-3 gap-md-4">
-                    <a asp-controller="Movies" asp-action="Index" asp-route-status="NowShowing">Đang chiếu</a>
-                    <a asp-controller="Movies" asp-action="Index" asp-route-status="ComingSoon">Sắp chiếu</a>
-                    <a asp-controller="Cinemas" asp-action="Index">Hệ thống rạp</a>
-                    <a href="/trang/gioi-thieu">Giới thiệu</a>
-                    <a href="/faq">Câu hỏi thường gặp</a>
-                    <a href="/lien-he">Liên hệ</a>
+                    <a asp-controller="Movies" asp-action="Index" asp-route-status="NowShowing">@T["footer.nowShowing"]</a>
+                    <a asp-controller="Movies" asp-action="Index" asp-route-status="ComingSoon">@T["footer.comingSoon"]</a>
+                    <a asp-controller="Cinemas" asp-action="Index">@T["footer.cinemas"]</a>
+                    <a href="/trang/gioi-thieu">@T["footer.about"]</a>
+                    <a href="/faq">@T["footer.faq"]</a>
+                    <a href="/lien-he">@T["footer.contact"]</a>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-3 gap-md-4">
-                    <a href="/trang/chinh-sach-huy-ve">Hoàn &amp; huỷ vé</a>
-                    <a href="/trang/bao-mat">Bảo mật</a>
-                    <a asp-controller="Home" asp-action="Privacy">Điều khoản</a>
+                    <a href="/trang/chinh-sach-huy-ve">@T["footer.refundPolicy"]</a>
+                    <a href="/trang/bao-mat">@T["footer.privacy"]</a>
+                    <a asp-controller="Home" asp-action="Privacy">@T["footer.terms"]</a>
                     <span>&copy; @DateTime.UtcNow.Year @brand.Name</span>
                 </div>
             </div>
@@ -290,10 +315,10 @@
         <div class="container">
             <div class="cr-card p-3 d-flex flex-wrap justify-content-between align-items-center gap-3" style="box-shadow: var(--cr-shadow-float);">
                 <div class="small text-secondary">
-                    @brand.Name sử dụng cookie thiết yếu để duy trì đăng nhập và giữ ghế khi đặt vé.
-                    <a href="/trang/bao-mat" class="text-decoration-none">Tìm hiểu thêm</a>.
+                    @T.Format("cookie.message", brand.Name)
+                    <a href="/trang/bao-mat" class="text-decoration-none">@T["cookie.learnMore"]</a>.
                 </div>
-                <button id="btnAcceptCookies" type="button" class="btn btn-cr-primary btn-sm cr-touch px-3">Đồng ý</button>
+                <button id="btnAcceptCookies" type="button" class="btn btn-cr-primary btn-sm cr-touch px-3">@T["cookie.accept"]</button>
             </div>
         </div>
     </div>

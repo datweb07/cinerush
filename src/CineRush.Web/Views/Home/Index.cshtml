@@ -4,14 +4,14 @@
 @using CineRush.Web.Models
 @model HomePageDataDto
 @{
-    ViewData["Title"] = "Đặt vé xem phim trực tuyến";
-    ViewData["MetaDescription"] = "Đặt vé xem phim trực tuyến tại CineRush: tìm phim nhanh, xem lịch chiếu hôm nay, chọn ghế trực quan và nhận vé điện tử QR.";
+    ViewData["Title"] = T["meta.homeTitle"];
+    ViewData["MetaDescription"] = T["meta.homeDescription"];
 }
 
 <!-- Minimalist Centered Search Hero -->
-<section class="py-4 py-md-5 text-center" aria-label="Tìm kiếm phim">
+<section class="py-4 py-md-5 text-center" aria-label="@T["a11y.searchMovies"]">
     <div class="mx-auto" style="max-width: 720px;">
-        <h1 class="cr-hero-title mb-4">Hôm nay <span class="cr-accent-word">xem gì</span>?</h1>
+        <h1 class="cr-hero-title mb-4">@T["home.heroPrefix"] <span class="cr-accent-word">@T["home.heroAccent"]</span>@T["home.heroSuffix"]</h1>
 
         <div class="cr-search-wrap mb-3">
             <form id="homeSearchForm" asp-controller="Movies" asp-action="Index" method="get" class="cr-search-pill" role="search">
@@ -19,45 +19,45 @@
                     <circle cx="11" cy="11" r="7" />
                     <path d="m20 20-3.5-3.5" />
                 </svg>
-                <label for="homeSearchInput" class="visually-hidden">Tìm phim, diễn viên hoặc đạo diễn</label>
+                <label for="homeSearchInput" class="visually-hidden">@T["home.searchLabel"]</label>
                 <input id="homeSearchInput"
                        name="search"
                        type="search"
                        autocomplete="off"
-                       placeholder="Tìm tên phim, thể loại hoặc đạo diễn..."
+                       placeholder="@T["home.searchPlaceholder"]"
                        aria-autocomplete="list"
                        aria-controls="homeSuggestList"
                        aria-expanded="false" />
-                <button type="submit" class="btn btn-cr-primary btn-sm cr-touch px-4">Tìm</button>
+                <button type="submit" class="btn btn-cr-primary btn-sm cr-touch px-4">@T["home.searchButton"]</button>
             </form>
-            <div id="homeSuggestList" class="cr-suggest-menu d-none" role="listbox" aria-label="Gợi ý phim"></div>
+            <div id="homeSuggestList" class="cr-suggest-menu d-none" role="listbox" aria-label="@T["a11y.movieSuggestions"]"></div>
         </div>
 
         <div class="d-flex flex-wrap justify-content-center gap-2 pt-1">
             <a asp-controller="Movies" asp-action="Index" asp-route-status="@MovieStatus.NowShowing" class="cr-chip">
-                Đang chiếu
+                @T["home.chipNowShowing"]
             </a>
             <a asp-controller="Movies" asp-action="Index" asp-route-status="@MovieStatus.ComingSoon" class="cr-chip">
-                Sắp chiếu
+                @T["home.chipComingSoon"]
             </a>
             <a asp-controller="Movies" asp-action="Index" asp-route-status="@MovieStatus.NowShowing" asp-route-sortBy="popular" class="cr-chip">
-                Suất tối nay
+                @T["home.chipTonight"]
             </a>
             <a asp-controller="Cinemas" asp-action="Index" class="cr-chip">
-                Rạp gần bạn
+                @T["home.chipNearby"]
             </a>
         </div>
     </div>
 </section>
 
 <!-- Single-Row Pill Quick Booking Bar -->
-<section class="mb-5 pb-2" aria-label="Đặt vé nhanh">
+<section class="mb-5 pb-2" aria-label="@T["a11y.quickBooking"]">
     <form id="quickBookingForm" class="cr-quick-book">
         <div class="row g-2 align-items-center">
             <div class="col-12 col-md-6 col-lg-3">
-                <label for="qbMovie" class="visually-hidden">Chọn phim</label>
+                <label for="qbMovie" class="visually-hidden">@T["home.qbMovie"]</label>
                 <select id="qbMovie" class="form-select">
-                    <option value="">Chọn phim</option>
+                    <option value="">@T["home.qbMovie"]</option>
                     @foreach (var m in Model.NowShowing)
                     {
                         <option value="@m.Id">@m.Title</option>
@@ -65,26 +65,26 @@
                 </select>
             </div>
             <div class="col-12 col-md-6 col-lg-3">
-                <label for="qbCinema" class="visually-hidden">Chọn rạp</label>
+                <label for="qbCinema" class="visually-hidden">@T["home.qbCinema"]</label>
                 <select id="qbCinema" class="form-select" disabled>
-                    <option value="">Chọn rạp</option>
+                    <option value="">@T["home.qbCinema"]</option>
                 </select>
             </div>
             <div class="col-12 col-md-6 col-lg-2">
-                <label for="qbDate" class="visually-hidden">Chọn ngày</label>
+                <label for="qbDate" class="visually-hidden">@T["home.qbDate"]</label>
                 <select id="qbDate" class="form-select" disabled>
-                    <option value="">Chọn ngày</option>
+                    <option value="">@T["home.qbDate"]</option>
                 </select>
             </div>
             <div class="col-12 col-md-6 col-lg-2">
-                <label for="qbShowtime" class="visually-hidden">Chọn suất chiếu</label>
+                <label for="qbShowtime" class="visually-hidden">@T["home.qbShowtimeLabel"]</label>
                 <select id="qbShowtime" class="form-select" disabled>
-                    <option value="">Chọn suất</option>
+                    <option value="">@T["home.qbShowtime"]</option>
                 </select>
             </div>
             <div class="col-12 col-lg-2 d-grid">
                 <button id="qbSubmit" type="submit" class="btn btn-cr-primary cr-touch px-3" disabled>
-                    Chọn ghế
+                    @T["home.qbSubmit"]
                 </button>
             </div>
         </div>
@@ -96,9 +96,9 @@
 {
     <section class="mb-5 pb-2" aria-labelledby="headingFeatured">
         <div class="cr-section-header">
-            <h2 id="headingFeatured" class="cr-section-title">Phim nổi bật</h2>
+            <h2 id="headingFeatured" class="cr-section-title">@T["home.featuredTitle"]</h2>
             <a asp-controller="Movies" asp-action="Index" class="small text-decoration-none fw-medium">
-                Xem tất cả &rarr;
+                @T["home.viewAll"] &rarr;
             </a>
         </div>
         <div class="cr-poster-rail">
@@ -106,9 +106,9 @@
             {
                 var posterSrc = ImageUrlHelper.Optimize(movie.PosterUrl, 480);
                 var posterSrcSet = ImageUrlHelper.BuildSrcSet(movie.PosterUrl);
-                var primaryGenre = movie.Genres.FirstOrDefault() ?? "Điện ảnh";
+                var primaryGenre = movie.Genres.FirstOrDefault() ?? T["home.defaultGenre"];
                 var ratingLabel = string.IsNullOrWhiteSpace(movie.RatingLabel) ? "P" : movie.RatingLabel.Trim().ToUpperInvariant();
-                var metaLine = $"{primaryGenre} · {movie.DurationMinutes} phút · {ratingLabel}";
+                var metaLine = $"{primaryGenre} · {movie.DurationMinutes} {T["home.minutesUnit"]} · {ratingLabel}";
                 <article class="cr-movie-card">
                     <a href="/phim/@movie.Slug" class="cr-movie-link">
                         <div class="cr-movie-poster-wrap">
@@ -117,7 +117,7 @@
                                 <img src="@posterSrc"
                                      srcset="@posterSrcSet"
                                      sizes="(max-width: 576px) 50vw, (max-width: 992px) 33vw, 224px"
-                                     alt="Poster phim @movie.Title"
+                                     alt="Poster @movie.Title"
                                      loading="lazy"
                                      decoding="async" />
                             }
@@ -125,7 +125,7 @@
                             {
                                 <div class="cr-poster-fallback">
                                     <span class="fw-medium px-2">@movie.Title</span>
-                                    <span class="small mt-1">@movie.DurationMinutes phút</span>
+                                    <span class="small mt-1">@movie.DurationMinutes @T["home.minutesUnit"]</span>
                                 </div>
                             }
                         </div>
@@ -143,17 +143,17 @@
 <!-- Now Showing -->
 <section class="mb-5 pb-2" aria-labelledby="headingNowShowing">
     <div class="cr-section-header">
-        <h2 id="headingNowShowing" class="cr-section-title">Phim đang chiếu</h2>
+        <h2 id="headingNowShowing" class="cr-section-title">@T["home.nowShowingTitle"]</h2>
         <a asp-controller="Movies" asp-action="Index" asp-route-status="@MovieStatus.NowShowing"
            class="small text-decoration-none fw-medium">
-            Xem tất cả &rarr;
+            @T["home.viewAll"] &rarr;
         </a>
     </div>
 
     @if (!Model.NowShowing.Any())
     {
         <partial name="Partials/_EmptyState"
-                 model='new EmptyStateViewModel("Chưa có phim đang chiếu", "Lịch chiếu mới sẽ sớm được cập nhật.")' />
+                 model='new EmptyStateViewModel(T["home.emptyNowShowingTitle"], T["home.emptyNowShowingBody"])' />
     }
     else
     {
@@ -171,9 +171,9 @@
 {
     <section class="mb-5 pb-2" aria-labelledby="headingPopular">
         <div class="cr-section-header">
-            <h2 id="headingPopular" class="cr-section-title">Được xem nhiều</h2>
+            <h2 id="headingPopular" class="cr-section-title">@T["home.popularTitle"]</h2>
             <a asp-controller="Movies" asp-action="Index" class="small text-decoration-none fw-medium">
-                Khám phá thêm &rarr;
+                @T["home.exploreMore"] &rarr;
             </a>
         </div>
         <div class="cr-poster-rail">
@@ -188,17 +188,17 @@
 <!-- Coming Soon -->
 <section class="mb-5 pb-2" aria-labelledby="headingComingSoon">
     <div class="cr-section-header">
-        <h2 id="headingComingSoon" class="cr-section-title">Phim sắp chiếu</h2>
+        <h2 id="headingComingSoon" class="cr-section-title">@T["home.comingSoonTitle"]</h2>
         <a asp-controller="Movies" asp-action="Index" asp-route-status="@MovieStatus.ComingSoon"
            class="small text-decoration-none fw-medium">
-            Xem tất cả &rarr;
+            @T["home.viewAll"] &rarr;
         </a>
     </div>
 
     @if (!Model.ComingSoon.Any())
     {
         <partial name="Partials/_EmptyState"
-                 model='new EmptyStateViewModel("Chưa có phim sắp chiếu", "Các bộ phim sắp khởi chiếu sẽ sớm xuất hiện tại đây.")' />
+                 model='new EmptyStateViewModel(T["home.emptyComingSoonTitle"], T["home.emptyComingSoonBody"])' />
     }
     else
     {
@@ -217,34 +217,34 @@
     <hr class="cr-divider" />
     <section id="promotions" class="mb-5" aria-labelledby="headingPromos">
         <div class="cr-section-header">
-            <h2 id="headingPromos" class="cr-section-title">Ưu đãi đang mở</h2>
+            <h2 id="headingPromos" class="cr-section-title">@T["home.promotionsTitle"]</h2>
         </div>
 
         <div class="row g-3 g-md-4">
             @foreach (var promo in Model.ActivePromotions)
             {
                 var headline = promo.DiscountType == DiscountType.Percentage
-                    ? $"Giảm {promo.DiscountValue:0.#}%"
-                    : $"Giảm {promo.DiscountValue:N0} đ";
+                    ? T.Format("home.promoDiscountPercent", promo.DiscountValue.ToString("0.#"))
+                    : T.Format("home.promoDiscountFixed", promo.DiscountValue.ToString("N0"));
                 <div class="col-md-6 col-lg-4">
                     <div class="cr-promo-card d-flex flex-column justify-content-between">
                         <div>
-                            <div class="small text-secondary mb-1">Mã ưu đãi</div>
+                            <div class="small text-secondary mb-1">@T["home.promoLabel"]</div>
                             <h3 class="h5 fw-medium mb-2">@headline</h3>
                             <p class="small text-secondary mb-3">
-                                Đơn từ @promo.MinOrderAmount.ToString("N0") đ
+                                @T.Format("home.promoMinOrder", promo.MinOrderAmount.ToString("N0"))
                                 @if (promo.MaxDiscountAmount.HasValue)
                                 {
-                                    <text> · Tối đa @promo.MaxDiscountAmount.Value.ToString("N0") đ</text>
+                                    <text> · @T.Format("home.promoMaxDiscount", promo.MaxDiscountAmount.Value.ToString("N0"))</text>
                                 }
                                 <br />
-                                Hạn đến @promo.ValidTo.ToLocalTime().ToString("dd/MM/yyyy")
+                                @T.Format("home.promoValidTo", promo.ValidTo.ToLocalTime().ToString("dd/MM/yyyy"))
                             </p>
                         </div>
                         <div class="d-flex align-items-center justify-content-between gap-2 pt-3 border-top" style="border-color: var(--cr-border-subtle) !important;">
                             <code class="fw-medium text-body">@promo.Code</code>
                             <button type="button" class="btn btn-cr-secondary btn-sm px-3" data-copy-code="@promo.Code">
-                                Sao chép
+                                @T["home.copyCode"]
                             </button>
                         </div>
                     </div>
@@ -260,9 +260,9 @@
     <hr class="cr-divider" />
     <section id="cinemas" class="mb-4" aria-labelledby="headingCinemas">
         <div class="cr-section-header">
-            <h2 id="headingCinemas" class="cr-section-title">Hệ thống rạp CineRush</h2>
+            <h2 id="headingCinemas" class="cr-section-title">@T["home.cinemasTitle"]</h2>
             <a asp-controller="Cinemas" asp-action="Index" class="small text-decoration-none fw-medium">
-                Tất cả rạp &rarr;
+                @T["home.allCinemas"] &rarr;
             </a>
         </div>
 
@@ -274,14 +274,14 @@
                         <div>
                             <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
                                 <h3 class="h6 fw-medium mb-0">@cinema.Name</h3>
-                                <span class="small text-secondary">@cinema.AuditoriumCount phòng</span>
+                                <span class="small text-secondary">@T.Format("home.auditoriumCount", cinema.AuditoriumCount)</span>
                             </div>
                             <div class="small text-secondary mb-1">@cinema.City</div>
                             <p class="small text-secondary mb-3">@cinema.Address</p>
                         </div>
                         <a asp-controller="Cinemas" asp-action="Details" asp-route-id="@cinema.Id"
                            class="small text-decoration-none fw-medium align-self-start">
-                            Xem lịch chiếu &rarr;
+                            @T["home.viewShowtimes"] &rarr;
                         </a>
                     </div>
                 </div>

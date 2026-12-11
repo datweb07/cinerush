@@ -29,6 +29,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Update="messages\**\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\CineRush.Application\CineRush.Application.csproj" />
     <ProjectReference Include="..\CineRush.Infrastructure\CineRush.Infrastructure.csproj" />
   </ItemGroup>

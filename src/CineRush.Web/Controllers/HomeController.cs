@@ -1,7 +1,10 @@
 using System.Diagnostics;
+using CineRush.Application.Common.Interfaces;
+using CineRush.Application.Common.Localization;
 using CineRush.Application.Movies.Interfaces;
 using CineRush.Web.Models;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CineRush.Web.Controllers;
@@ -10,17 +13,45 @@ public class HomeController : Controller
 {
     private readonly IMovieCatalogService _catalogService;
     private readonly IWebHostEnvironment _environment;
+    private readonly IMessageLocalizer _localizer;
 
-    public HomeController(IMovieCatalogService catalogService, IWebHostEnvironment environment)
+    public HomeController(
+        IMovieCatalogService catalogService,
+        IWebHostEnvironment environment,
+        IMessageLocalizer localizer)
     {
         _catalogService = catalogService;
         _environment = environment;
+        _localizer = localizer;
     }
 
     public async Task<IActionResult> Index(CancellationToken cancellationToken = default)
     {
         var homeData = await _catalogService.GetHomePageDataAsync(cancellationToken);
         return View(homeData);
+    }
+
+    [HttpPost("/preferences/language")]
+    [ValidateAntiForgeryToken]
+    public IActionResult SetLanguage([FromForm] string culture, [FromForm] string? returnUrl)
+    {
+        var cultureCode = JsonMessageLocalizer.ToCultureCode(culture);
+        Response.Cookies.Append(
+            CookieRequestCultureProvider.DefaultCookieName,
+            CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(cultureCode)),
+            new CookieOptions
+            {
+                Expires = DateTimeOffset.UtcNow.AddYears(1),
+                IsEssential = true,
+                SameSite = SameSiteMode.Lax,
+                HttpOnly = false,
+                Secure = Request.IsHttps
+            });
+
+        if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return LocalRedirect(returnUrl);
+
+        return RedirectToAction(nameof(Index));
     }
 
     public IActionResult Privacy() => View();
@@ -42,18 +73,10 @@ public class HomeController : Controller
         var originalPath = HttpContext.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath;
         var (title, description) = code switch
         {
-            403 => (
-                "Không có quyền truy cập",
-                "Tài khoản của bạn chưa được cấp quyền truy cập vào trang này."),
-            404 => (
-                "Không tìm thấy trang",
-                "Đường dẫn bạn truy cập không tồn tại hoặc nội dung đã được di chuyển."),
-            503 => (
-                "Hệ thống đang bảo trì",
-                "CineRush đang nâng cấp hệ thống để phục vụ bạn tốt hơn. Vui lòng quay lại sau ít phút."),
-            _ => (
-                "Đã xảy ra sự cố",
-                "Hệ thống gặp sự cố tạm thời khi xử lý yêu cầu của bạn. Vui lòng thử lại sau.")
+            403 => (_localizer["error.code403Title"], _localizer["error.code403Desc"]),
+            404 => (_localizer["error.code404Title"], _localizer["error.code404Desc"]),
+            503 => (_localizer["error.code503Title"], _localizer["error.code503Desc"]),
+            _ => (_localizer["error.genericTitle"], _localizer["error.genericDesc"])
         };
 
         Response.StatusCode = code;

@@ -4,9 +4,9 @@
 @{
     var posterSrc = ImageUrlHelper.Optimize(Model.PosterUrl, 480);
     var posterSrcSet = ImageUrlHelper.BuildSrcSet(Model.PosterUrl);
-    var primaryGenre = Model.Genres.FirstOrDefault() ?? "Điện ảnh";
+    var primaryGenre = Model.Genres.FirstOrDefault() ?? T["home.defaultGenre"];
     var ratingLabel = string.IsNullOrWhiteSpace(Model.RatingLabel) ? "P" : Model.RatingLabel.Trim().ToUpperInvariant();
-    var metaLine = $"{primaryGenre} · {Model.DurationMinutes} phút · {ratingLabel}";
+    var metaLine = $"{primaryGenre} · {Model.DurationMinutes} {T["home.minutesUnit"]} · {ratingLabel}";
 }
 <article class="cr-movie-card">
     <a href="/phim/@Model.Slug" class="cr-movie-link">
@@ -16,7 +16,7 @@
                 <img src="@posterSrc"
                      srcset="@posterSrcSet"
                      sizes="(max-width: 576px) 50vw, (max-width: 992px) 33vw, 224px"
-                     alt="Poster phim @Model.Title"
+                     alt="Poster @Model.Title"
                      loading="lazy"
                      decoding="async" />
             }
@@ -24,7 +24,7 @@
             {
                 <div class="cr-poster-fallback">
                     <span class="fw-medium px-2">@Model.Title</span>
-                    <span class="small mt-1">@Model.DurationMinutes phút</span>
+                    <span class="small mt-1">@Model.DurationMinutes @T["home.minutesUnit"]</span>
                 </div>
             }
         </div>

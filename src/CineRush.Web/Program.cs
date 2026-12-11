@@ -8,7 +8,10 @@ using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
 using CineRush.Application;
 using CineRush.Application.Bookings.Interfaces;
+using CineRush.Application.Common.Interfaces;
+using CineRush.Application.Common.Localization;
 using CineRush.Infrastructure;
+using Microsoft.AspNetCore.Localization;
 using CineRush.Infrastructure.Persistence;
 using CineRush.Infrastructure.Persistence.Seed;
 using CineRush.Web.Hubs;
@@ -74,6 +77,15 @@ public class Program
         builder.Services.AddSingleton<ISignalRConnectionTracker, SignalRConnectionTracker>();
         builder.Services.AddScoped<IRealtimeSeatNotifier, SignalRSeatNotifier>();
         builder.Services.AddSingleton<CineRushMetrics>();
+        builder.Services.AddSingleton<IMessageLocalizer>(sp =>
+        {
+            var env = sp.GetRequiredService<IWebHostEnvironment>();
+            var contentPath = Path.Combine(env.ContentRootPath, "messages");
+            var resolvedPath = Directory.Exists(contentPath)
+                ? contentPath
+                : Path.Combine(AppContext.BaseDirectory, "messages");
+            return new JsonMessageLocalizer(resolvedPath);
+        });
         builder.Services.AddHttpClient("ElasticsearchLocal", client => client.Timeout = TimeSpan.FromSeconds(15));
 
         var otlpEndpoint = builder.Configuration["Observability:OtlpEndpoint"];
@@ -186,11 +198,17 @@ public class Program
         _ = app.Services.GetRequiredService<CineRushMetrics>();
         _ = app.Services.GetRequiredService<CineRush.Infrastructure.Observability.CineRushBusinessMetrics>();
 
-        var supportedCultures = new[] { "vi-VN", "en-US" };
-        app.UseRequestLocalization(new RequestLocalizationOptions()
+        var supportedCultures = new[] { "vi-VN", "vi", "en-US", "en" };
+        var localizationOptions = new RequestLocalizationOptions()
             .SetDefaultCulture("vi-VN")
             .AddSupportedCultures(supportedCultures)
-            .AddSupportedUICultures(supportedCultures));
+            .AddSupportedUICultures(supportedCultures);
+        localizationOptions.RequestCultureProviders = new List<IRequestCultureProvider>
+        {
+            new QueryStringRequestCultureProvider(),
+            new CookieRequestCultureProvider()
+        };
+        app.UseRequestLocalization(localizationOptions);
 
         app.Use(async (context, next) =>
         {
