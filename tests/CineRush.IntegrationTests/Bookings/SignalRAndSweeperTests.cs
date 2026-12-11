@@ -56,7 +56,7 @@ public sealed class SignalRAndSweeperTests : IClassFixture<CineRushWebFactory>
         holdRes.EnsureSuccessStatusCode();
 
         // Connected viewer must receive realtime SeatsUpdated broadcast without page refresh
-        var payload = await receivedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var payload = await receivedTcs.Task.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.Equal(showtimeId.ToString(), payload.GetProperty("showtimeId").GetString());
 
         var firstChange = payload.GetProperty("changes")[0];

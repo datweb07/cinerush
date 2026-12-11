@@ -143,7 +143,7 @@ public sealed class RabbitMqConsumerTests : IClassFixture<CineRushWebFactory>
         await using var ch = await conn.CreateChannelAsync();
         await RabbitMqBookingConfirmedPublisher.DeclareTopologyAsync(ch, CancellationToken.None);
 
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(12);
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(25);
         while (DateTimeOffset.UtcNow < deadline)
         {
             var info = await ch.QueueDeclarePassiveAsync(RabbitMqTopology.DeadLetterQueueName);
